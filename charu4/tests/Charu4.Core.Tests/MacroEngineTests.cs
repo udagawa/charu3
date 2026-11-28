@@ -1,0 +1,73 @@
+using Charu4.Core.Macro;
+using Charu4.Core.Settings;
+
+namespace Charu4.Core.Tests;
+
+public class MacroEngineTests
+{
+    private sealed class Host : IMacroHost
+    {
+        public List<string> Log { get; } = new();
+        public void ShellOpen(string target) => Log.Add("open:" + target);
+        public void RunCommand(string commandLine) => Log.Add("run:" + commandLine);
+        public void Warn(string message) => Log.Add("warn");
+    }
+
+    private static readonly DateTime Now = new(2025, 3, 8, 21, 5, 9); // 土曜
+
+    private static string X(string data, string sel = "", string clip = "", Host? host = null) =>
+        new MacroEngine(host ?? new Host()).Expand(data, new MacroContext(sel, clip, null, "", Now));
+
+    [Theory]
+    [InlineData("<charuMACRO>$Y/$M/$D</charuMACRO>", "2025/03/08")]
+    [InlineData("<charu2MACRO>$y $WR $WH</charu2MACRO>", "25 07 37")]
+    [InlineData("<charuMACRO>$MM $ddd $dd $d曜日</charuMACRO>", "Mar Saturday Sat 土曜日")]
+    [InlineData("<charuMACRO>$H:$m:$s $AMPM $h $ampm</charuMACRO>", "21:05:09 PM 09 午後")]
+    [InlineData("$Y outside <charuMACRO>$Y</charuMACRO>", "$Y outside 2025")]
+    [InlineData("no tags", "no tags")]
+    public void DateMacros(string src, string expected) => Assert.Equal(expected, X(src));
+
+    [Fact]
+    public void Sel_And_Clip_AreNotReinterpreted()
+    {
+        var r = X("<charuMACRO>[$SEL][$CLIP]</charuMACRO>", sel: "a<charuMACRO>$Y</charuMACRO>$CLIP", clip: "c");
+        Assert.Equal("[a<charuMACRO>$Y</charuMACRO>$CLIP][c]", r);
+    }
+
+    [Fact]
+    public void Shell_Relate_Plugin()
+    {
+        var h = new Host();
+        var r = X("<charuMACRO>A$SHELL<notepad.exe x>$SHELLB$RELATE<C:\\a.txt>$RELATEC$PLUG-IN<x.dll,y>$PLUG-IND</charuMACRO>", host: h);
+        Assert.Equal("ABCD", r);
+        Assert.Equal(new[] { "warn", "open:C:\\a.txt", "run:notepad.exe x" }, h.Log);
+    }
+
+    [Fact]
+    public void MacroNameNo_DisablesExpansion() =>
+        Assert.Equal("<charuMACRO>$Y</charuMACRO>",
+            new MacroEngine(new Host()).Expand("<charuMACRO>$Y</charuMACRO>", new MacroContext("", "", null, "", Now), "no"));
+
+    [Fact]
+    public void SplitKeyMacros()
+    {
+        var segs = MacroEngine.SplitKeyMacros("abc<charuMACRO_KEY>enter</charuMACRO_KEY>def<charu2MACRO_KEY>tab;2;100</charu2MACRO_KEY>");
+        Assert.Equal(new[] { new PasteSegment("abc", "enter"), new PasteSegment("def", "tab;2;100") }, segs);
+        Assert.Equal(new[] { new PasteSegment("plain", null) }, MacroEngine.SplitKeyMacros("plain"));
+    }
+
+    [Fact]
+    public void KeyMacroAndHotKeyParsing()
+    {
+        var k = KeyMacro.Parse("ctrl,a;3;20000");
+        Assert.Equal(new[] { 0x11, 'A' }, k.Keys);
+        Assert.Equal(3, k.Count);
+        Assert.Equal(10000, k.SleepMs);
+        Assert.Equal(1, KeyMacro.Parse("enter").Count);
+
+        Assert.Equal(new HotKeySpec(HotKeyModifiers.Control | HotKeyModifiers.Shift, 0x70, false), HotKeySpec.Parse("ctrl+shift+F1"));
+        Assert.Equal(new HotKeySpec(HotKeyModifiers.Alt, 0, true), HotKeySpec.Parse("alt*2"));
+        Assert.Equal(new HotKeySpec(HotKeyModifiers.Alt, 0x41, false), HotKeySpec.Parse("Alt+0x41"));
+        Assert.Equal("Ctrl+Shift+F1", HotKeySpec.Parse("ctrl+shift+F1").ToString());
+    }
+}
