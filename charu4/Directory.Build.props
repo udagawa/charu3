@@ -3,6 +3,7 @@
   <PropertyGroup>
     <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\$(OS)\</BaseIntermediateOutputPath>
     <BaseOutputPath>$(MSBuildProjectDirectory)\bin\$(OS)\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
   <PropertyGroup>
     <!-- .editorconfig のコードスタイル ({} 必須など) をビルド時に検査する -->
