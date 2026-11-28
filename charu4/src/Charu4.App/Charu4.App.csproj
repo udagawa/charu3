@@ -27,5 +27,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Charu4.Core\Charu4.Core.csproj" />
+    <ProjectReference Include="..\Charu4.Scripting\Charu4.Scripting.csproj" />
   </ItemGroup>
 </Project>

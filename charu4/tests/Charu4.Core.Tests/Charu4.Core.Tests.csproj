@@ -13,5 +13,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Charu4.Core\Charu4.Core.csproj" />
+    <ProjectReference Include="..\..\src\Charu4.Scripting\Charu4.Scripting.csproj" />
   </ItemGroup>
 </Project>

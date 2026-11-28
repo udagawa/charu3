@@ -5,6 +5,7 @@
     </Project>
     <Project Path="src/Charu4.Core/Charu4.Core.csproj" />
     <Project Path="src/Charu4.Migrate/Charu4.Migrate.csproj" />
+    <Project Path="src/Charu4.Scripting/Charu4.Scripting.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Charu4.Core.Tests/Charu4.Core.Tests.csproj" />
