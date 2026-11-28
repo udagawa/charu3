@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Charu4.Views.SearchWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel x:Name="Root" Padding="16" Spacing="10" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <RadioButtons x:Name="KindRadios" Header="検索対象" MaxColumns="3">
+            <x:String>タイトルのみ</x:String>
+            <x:String>内容のみ</x:String>
+            <x:String>タイトルと内容</x:String>
+        </RadioButtons>
+        <TextBox x:Name="KeyBox" Header="検索文字列 (空白で区切って複数指定できます)" />
+        <RadioButtons x:Name="LogicRadios" MaxColumns="2">
+            <x:String>AND 検索</x:String>
+            <x:String>OR 検索</x:String>
+        </RadioButtons>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="検索" MinWidth="90" Style="{StaticResource AccentButtonStyle}" Click="OkButton_Click" />
+            <Button Content="キャンセル" MinWidth="90" Click="CancelButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>
