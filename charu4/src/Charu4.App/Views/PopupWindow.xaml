@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Charu4.Views.PopupWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Charu4.Views"
+    Title="Charu4">
+    <Border x:Name="RootBorder" BorderThickness="2">
+        <TreeView
+            x:Name="Tree"
+            SelectionMode="Single"
+            CanDragItems="True"
+            CanReorderItems="True"
+            AllowDrop="True"
+            Padding="0,2,0,2"
+            DragItemsCompleted="Tree_DragItemsCompleted"
+            Expanding="Tree_Expanding"
+            PreviewKeyDown="Tree_PreviewKeyDown"
+            KeyUp="Tree_KeyUp"
+            CharacterReceived="Tree_CharacterReceived"
+            RightTapped="Tree_RightTapped">
+            <TreeView.ItemTemplate>
+                <DataTemplate x:DataType="local:NodeViewModel">
+                    <TreeViewItem
+                        ItemsSource="{x:Bind Children}"
+                        IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
+                        AllowDrop="{x:Bind IsFolder}"
+                        MinHeight="24"
+                        Padding="0"
+                        ToolTipService.ToolTip="{x:Bind ToolTip, Mode=OneWay}"
+                        DoubleTapped="Item_DoubleTapped">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <CheckBox
+                                IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                Visibility="{x:Bind CheckVisibility, Mode=OneWay}"
+                                MinWidth="0" Padding="0" Margin="0,0,-4,0" />
+                            <FontIcon
+                                Glyph="{x:Bind Glyph, Mode=OneWay}"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="14"
+                                Foreground="{x:Bind IconBrush, Mode=OneWay}"
+                                Tapped="Icon_Tapped" />
+                            <TextBlock
+                                Text="{x:Bind Title, Mode=OneWay}"
+                                FontFamily="{x:Bind Font}"
+                                FontSize="{x:Bind FontSize}"
+                                Foreground="{x:Bind TextBrush}"
+                                VerticalAlignment="Center"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </TreeViewItem>
+                </DataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+    </Border>
+</Window>

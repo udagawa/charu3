@@ -742,7 +742,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
     // 設定
     // =====================================================================
 
-    public void ShowSettings()
+    public void ShowSettings(Action? closed = null)
     {
         if (Phase != Phase.Idle && Phase != Phase.Popup)
         {
@@ -765,6 +765,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
             StartTimers();
             _activeKeyWnd = 0;
             Phase = prev;
+            closed?.Invoke();
         });
     }
 
@@ -1414,5 +1415,14 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
     public void NotifyTreeEdited()
     {
         ScheduleSave();
+    }
+
+    /// <summary>項目ホットキーを再登録 (ポップアップ表示中は閉じたときに登録される)。</summary>
+    public void SetAppendHotKeysLater()
+    {
+        if (Phase == Phase.Idle)
+        {
+            SetAppendHotKeys();
+        }
     }
 }

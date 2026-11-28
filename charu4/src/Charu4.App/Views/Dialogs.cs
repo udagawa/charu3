@@ -25,6 +25,13 @@ internal static class Dialogs
         done?.Invoke(false);
     }
 
+    /// <summary>検索ダイアログ (TODO11 で実装)。</summary>
+    public static void ShowSearch(AppController app, DataItem? start, Action<DataItem?> done)
+    {
+        Win32Dialogs.Show("検索ダイアログは未実装です (TODO11)");
+        done(null);
+    }
+
     /// <summary>設定画面 (TODO12 で実装)。</summary>
     public static void ShowSettings(AppController app, Action<bool> done)
     {
