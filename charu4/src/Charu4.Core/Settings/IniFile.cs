@@ -16,7 +16,11 @@ public sealed class IniFile
     public static IniFile Load(string path)
     {
         var ini = new IniFile();
-        if (!File.Exists(path)) return ini;
+        if (!File.Exists(path))
+        {
+            return ini;
+        }
+
         ini.ParseInto(DecodeText(File.ReadAllBytes(path)));
         return ini;
     }
@@ -35,19 +39,38 @@ public sealed class IniFile
         {
             var line = raw.TrimEnd('\r');
             var t = line.Trim();
-            if (t.Length == 0 || t[0] == ';' || t[0] == '#') continue;
+            if (t.Length == 0 || t[0] == ';' || t[0] == '#')
+            {
+                continue;
+            }
+
             if (t[0] == '[' && t.EndsWith(']'))
             {
                 cur = GetOrAddSection(t[1..^1].Trim());
                 continue;
             }
             int eq = line.IndexOf('=');
-            if (eq < 0 || cur is null) continue;
+            if (eq < 0 || cur is null)
+            {
+                continue;
+            }
+
             var key = line[..eq].Trim();
             var val = line[(eq + 1)..].Trim();
-            if (val.Length >= 2 && val[0] == '"' && val[^1] == '"') val = val[1..^1]; // GetPrivateProfileString 互換
+            if (val.Length >= 2 && val[0] == '"' && val[^1] == '"')
+            {
+                val = val[1..^1]; // GetPrivateProfileString 互換
+            }
+
             int idx = cur.FindIndex(kv => kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (idx >= 0) cur[idx] = new(key, val); else cur.Add(new(key, val));
+            if (idx >= 0)
+            {
+                cur[idx] = new(key, val);
+            }
+            else
+            {
+                cur.Add(new(key, val));
+            }
         }
     }
 
@@ -55,9 +78,15 @@ public sealed class IniFile
     public static string DecodeText(byte[] bytes)
     {
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
             return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        }
+
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
             return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
         try { return new UTF8Encoding(false, true).GetString(bytes); }
         catch (DecoderFallbackException) { return Encoding.GetEncoding(932).GetString(bytes); }
     }
@@ -65,7 +94,13 @@ public sealed class IniFile
     private List<KeyValuePair<string, string>> GetOrAddSection(string name)
     {
         foreach (var s in _sections)
-            if (s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return s.Items;
+        {
+            if (s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return s.Items;
+            }
+        }
+
         var list = new List<KeyValuePair<string, string>>();
         _sections.Add((name, list));
         return list;
@@ -74,15 +109,32 @@ public sealed class IniFile
     private List<KeyValuePair<string, string>>? FindSection(string name)
     {
         foreach (var s in _sections)
-            if (s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return s.Items;
+        {
+            if (s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return s.Items;
+            }
+        }
+
         return null;
     }
 
     public string? Get(string section, string key)
     {
         var s = FindSection(section);
-        if (s is null) return null;
-        foreach (var kv in s) if (kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+        if (s is null)
+        {
+            return null;
+        }
+
+        foreach (var kv in s)
+        {
+            if (kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                return kv.Value;
+            }
+        }
+
         return null;
     }
 
@@ -94,13 +146,29 @@ public sealed class IniFile
     public int GetInt(string section, string key, int def)
     {
         var v = Get(section, key);
-        if (string.IsNullOrWhiteSpace(v)) return def;
+        if (string.IsNullOrWhiteSpace(v))
+        {
+            return def;
+        }
+
         v = v.Trim();
         if (v.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(v[2..], System.Globalization.NumberStyles.HexNumber, null, out var hx)) return hx;
+            && int.TryParse(v[2..], System.Globalization.NumberStyles.HexNumber, null, out var hx))
+        {
+            return hx;
+        }
+
         int i = 0;
-        if (i < v.Length && (v[i] == '-' || v[i] == '+')) i++;
-        while (i < v.Length && char.IsAsciiDigit(v[i])) i++;
+        if (i < v.Length && (v[i] == '-' || v[i] == '+'))
+        {
+            i++;
+        }
+
+        while (i < v.Length && char.IsAsciiDigit(v[i]))
+        {
+            i++;
+        }
+
         return long.TryParse(v[..i], out var n) ? (int)n : def;
     }
 
@@ -109,7 +177,14 @@ public sealed class IniFile
         value = value.Replace("\r", "").Replace("\n", " ");
         var s = GetOrAddSection(section);
         int idx = s.FindIndex(kv => kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-        if (idx >= 0) s[idx] = new(s[idx].Key, value); else s.Add(new(key, value));
+        if (idx >= 0)
+        {
+            s[idx] = new(s[idx].Key, value);
+        }
+        else
+        {
+            s.Add(new(key, value));
+        }
     }
 
     public void Set(string section, string key, int value) => Set(section, key, value.ToString());
@@ -129,7 +204,11 @@ public sealed class IniFile
         foreach (var (name, items) in _sections)
         {
             sb.Append('[').Append(name).Append("]\r\n");
-            foreach (var kv in items) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
+            foreach (var kv in items)
+            {
+                sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
+            }
+
             sb.Append("\r\n");
         }
         return sb.ToString();
@@ -139,7 +218,11 @@ public sealed class IniFile
     public void Save(string path)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, ToString(), new UTF8Encoding(false));
         File.Move(tmp, path, overwrite: true);

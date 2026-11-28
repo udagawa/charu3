@@ -4,4 +4,8 @@
     <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\$(OS)\</BaseIntermediateOutputPath>
     <BaseOutputPath>$(MSBuildProjectDirectory)\bin\$(OS)\</BaseOutputPath>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- .editorconfig のコードスタイル ({} 必須など) をビルド時に検査する -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
 </Project>

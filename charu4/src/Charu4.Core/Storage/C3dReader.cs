@@ -27,7 +27,11 @@ public static class C3dReader
         {
             using var fs = File.OpenRead(path);
             var buf = new byte[Format10.Length];
-            if (fs.Read(buf, 0, buf.Length) != buf.Length) return false;
+            if (fs.Read(buf, 0, buf.Length) != buf.Length)
+            {
+                return false;
+            }
+
             var h = Encoding.ASCII.GetString(buf);
             return h == Format10 || h == Format11;
         }
@@ -39,7 +43,11 @@ public static class C3dReader
     public static List<FlatRecord> Read(byte[] bytes)
     {
         int hl = Format10.Length;
-        if (bytes.Length < hl) throw new C3dFormatException("ファイルが短すぎます");
+        if (bytes.Length < hl)
+        {
+            throw new C3dFormatException("ファイルが短すぎます");
+        }
+
         var header = Encoding.ASCII.GetString(bytes, 0, hl);
         bool unicode = header switch
         {
@@ -50,8 +58,16 @@ public static class C3dReader
         var enc = unicode ? Encoding.Unicode : Encoding.GetEncoding(932);
 
         // 4 バイト time_t を優先し、ファイル末尾までちょうど読めた方を採用
-        if (TryParse(bytes, hl, 4, enc, out var r4)) return r4;
-        if (TryParse(bytes, hl, 8, enc, out var r8)) return r8;
+        if (TryParse(bytes, hl, 4, enc, out var r4))
+        {
+            return r4;
+        }
+
+        if (TryParse(bytes, hl, 8, enc, out var r8))
+        {
+            return r8;
+        }
+
         throw new C3dFormatException("データ部の解析に失敗しました (破損している可能性があります)");
     }
 
@@ -61,7 +77,11 @@ public static class C3dReader
         int recHead = 1 + 1 + 4 + 4 + timeSize * 2;
         while (pos < b.Length)
         {
-            if (pos + recHead > b.Length) return false;
+            if (pos + recHead > b.Length)
+            {
+                return false;
+            }
+
             var kind = (DataKind)b[pos];
             var icon = (IconKind)(sbyte)b[pos + 1];
             int id = BitConverter.ToInt32(b, pos + 2);
@@ -69,12 +89,36 @@ public static class C3dReader
             long created = timeSize == 4 ? BitConverter.ToInt32(b, pos + 10) : BitConverter.ToInt64(b, pos + 10);
             long edited = timeSize == 4 ? BitConverter.ToInt32(b, pos + 10 + timeSize) : BitConverter.ToInt64(b, pos + 10 + timeSize);
             pos += recHead;
-            if (!ReadStr(b, ref pos, enc, out var title)) return false;
-            if (!ReadStr(b, ref pos, enc, out var data)) return false;
-            if (!ReadStr(b, ref pos, enc, out var macro)) return false;
-            if (created < 0) created = 0;
-            if (edited < created) edited = created;
-            if (icon < IconKind.Default) icon = IconKind.Default;
+            if (!ReadStr(b, ref pos, enc, out var title))
+            {
+                return false;
+            }
+
+            if (!ReadStr(b, ref pos, enc, out var data))
+            {
+                return false;
+            }
+
+            if (!ReadStr(b, ref pos, enc, out var macro))
+            {
+                return false;
+            }
+
+            if (created < 0)
+            {
+                created = 0;
+            }
+
+            if (edited < created)
+            {
+                edited = created;
+            }
+
+            if (icon < IconKind.Default)
+            {
+                icon = IconKind.Default;
+            }
+
             result.Add(new FlatRecord(id, parent, kind, icon, title, data, macro, FromUnix(created), FromUnix(edited)));
         }
         return pos == b.Length;
@@ -83,13 +127,25 @@ public static class C3dReader
     private static bool ReadStr(byte[] b, ref int pos, Encoding enc, out string s)
     {
         s = "";
-        if (pos + 4 > b.Length) return false;
+        if (pos + 4 > b.Length)
+        {
+            return false;
+        }
+
         int len = BitConverter.ToInt32(b, pos);
         pos += 4;
-        if (len < 0 || pos + len > b.Length) return false;
+        if (len < 0 || pos + len > b.Length)
+        {
+            return false;
+        }
+
         s = enc.GetString(b, pos, len);
         int nul = s.IndexOf('\0');
-        if (nul >= 0) s = s[..nul];
+        if (nul >= 0)
+        {
+            s = s[..nul];
+        }
+
         pos += len;
         return true;
     }

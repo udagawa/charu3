@@ -24,7 +24,11 @@ public record struct WindowsMessage(uint Msg, nuint WParam, nint LParam)
     public static WindowsMessage Parse(string s, WindowsMessage def)
     {
         var p = s.Split(',');
-        if (p.Length != 3) return def;
+        if (p.Length != 3)
+        {
+            return def;
+        }
+
         try
         {
             return new(Convert.ToUInt32(p[0].Trim(), 16), (nuint)Convert.ToUInt64(p[1].Trim(), 16), (nint)Convert.ToInt64(p[2].Trim(), 16));
@@ -78,7 +82,11 @@ public sealed record MacroTemplate(string Name, MacroTemplateTarget Target, stri
     public static MacroTemplate? Parse(string s)
     {
         var p = s.Split('@', 3);
-        if (p.Length != 3) return null;
+        if (p.Length != 3)
+        {
+            return null;
+        }
+
         var target = p[1].Trim() switch
         {
             "D" => MacroTemplateTarget.Data,
@@ -185,8 +193,15 @@ public sealed class KeySettings
     {
         foreach (var k in AppKeys)
         {
-            if (!k.IsMatch(windowTitle)) continue;
-            if (nth-- == 0) return k;
+            if (!k.IsMatch(windowTitle))
+            {
+                continue;
+            }
+
+            if (nth-- == 0)
+            {
+                return k;
+            }
         }
         return null;
     }
@@ -199,6 +214,9 @@ public sealed class KeySettings
     {
         bool any = false;
         foreach (var k in AppKeys.Where(k => k.IsMatch(windowTitle))) { any = true; yield return k.Key; }
-        if (!any) yield return fallback;
+        if (!any)
+        {
+            yield return fallback;
+        }
     }
 }

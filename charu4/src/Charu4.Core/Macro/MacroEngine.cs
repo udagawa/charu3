@@ -53,24 +53,43 @@ public sealed class MacroEngine
     /// </summary>
     public string Expand(string data, MacroContext ctx, string? macroName = null)
     {
-        if (string.Equals(macroName, "no", StringComparison.OrdinalIgnoreCase)) return data;
+        if (string.Equals(macroName, "no", StringComparison.OrdinalIgnoreCase))
+        {
+            return data;
+        }
 
         var sel = ctx.Selection;
         var clip = ctx.Clipboard;
         if (data.Contains("$SEL"))
+        {
             sel = sel.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3)
                      .Replace(PlugEnd, Esc4).Replace("$CLIP", Esc5);
+        }
+
         if (data.Contains("$CLIP"))
+        {
             clip = clip.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3).Replace(PlugEnd, Esc4);
+        }
 
         var src = data.Replace("<charu2MACRO>", MacroStart).Replace("</charu2MACRO>", MacroEnd);
         int end = 0;
         while (true)
         {
             int start = src.IndexOf(MacroStart, end, StringComparison.Ordinal);
-            if (start < 0) break;
+            if (start < 0)
+            {
+                break;
+            }
+
             end = src.IndexOf(MacroEnd, start, StringComparison.Ordinal);
-            if (end < 0) end = src.Length; else end += MacroEnd.Length;
+            if (end < 0)
+            {
+                end = src.Length;
+            }
+            else
+            {
+                end += MacroEnd.Length;
+            }
 
             var tag = src[start..end];
             var body = tag.Replace(MacroStart, "").Replace(MacroEnd, "");
@@ -78,9 +97,16 @@ public sealed class MacroEngine
             src = src[..start] + body + src[end..];
             end = start + body.Length;
         }
-        if (src.Contains("@c3m")) src = src.Replace("@c3mO@", "O").Replace("@c3m$@", "$");
+        if (src.Contains("@c3m"))
+        {
+            src = src.Replace("@c3mO@", "O").Replace("@c3m$@", "$");
+        }
 
-        if (src.Contains(CsStart, StringComparison.Ordinal)) src = ExpandCSharp(src, ctx);
+        if (src.Contains(CsStart, StringComparison.Ordinal))
+        {
+            src = ExpandCSharp(src, ctx);
+        }
+
         return src;
     }
 
@@ -112,8 +138,16 @@ public sealed class MacroEngine
             _host.Warn("$PLUG-IN マクロ (DLL プラグイン) は Charu4 では未対応です。<charuCS> (C# マクロ) をご利用ください。");
             b = RemoveTagged(b, PlugStart, PlugEnd, _ => { });
         }
-        if (b.Contains(RelateStart)) b = RemoveTagged(b, RelateStart, RelateEnd, _host.ShellOpen);
-        if (b.Contains(ShellStart)) b = RemoveTagged(b, ShellStart, ShellEnd, _host.RunCommand);
+        if (b.Contains(RelateStart))
+        {
+            b = RemoveTagged(b, RelateStart, RelateEnd, _host.ShellOpen);
+        }
+
+        if (b.Contains(ShellStart))
+        {
+            b = RemoveTagged(b, ShellStart, ShellEnd, _host.RunCommand);
+        }
+
         return b;
     }
 
@@ -125,11 +159,19 @@ public sealed class MacroEngine
     {
         int ts = s.IndexOf(start, StringComparison.Ordinal);
         int te = s.IndexOf(end, StringComparison.Ordinal);
-        if (te < ts) return s.Remove(ts, start.Length);
+        if (te < ts)
+        {
+            return s.Remove(ts, start.Length);
+        }
+
         while (true)
         {
             int ms = s.IndexOf(start, StringComparison.Ordinal);
-            if (ms < 0) break;
+            if (ms < 0)
+            {
+                break;
+            }
+
             int cs = ms + start.Length;
             int ce = s.IndexOf(end, cs, StringComparison.Ordinal);
             var content = ce < 0 ? s[cs..] : s[cs..ce];
@@ -152,8 +194,15 @@ public sealed class MacroEngine
             int cs = st + CsStart.Length;
             int en = s.IndexOf(CsEnd, cs, StringComparison.Ordinal);
             var code = en < 0 ? s[cs..] : s[cs..en];
-            if (CSharpRunner is null) _host.Warn("C# マクロ実行環境が初期化されていません。");
-            else sb.Append(CSharpRunner.Run(code, ctx));
+            if (CSharpRunner is null)
+            {
+                _host.Warn("C# マクロ実行環境が初期化されていません。");
+            }
+            else
+            {
+                sb.Append(CSharpRunner.Run(code, ctx));
+            }
+
             pos = en < 0 ? s.Length : en + CsEnd.Length;
         }
         return sb.ToString();
@@ -172,7 +221,11 @@ public sealed class MacroEngine
             int st = text.IndexOf(KeyStart, pos, StringComparison.Ordinal);
             if (st < 0)
             {
-                if (pos < text.Length) list.Add(new PasteSegment(text[pos..], null));
+                if (pos < text.Length)
+                {
+                    list.Add(new PasteSegment(text[pos..], null));
+                }
+
                 break;
             }
             var cut = text[pos..st];
@@ -183,8 +236,15 @@ public sealed class MacroEngine
                 key = text[(st + KeyStart.Length)..en];
                 pos = en + KeyEnd.Length;
             }
-            else pos = st + KeyStart.Length;
-            if (cut.Length > 0 || !string.IsNullOrEmpty(key)) list.Add(new PasteSegment(cut, string.IsNullOrEmpty(key) ? null : key));
+            else
+            {
+                pos = st + KeyStart.Length;
+            }
+
+            if (cut.Length > 0 || !string.IsNullOrEmpty(key))
+            {
+                list.Add(new PasteSegment(cut, string.IsNullOrEmpty(key) ? null : key));
+            }
         }
         return list;
     }
