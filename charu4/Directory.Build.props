@@ -1,0 +1,7 @@
+<Project>
+  <!-- WSL(Linux) と Windows で同じソースツリーをビルドするため、中間/出力フォルダを OS 別に分ける -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\$(OS)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\$(OS)\</BaseOutputPath>
+  </PropertyGroup>
+</Project>
