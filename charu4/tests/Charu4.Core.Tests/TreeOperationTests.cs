@@ -32,7 +32,10 @@ public class TreeOperationTests
         var h = Hist(t, "Count=3\r\nNumber=yes");
         int rec = 0;
         foreach (var s in new[] { "one", "two", "three", "four" })
+        {
             t.AddToHistoryFolders(s, "", ref rec);
+        }
+
         Assert.Equal(new[] { "four", "three", "two" }, h.Children.Select(c => c.Data));
         Assert.All(h.Children, c => Assert.True(c.IsOneTime));
         Assert.Equal("03 : four", h.Children[0].Title);
@@ -56,7 +59,10 @@ public class TreeOperationTests
         var t = NewTree();
         var h = Hist(t, "count=100\nclasshistory=2");
         int rec = 0;
-        for (int i = 1; i <= 6; i++) t.AddToHistoryFolders($"t{i}", "", ref rec);
+        for (int i = 1; i <= 6; i++)
+        {
+            t.AddToHistoryFolders($"t{i}", "", ref rec);
+        }
         // 直下にはデータ 2 件 + 階層フォルダ
         Assert.Equal(new[] { "t6", "t5" }, h.Children.Where(c => c.IsData).Select(c => c.Data));
         var folders = h.Children.Where(c => c.IsFolder).ToList();

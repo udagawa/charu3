@@ -115,7 +115,11 @@ public sealed class Charu4Settings
         v.Transparent = B(SecVisual, "TransparentSW", v.Transparent);
         v.Semitransparent = ini.GetInt(SecVisual, "Semitransparent", v.Semitransparent);
         v.FontName = ini.GetString(SecVisual, "FontName", v.FontName);
-        if (v.FontName == "ＭＳ Ｐゴシック") v.FontName = "Yu Gothic UI"; // 旧既定値は新既定へ
+        if (v.FontName == "ＭＳ Ｐゴシック")
+        {
+            v.FontName = "Yu Gothic UI"; // 旧既定値は新既定へ
+        }
+
         v.FontSize = ini.GetInt(SecVisual, "FontSize", v.FontSize);
         v.ResourceName = ini.GetString(SecVisual, "ResourceName", v.ResourceName);
         v.BorderColor = ini.GetInt(SecVisual, "BorderColor", v.BorderColor);
@@ -143,7 +147,9 @@ public sealed class Charu4Settings
 
         s.DataFile = ini.GetString(SecEnv, "DataFile", "");
         if (s.DataFile.Length == 0)
+        {
             s.DataFile = Path.Combine(defaultDataDir, DuckDbDataStore.DefaultFileName);
+        }
         else if (s.DataFile.EndsWith(".c3d", StringComparison.OrdinalIgnoreCase))
         {
             s.LegacyDataFile = s.DataFile;
@@ -211,10 +217,19 @@ public sealed class Charu4Settings
             var raw = ini.Get(SecMacro, $"{prefix}{i:00}");
             if (string.IsNullOrEmpty(raw))
             {
-                if (i <= defaults.Count) raw = defaults[i - 1];
-                else break;
+                if (i <= defaults.Count)
+                {
+                    raw = defaults[i - 1];
+                }
+                else
+                {
+                    break;
+                }
             }
-            if (MacroTemplate.Parse(raw) is { } t) list.Add(t);
+            if (MacroTemplate.Parse(raw) is { } t)
+            {
+                list.Add(t);
+            }
         }
         return list;
     }
@@ -307,8 +322,13 @@ public sealed class Charu4Settings
         ini.Set(SecKey, "HistoryLimit", k.HistoryLimit);
         int old = ini.GetInt(SecKey, "KeySetCount", 0);
         for (int i = k.AppKeys.Count; i < old; i++)
+        {
             foreach (var name in new[] { "KeySetTitle_", "KeySetMatch_", "KeySetCode_", "KeyCopyWait_", "KeyPasteWait_", "KeyMessage_", "CopyMessage_", "PasteMessage_", "HistoryLimit_" })
+            {
                 ini.RemoveKey(SecKey, name + i);
+            }
+        }
+
         ini.Set(SecKey, "KeySetCount", k.AppKeys.Count);
         for (int i = 0; i < k.AppKeys.Count; i++)
         {
@@ -331,8 +351,15 @@ public sealed class Charu4Settings
             ini.RemoveKey(SecMacro, $"Macro_{i + 1:00}");
             ini.RemoveKey(SecMacro, $"DataMacro_{i + 1:00}");
         }
-        for (int i = 0; i < MacroTemplates.Count; i++) ini.Set(SecMacro, $"Macro_{i + 1:00}", MacroTemplates[i].ToString());
-        for (int i = 0; i < DataMacroTemplates.Count; i++) ini.Set(SecMacro, $"DataMacro_{i + 1:00}", DataMacroTemplates[i].ToString());
+        for (int i = 0; i < MacroTemplates.Count; i++)
+        {
+            ini.Set(SecMacro, $"Macro_{i + 1:00}", MacroTemplates[i].ToString());
+        }
+
+        for (int i = 0; i < DataMacroTemplates.Count; i++)
+        {
+            ini.Set(SecMacro, $"DataMacro_{i + 1:00}", DataMacroTemplates[i].ToString());
+        }
     }
 
     /// <summary>環境情報 (データファイル・選択位置・ウィンドウサイズ・検索) のみ書き込み。</summary>
@@ -356,7 +383,11 @@ public sealed class Charu4Settings
 
     public void SaveEnv()
     {
-        if (FilePath is null) return;
+        if (FilePath is null)
+        {
+            return;
+        }
+
         var ini = IniFile.Load(FilePath);
         WriteEnv(ini);
         ini.Save(FilePath);
@@ -371,11 +402,18 @@ public sealed class Charu4Settings
     {
         string dir = File.Exists(Path.Combine(exeDir, IniFileName)) ? exeDir : appDataDir;
         string iniPath = Path.Combine(dir, IniFileName);
-        if (File.Exists(iniPath)) return Load(iniPath, dir);
+        if (File.Exists(iniPath))
+        {
+            return Load(iniPath, dir);
+        }
 
         foreach (var cand in new[] { legacyDir, exeDir }.Where(x => x is not null).Select(x => Path.Combine(x!, LegacyIniFileName)))
         {
-            if (!File.Exists(cand)) continue;
+            if (!File.Exists(cand))
+            {
+                continue;
+            }
+
             var s = FromIni(IniFile.Load(cand), dir);
             s.FilePath = iniPath;
             return s;

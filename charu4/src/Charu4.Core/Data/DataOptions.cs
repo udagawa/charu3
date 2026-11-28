@@ -23,14 +23,24 @@ public static class DataOptions
     /// <summary>値の文字列を取得。キーが無ければ null。</summary>
     public static string? GetString(string macro, string key)
     {
-        if (string.IsNullOrEmpty(macro)) return null;
+        if (string.IsNullOrEmpty(macro))
+        {
+            return null;
+        }
+
         foreach (var raw in macro.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
             int eq = line.IndexOf('=');
-            if (eq < 0) continue;
+            if (eq < 0)
+            {
+                continue;
+            }
+
             if (string.Equals(line[..eq].Trim(), key, StringComparison.OrdinalIgnoreCase))
+            {
                 return line[(eq + 1)..].Trim();
+            }
         }
         return null;
     }
@@ -39,9 +49,21 @@ public static class DataOptions
     public static int GetInt(string macro, string key)
     {
         var s = GetString(macro, key);
-        if (s is null || s.Length == 0) return -1;
-        if (s.Equals("yes", StringComparison.OrdinalIgnoreCase)) return 1;
-        if (s.Equals("no", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (s is null || s.Length == 0)
+        {
+            return -1;
+        }
+
+        if (s.Equals("yes", StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        if (s.Equals("no", StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
         return Atoi(s);
     }
 
@@ -58,9 +80,20 @@ public static class DataOptions
             int eq = l.IndexOf('=');
             return eq >= 0 && string.Equals(l[..eq].Trim(), key, StringComparison.OrdinalIgnoreCase);
         });
-        if (value is null) { if (idx >= 0) lines.RemoveAt(idx); }
-        else if (idx >= 0) lines[idx] = $"{lines[idx][..lines[idx].IndexOf('=')]}={value}";
-        else lines.Add($"{key}={value}");
+        if (value is null) { if (idx >= 0)
+            {
+                lines.RemoveAt(idx);
+            }
+        }
+        else if (idx >= 0)
+        {
+            lines[idx] = $"{lines[idx][..lines[idx].IndexOf('=')]}={value}";
+        }
+        else
+        {
+            lines.Add($"{key}={value}");
+        }
+
         return string.Join("\r\n", lines);
     }
 
@@ -68,9 +101,13 @@ public static class DataOptions
     {
         s = s.TrimStart();
         int i = 0, sign = 1;
-        if (i < s.Length && (s[i] == '-' || s[i] == '+')) { if (s[i] == '-') sign = -1; i++; }
+        if (i < s.Length && (s[i] == '-' || s[i] == '+')) { if (s[i] == '-') { sign = -1; } i++; }
         long v = 0;
-        while (i < s.Length && char.IsAsciiDigit(s[i]) && v < int.MaxValue) v = v * 10 + (s[i++] - '0');
+        while (i < s.Length && char.IsAsciiDigit(s[i]) && v < int.MaxValue)
+        {
+            v = v * 10 + (s[i++] - '0');
+        }
+
         return (int)Math.Clamp(v * sign, int.MinValue, int.MaxValue);
     }
 }

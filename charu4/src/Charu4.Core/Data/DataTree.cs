@@ -28,7 +28,10 @@ public sealed partial class DataTree
         foreach (var it in items)
         {
             yield return it;
-            foreach (var c in Walk(it.Children)) yield return c;
+            foreach (var c in Walk(it.Children))
+            {
+                yield return c;
+            }
         }
     }
 
@@ -42,7 +45,11 @@ public sealed partial class DataTree
     {
         var ids = All().Select(i => i.Id).ToHashSet();
         MaxId++;
-        while (ids.Contains(MaxId)) MaxId += 10;
+        while (ids.Contains(MaxId))
+        {
+            MaxId += 10;
+        }
+
         return MaxId;
     }
 
@@ -59,15 +66,29 @@ public sealed partial class DataTree
     /// <summary>ツリーから切り離す (子はそのまま保持)。</summary>
     public void Detach(DataItem item)
     {
-        if (item.Parent is not null) item.Parent.Children.Remove(item);
-        else Roots.Remove(item);
+        if (item.Parent is not null)
+        {
+            item.Parent.Children.Remove(item);
+        }
+        else
+        {
+            Roots.Remove(item);
+        }
+
         item.Parent = null;
     }
 
     /// <summary>a が b の祖先 (または同一) か。</summary>
     public static bool IsAncestorOrSelf(DataItem a, DataItem b)
     {
-        for (var p = b; p is not null; p = p.Parent) if (p == a) return true;
+        for (var p = b; p is not null; p = p.Parent)
+        {
+            if (p == a)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -120,7 +141,10 @@ public sealed partial class DataTree
             DataItem? p = null;
             if (rec.ParentId != DataItem.RootId && map.TryGetValue(rec.ParentId, out var cand)
                 && cand != item && cand.IsFolder && !IsAncestorOrSelf(item, cand))
+            {
                 p = cand;
+            }
+
             if (p is null)
             {
                 ChildrenOf(parent).Add(item);
@@ -139,7 +163,11 @@ public sealed partial class DataTree
     private int NewIdExcluding(HashSet<int> used)
     {
         MaxId++;
-        while (used.Contains(MaxId)) MaxId += 10;
+        while (used.Contains(MaxId))
+        {
+            MaxId += 10;
+        }
+
         return MaxId;
     }
 
@@ -153,11 +181,22 @@ public sealed partial class DataTree
     {
         foreach (var it in items)
         {
-            if (forSave && it.IsOneTime) continue;
+            if (forSave && it.IsOneTime)
+            {
+                continue;
+            }
+
             yield return new FlatRecord(it.Id, overrideTopParent ?? it.ParentId, it.Kind, it.Icon,
                 it.Title, it.Data, it.Macro, it.Created, it.Updated);
-            if (forSave && DataOptions.GetInt(it.Macro, DataOptions.ClearRec) == 1) continue;
-            foreach (var r in ToRecords(it.Children, forSave, null)) yield return r;
+            if (forSave && DataOptions.GetInt(it.Macro, DataOptions.ClearRec) == 1)
+            {
+                continue;
+            }
+
+            foreach (var r in ToRecords(it.Children, forSave, null))
+            {
+                yield return r;
+            }
         }
     }
 }

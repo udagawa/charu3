@@ -21,7 +21,11 @@ public sealed class DuckDbDataStore
     private DuckDBConnection Open()
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(FilePath));
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
         var con = new DuckDBConnection($"Data Source={FilePath}");
         con.Open();
         EnsureSchema(con);

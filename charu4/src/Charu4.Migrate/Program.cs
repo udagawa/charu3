@@ -45,7 +45,11 @@ if (File.Exists(output) && !merge && !force)
 
 try
 {
-    if (File.Exists(output) && !merge) File.Delete(output);
+    if (File.Exists(output) && !merge)
+    {
+        File.Delete(output);
+    }
+
     var s = DataImporter.Migrate(input, output, merge);
     Console.WriteLine($"""
         移行完了: {output}

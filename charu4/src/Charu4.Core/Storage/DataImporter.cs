@@ -10,9 +10,16 @@ public static class DataImporter
     /// <summary>ファイル形式を判別してレコードを読み込む。</summary>
     public static List<FlatRecord> ReadRecords(string path)
     {
-        if (C3dReader.IsC3d(path)) return C3dReader.Read(path);
+        if (C3dReader.IsC3d(path))
+        {
+            return C3dReader.Read(path);
+        }
+
         if (Path.GetExtension(path).Equals(".duckdb", StringComparison.OrdinalIgnoreCase))
+        {
             return new DuckDbDataStore(path).LoadRecords();
+        }
+
         throw new NotSupportedException($"未対応の形式です: {path}");
     }
 
