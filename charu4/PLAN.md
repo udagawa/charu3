@@ -54,7 +54,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] 5. Core/設定: `Charu3.ini` 互換 INI 読み書き (一般/ポップアップ/ストック/ビジュアル/キー設定/アプリ別キー/マクロテンプレート)、マルチユーザー、DataFile は `.duckdb` を指す
 - [x] 6. Core/ツリー操作: 追加・削除・編集・移動・ワンタイム/ロック・フォルダクリア・履歴フォルダ (count/lock/number/titlelen/classhistory/duplicationcheck/clearrec)・先頭移動・拡張オプション解析・タイトル生成・アイコン自動判定・検索・クイックアクセス検索
 - [x] 7. Core/マクロ: `<charuMACRO>` 日付時刻/$SEL/$CLIP/$SHELL/$RELATE、`<charuMACRO_KEY>` キーマクロ分割、キー名→VK 変換、ホットキー文字列解析
-- [ ] 7b. Core/C# マクロ: `CSharpMacroEngine` (Roslyn Scripting, グローバル API, キャッシュ, タイムアウト, エラー通知)、編集ダイアログに C# テンプレート挿入
+- [x] 7b. Core/C# マクロ: `CSharpMacroEngine` (Roslyn Scripting, グローバル API, キャッシュ, タイムアウト, エラー通知)、編集ダイアログに C# テンプレート挿入
 - [ ] 8. App/Interop: RegisterHotKey、クリップボード監視 (AddClipboardFormatListener)、SendInput、フォーカス・キャレット位置取得/復帰、低レベルキーフック (修飾キー2度押し)、トレイアイコン
 - [ ] 9. App/本体: 常駐・トレイメニュー、フェーズ管理、履歴記録、ストックモード (FIFO/LIFO 貼り付け)、貼り付けフロー (選択文字取得→マクロ展開→貼り付け→クリップボード復帰)、ホットアイテム/ダイレクトコピー、画面端ポップアップ、初回起動時に DB が無く旧 `.c3d` があれば移行を提案
 - [ ] 10. App/ポップアップ: TreeView、表示位置 (キャレット/マウス/画面四隅/中央・画面内補正)、Enter/ダブルクリック決定、Esc、Space 移動、Tab/Ctrl+Space チェック複数貼り付け、Shift+↑↓ フォルダジャンプ、F2 リネーム、F3 検索、Del、クイックアクセス、右クリック/Alt メニュー、D&D 移動、ツールチップ、インポート(.c3d/.duckdb)/エクスポート(.duckdb)
