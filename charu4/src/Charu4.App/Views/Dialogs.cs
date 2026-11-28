@@ -11,25 +11,26 @@ internal static class Dialogs
         Win32Dialogs.Show($"{AppController.AppName} Version {AppController.Version}\n\nCharu3 (c) Keizi の C# + WinUI 3 移植版");
     }
 
-    /// <summary>データ追加ダイアログ (TODO11 で実装)。</summary>
+    /// <summary>データ追加ダイアログ。anchor の直後 (asChild ならフォルダの先頭) に追加。</summary>
     public static void ShowAddData(AppController app, DataItem? anchor, bool asChild, Action<DataItem?>? done = null)
     {
-        Win32Dialogs.Show("データ追加ダイアログは未実装です (TODO11)");
-        done?.Invoke(null);
+        _ = new DataEditWindow(app, null, anchor, asChild, r =>
+        {
+            app.SetAppendHotKeysLater();
+            done?.Invoke(r);
+        });
     }
 
-    /// <summary>データ編集ダイアログ (TODO11 で実装)。</summary>
+    /// <summary>データ編集 (プロパティ) ダイアログ。</summary>
     public static void ShowEditData(AppController app, DataItem item, Action<bool>? done = null)
     {
-        Win32Dialogs.Show("編集ダイアログは未実装です (TODO11)");
-        done?.Invoke(false);
+        _ = new DataEditWindow(app, item, null, false, r => done?.Invoke(r is not null));
     }
 
-    /// <summary>検索ダイアログ (TODO11 で実装)。</summary>
+    /// <summary>検索ダイアログ。</summary>
     public static void ShowSearch(AppController app, DataItem? start, Action<DataItem?> done)
     {
-        Win32Dialogs.Show("検索ダイアログは未実装です (TODO11)");
-        done(null);
+        _ = new SearchWindow(app, start, done);
     }
 
     /// <summary>設定画面 (TODO12 で実装)。</summary>
