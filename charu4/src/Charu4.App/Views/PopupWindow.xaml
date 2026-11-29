@@ -6,7 +6,29 @@
     xmlns:local="using:Charu4.Views"
     Title="Charu4">
     <Border x:Name="RootBorder" BorderThickness="2">
+        <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- 絞り込み (I8): 文字を入力すると表示される -->
+        <TextBox
+            x:Name="FilterBox"
+            Grid.Row="0"
+            Visibility="Collapsed"
+            Margin="2,2,2,0"
+            PlaceholderText="絞り込み (Esc で解除)"
+            TextChanged="FilterBox_TextChanged"
+            PreviewKeyDown="FilterBox_PreviewKeyDown" />
+        <TextBlock
+            x:Name="FilterEmpty"
+            Grid.Row="1"
+            Visibility="Collapsed"
+            Margin="8"
+            Opacity="0.6"
+            Text="一致する項目がありません" />
         <TreeView
+            Grid.Row="1"
             x:Name="Tree"
             SelectionMode="Single"
             CanDragItems="True"
@@ -52,5 +74,6 @@
                 </DataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
+        </Grid>
     </Border>
 </Window>

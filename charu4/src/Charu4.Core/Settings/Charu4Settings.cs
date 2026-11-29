@@ -95,6 +95,7 @@ public sealed class Charu4Settings
         p.CaretOffsetX = ini.GetInt(SecPopup, "CaretHoseiX", p.CaretOffsetX);
         p.CaretOffsetY = ini.GetInt(SecPopup, "CaretHoseiY", p.CaretOffsetY);
         p.ReviseOutOfDesktop = B(SecPopup, "ReviseOutOfDesktop", p.ReviseOutOfDesktop);
+        p.TypeToFilter = B(SecPopup, "TypeToFilter", p.TypeToFilter);
         p.QuickEnter = B(SecPopup, "QuickEnter", p.QuickEnter);
         p.QuickTime = ini.GetInt(SecPopup, "QuickTime", p.QuickTime);
         p.QuickIgnoreCase = B(SecPopup, "QuickChar", p.QuickIgnoreCase);
@@ -291,6 +292,7 @@ public sealed class Charu4Settings
         ini.Set(SecPopup, "CaretHoseiX", p.CaretOffsetX);
         ini.Set(SecPopup, "CaretHoseiY", p.CaretOffsetY);
         ini.Set(SecPopup, "ReviseOutOfDesktop", I(p.ReviseOutOfDesktop));
+        ini.Set(SecPopup, "TypeToFilter", I(p.TypeToFilter));
         ini.Set(SecPopup, "QuickEnter", I(p.QuickEnter));
         ini.Set(SecPopup, "QuickTime", p.QuickTime);
         ini.Set(SecPopup, "QuickChar", I(p.QuickIgnoreCase));

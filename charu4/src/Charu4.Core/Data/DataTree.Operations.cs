@@ -613,4 +613,39 @@ public sealed partial class DataTree
         RaiseChanged();
         return parent ?? tops.FirstOrDefault();
     }
+
+    /// <summary>
+    /// ポップアップの絞り込み (I8): タイトルと本文をあいまい一致で検索し、スコア順 (同点はツリー順) に返す。
+    /// 対象はデータ項目のみ。タイトルの一致を本文より優先する。
+    /// </summary>
+    public List<DataItem> Filter(string query, int max = 200)
+    {
+        var q = FuzzyMatch.Normalize(query.Trim());
+        if (q.Length == 0)
+        {
+            return new List<DataItem>();
+        }
+        var hits = new List<(DataItem Item, int Score, int Order)>();
+        int order = 0;
+        foreach (var it in All())
+        {
+            order++;
+            if (!it.IsData)
+            {
+                continue;
+            }
+            int? title = FuzzyMatch.Score(q, it.Title);
+            int? data = FuzzyMatch.Score(q, it.Data.Length > 2000 ? it.Data[..2000] : it.Data);
+            int? best = title is { } t ? t * 2 : null;
+            if (data is { } d && (best is null || d > best))
+            {
+                best = d;
+            }
+            if (best is { } b)
+            {
+                hits.Add((it, b, order));
+            }
+        }
+        return hits.OrderByDescending(h => h.Score).ThenBy(h => h.Order).Take(max).Select(h => h.Item).ToList();
+    }
 }

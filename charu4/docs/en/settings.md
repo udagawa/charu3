@@ -30,6 +30,7 @@ Press **OK** to save; changes take effect immediately.
 | Remember folder expand state | When off, all folders are collapsed every time |
 | Collapse other folders when opening a folder | |
 | Turn off IME while the popup is shown | For quick access |
+| When typing: filter in place | On by default. See [Filter](popup.md#filter). When off, quick access below is used |
 | Quick access | Confirm after a delay / Case-insensitive / Delay before confirming |
 | Show popup when the mouse is at a screen corner | Each of the four corners, check interval and area |
 

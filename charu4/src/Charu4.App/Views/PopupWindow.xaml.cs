@@ -30,6 +30,7 @@ public sealed partial class PopupWindow : Window
 
     // クイックアクセス
     private string _quickKey = "";
+    private string _filter = "";
     private long _quickLast;
     private NodeViewModel? _quickItem;
     private readonly DispatcherQueueTimer _quickTimer;
@@ -133,6 +134,7 @@ public sealed partial class PopupWindow : Window
 
         SetCheckMode(false);
         _quickKey = "";
+        ResetFilter();
         Rebuild(select);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, Math.Max(w, 120), Math.Max(h, 80)));
         _visible = true;
@@ -186,6 +188,7 @@ public sealed partial class PopupWindow : Window
         }
         _visible = false;
         _quickTimer.Stop();
+        bool filtered = _filter.Length > 0;
         var selected = enter ?? Selected;
         var checkedItems = _checkMode
             ? VisibleOrAll(_nodes).Where(n => n.IsChecked && n.Item.IsData).Select(n => n.Item).ToList()
@@ -195,6 +198,11 @@ public sealed partial class PopupWindow : Window
             Settings.SelectId = selected.Item.Id;
         }
         SetCheckMode(false);
+        ResetFilter();
+        if (filtered)
+        {
+            Rebuild(selected?.Item); // 次回表示用にツリー表示に戻す
+        }
         AppWindow.Hide();
         var result = new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>());
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => _app.OnPopupClosed(result));
@@ -227,10 +235,17 @@ public sealed partial class PopupWindow : Window
     {
         _map.Clear();
         _nodes.Clear();
-        foreach (var it in DataTree.Roots)
+        bool filtering = _filter.Length > 0;
+        var items = filtering ? DataTree.Filter(_filter) : DataTree.Roots.ToList();
+        foreach (var it in items)
         {
             _nodes.Add(Build(it, null));
         }
+        // 絞り込み中は平らな一覧なので並べ替え・D&D は無効
+        Tree.CanDragItems = !filtering;
+        Tree.CanReorderItems = !filtering;
+        Tree.AllowDrop = !filtering;
+        FilterEmpty.Visibility = filtering && _nodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (select is not null && _map.TryGetValue(select, out var vm))
         {
             Tree.SelectedItem = vm;
@@ -438,7 +453,14 @@ public sealed partial class PopupWindow : Window
         {
             case VirtualKey.Escape:
                 e.Handled = true;
-                Close(false);
+                if (_filter.Length > 0)
+                {
+                    EndFilter();
+                }
+                else
+                {
+                    Close(false);
+                }
                 return;
             case VirtualKey.Enter:
                 e.Handled = true;
@@ -554,6 +576,12 @@ public sealed partial class PopupWindow : Window
         {
             return;
         }
+        if (Settings.Popup.TypeToFilter)
+        {
+            args.Handled = true;
+            StartFilter(args.Character.ToString());
+            return;
+        }
         long now = Environment.TickCount64;
         if (now - _quickLast > Settings.Popup.QuickTime)
         {
@@ -574,6 +602,101 @@ public sealed partial class PopupWindow : Window
                 _quickTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(Settings.Popup.QuickTime, 50));
                 _quickTimer.Start();
             }
+        }
+    }
+
+    // =====================================================================
+    // 絞り込み (I8)
+    // =====================================================================
+
+    /// <summary>文字入力で絞り込みを開始。以降の入力は FilterBox (IME 可) が受ける。</summary>
+    private void StartFilter(string first)
+    {
+        FilterBox.Visibility = Visibility.Visible;
+        FilterBox.Text = FilterBox.Text + first;
+        FilterBox.SelectionStart = FilterBox.Text.Length;
+        FilterBox.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>絞り込みを解除してツリー表示に戻す (選択中の項目は維持)。</summary>
+    private void EndFilter()
+    {
+        var keep = Selected?.Item;
+        ResetFilter();
+        Rebuild(keep);
+        Select(keep);
+        FocusSelected();
+    }
+
+    private void ResetFilter()
+    {
+        _filter = "";
+        FilterBox.Text = "";
+        FilterBox.Visibility = Visibility.Collapsed;
+        FilterEmpty.Visibility = Visibility.Collapsed;
+    }
+
+    private void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_visible)
+        {
+            return;
+        }
+        var text = FilterBox.Text;
+        if (text.Length == 0)
+        {
+            if (_filter.Length == 0)
+            {
+                return; // ResetFilter による変更
+            }
+            EndFilter();
+            return;
+        }
+        if (text == _filter)
+        {
+            return;
+        }
+        _filter = text;
+        Rebuild(null);
+    }
+
+    private void FilterBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_modal || !_visible)
+        {
+            return;
+        }
+        int idx = Selected is { } cur ? _nodes.IndexOf(cur) : -1;
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                e.Handled = true;
+                EndFilter();
+                return;
+            case VirtualKey.Enter:
+                e.Handled = true;
+                if (Selected is { } vm)
+                {
+                    Enter(vm);
+                }
+                return;
+            case VirtualKey.Down:
+            case VirtualKey.Up:
+                e.Handled = true;
+                if (_nodes.Count > 0)
+                {
+                    int next = e.Key == VirtualKey.Down ? Math.Min(idx + 1, _nodes.Count - 1) : Math.Max(idx - 1, 0);
+                    Tree.SelectedItem = _nodes[next];
+                    if (Tree.ContainerFromItem(_nodes[next]) is TreeViewItem tvi)
+                    {
+                        tvi.StartBringIntoView();
+                    }
+                }
+                return;
+            case VirtualKey.Tab:
+                e.Handled = true;
+                ToggleCheck(Selected);
+                return;
         }
     }
 
