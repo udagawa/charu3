@@ -294,6 +294,24 @@ public sealed partial class DataTree
                 Kind = DataOptions.GetInt(m, DataOptions.Lock) > 0 ? DataKind.Lock : DataKind.OneTime,
                 Data = text,
             };
+
+            // 同じ内容が既にあれば、それを消して先頭に追加し直す (ロック状態は引き継ぐ)
+            if (DataOptions.GetInt(m, DataOptions.DuplicationMove) != 0)
+            {
+                foreach (var dup in Walk(folder.Children).Where(c => c.IsData && c.Data == text).ToList())
+                {
+                    if (!dup.IsOneTime)
+                    {
+                        data.Kind = DataKind.Lock;
+                    }
+                    var parent = dup.Parent;
+                    Delete(dup);
+                    if (parent is not null && parent != folder && parent.Title == ClassHistoryFolderName && parent.Children.Count == 0)
+                    {
+                        Delete(parent);
+                    }
+                }
+            }
             int count = DataOptions.GetInt(m, DataOptions.Count);
             if (count <= 0)
             {

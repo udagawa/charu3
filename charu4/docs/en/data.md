@@ -37,6 +37,7 @@ to the top of that folder. Adjust the behavior with extended macros.
 | `TitleLen=40` | Title length in characters | 32 |
 | `ClassHistory=10` | Tiered history: when more than 10 items are directly inside, move them to a "tiered history" subfolder | none |
 | `DuplicationCheck=yes` | Skip text identical to the previous entry | no |
+| `DuplicationMove=no` | Keep duplicates (by default the older copy is removed and the new one added at the top, keeping its lock) | yes |
 | `ClearRec=yes` | Do not save history (cleared on exit) | no |
 
 Text larger than **Max size to record in history** under "Key settings" is not recorded.

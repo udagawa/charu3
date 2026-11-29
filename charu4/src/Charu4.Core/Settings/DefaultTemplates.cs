@@ -37,5 +37,6 @@ public static class DefaultTemplates
         "タイトルの長さ@F@TitleLen=",
         "ダイレクトコピー@A@DirectCopyKey=",
         "重複チェック@R@DuplicationCheck=",
+        "重複を先頭へ移動しない@R@DuplicationMove=no",
     };
 }
