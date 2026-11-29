@@ -36,10 +36,22 @@ You can resize the popup by dragging its border. The size is remembered for next
 | `F2` | Rename |
 | `F3` / `Shift+F3` | Find next / Find dialog |
 | `Alt` (alone) / Application key / right-click | Menu |
-| Character keys | Quick access (below) |
+| Character keys | Filter (below) |
+
+### Filter
+
+Typing while the popup is shown opens an input box at the top and filters items in place.
+
+- Searches titles and bodies, best matches first (title matches rank higher)
+- Fuzzy: matches if the characters appear in that order (`mlad` → `mail address`).
+  Case, full/half width and hiragana/katakana are ignored
+- To type Japanese, turn the IME on (the input box accepts IME input)
+- `↑` `↓` to select, `Enter` to paste, `Tab` to check, `Esc` to clear the filter (`Esc` again closes)
+- While filtering, folders are hidden and only data items are listed
 
 ### Quick access
 
+Turn off the setting "When typing → filter in place" to get Charu3-style quick access.
 Typing a character while the popup is shown jumps to an item whose title starts with that character.
 Keep typing to narrow down by prefix (resets after a short pause).
 

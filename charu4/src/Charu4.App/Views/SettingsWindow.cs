@@ -327,6 +327,8 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(Check("フォルダを開いたら他のフォルダを閉じる", () => pop.SingleExpand, v => pop.SingleExpand = v));
         p.Children.Add(Check("ポップアップ表示中は IME をオフにする", () => pop.AutoImeOff, v => pop.AutoImeOff = v));
 
+        p.Children.Add(Section("文字を入力したとき"));
+        p.Children.Add(Check("その場で絞り込む (タイトル・本文のあいまい検索。オフにすると下のクイックアクセス)", () => pop.TypeToFilter, v => pop.TypeToFilter = v));
         p.Children.Add(Section("クイックアクセス (タイトルの頭文字で選択)"));
         p.Children.Add(Check("一定時間入力がなければ決定する", () => pop.QuickEnter, v => pop.QuickEnter = v));
         p.Children.Add(Check("大文字・小文字を区別しない", () => pop.QuickIgnoreCase, v => pop.QuickIgnoreCase = v));

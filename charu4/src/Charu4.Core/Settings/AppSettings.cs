@@ -145,6 +145,8 @@ public sealed class PopupSettings
     public int CaretOffsetX { get; set; } = -20;
     public int CaretOffsetY { get; set; }
     public bool ReviseOutOfDesktop { get; set; } = true;
+    /// <summary>文字を入力したらその場で絞り込む (I8)。false なら旧来のクイックアクセス (先頭文字でジャンプ)。</summary>
+    public bool TypeToFilter { get; set; } = true;
     public bool QuickEnter { get; set; }
     public bool QuickIgnoreCase { get; set; }
     public int QuickTime { get; set; } = 400;
