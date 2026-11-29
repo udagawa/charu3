@@ -1,0 +1,241 @@
+# Architecture
+
+Charu4 reimplements Charu3 (MFC) in C#, keeping its behavior while separating the logic from the UI.
+
+## Project structure
+
+```mermaid
+graph LR
+    App["Charu4.App<br/>(WinUI 3, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
+    App --> Scripting["Charu4.Scripting<br/>(Roslyn)"]
+    Scripting --> Core
+    Migrate["Charu4.Migrate<br/>(CLI)"] --> Core
+    Tests["Charu4.Core.Tests<br/>(xUnit)"] --> Core
+    Tests --> Scripting
+    Core --> DuckDB[("DuckDB.NET")]
+```
+
+| Project | Role | Depends on |
+|---|---|---|
+| `Charu4.Core` | Data model, tree operations, DuckDB storage, `.c3d` reading, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
+| `Charu4.Scripting` | Runs C# macros (`<charuCS>`) | Microsoft.CodeAnalysis.CSharp.Scripting |
+| `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | Windows App SDK 1.8 |
+| `Charu4.Migrate` | `.c3d` → DuckDB migration CLI | Core |
+| `Charu4.Core.Tests` | Unit tests for Core / Scripting (also run on Linux) | xUnit |
+
+Because Core is OS-independent, the logic tests can be run with just `dotnet test` on WSL/Linux.
+
+## Layers (inside App)
+
+```mermaid
+graph TB
+    subgraph UI["Views (WinUI 3)"]
+        Popup[PopupWindow]
+        Edit[DataEditWindow]
+        Search[SearchWindow]
+        Settings[SettingsWindow]
+    end
+    Controller["AppController<br/>(formerly CCharu3App in Charu3)"]
+    subgraph Interop["Interop (Win32 P/Invoke)"]
+        Msg[MessageWindow]
+        Hot[HotKeyManager]
+        Clip[ClipboardService]
+        Input[InputSender]
+        Focus[FocusInfo]
+        Hook[KeyboardHook]
+        Tray[TrayIcon / NativeMenu]
+    end
+    subgraph CoreL["Charu4.Core"]
+        Tree[DataTree]
+        Store[DuckDbDataStore]
+        Macro[MacroEngine]
+        Conf[Charu4Settings]
+    end
+    UI --> Controller
+    Controller --> Interop
+    Controller --> CoreL
+    UI --> CoreL
+    Macro --> Runner["CSharpMacroRunner<br/>(Charu4.Scripting)"]
+```
+
+- **AppController** is the single controller that holds the application-wide state (phase, stock mode, paste target)
+- **MessageWindow** is a hidden Win32 window that receives `WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` and tray notifications and turns them into AppController events. It runs on the WinUI message loop (the UI thread)
+- All processing runs synchronously on the **UI thread** (as in Charu3). Waits after sending keys also use `Thread.Sleep`, so the UI is blocked while pasting, but this is not a problem because the popup is already closed by then
+
+## Startup sequence
+
+```mermaid
+sequenceDiagram
+    participant P as Program.Main
+    participant A as App
+    participant C as AppController
+    P->>P: Check for multiple instances with a Mutex
+    P->>A: Application.Start
+    A->>A: DispatcherShutdownMode = OnExplicitShutdown<br/>(stay resident without a window)
+    A->>C: Start()
+    C->>C: Charu4Settings.LoadOrCreate (decide ini location, import Charu3.ini)
+    C->>C: Create MessageWindow / Clipboard / HotKey / Tray
+    C->>C: LoadData (DuckDB, or offer .c3d migration if missing)
+    C->>C: Create PopupWindow (hidden)
+    C->>C: Start clipboard monitoring, timers, register hotkeys
+    C->>C: Phase = Idle
+```
+
+## Phases (state transitions)
+
+Charu3's `PHASE_*` values are kept as the `Phase` enum. The phase decides which events are accepted,
+preventing Charu4's own clipboard changes from being recorded and hotkeys from re-entering.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Start
+    Start --> Idle: Start() completed
+    Idle --> Popup: Popup key / tray / screen corner / folder hotkey
+    Popup --> Lock: Confirm or cancel (OnPopupClosed)
+    Lock --> Idle: Paste and save completed
+    Idle --> Lock: History recording / stock paste / item hotkey
+    Idle --> Option: Settings
+    Popup --> Option: Settings (from the popup)
+    Option --> Idle
+    Option --> Popup
+```
+
+| Phase | Accepts |
+|---|---|
+| `Idle` | All hotkeys, clipboard recording, timers |
+| `Popup` | Only the popup key (= close). Item hotkeys are unregistered |
+| `Lock` | Nothing (processing) |
+| `Option` | Nothing (all hotkeys are unregistered while the settings window is shown) |
+
+## Data model
+
+```mermaid
+classDiagram
+    class DataTree {
+        List~DataItem~ Roots
+        int MaxId
+        Add() Delete() Edit() MoveByDrop() PasteCopy()
+        AddToHistoryFolders() GetOneTimeItem() AddStock()
+        Search() SearchTitlePrefix() TrueNext()
+        FromRecords() ToRecords()
+    }
+    class DataItem {
+        int Id
+        DataKind Kind
+        IconKind Icon
+        string Title
+        string Data
+        string Macro
+        DateTime Created / Updated
+        DataItem Parent
+        List~DataItem~ Children
+    }
+    class FlatRecord {
+        Id, ParentId, Kind, Icon, Title, Data, Macro, Created, Updated
+    }
+    DataTree "1" o-- "*" DataItem
+    DataItem "1" o-- "*" DataItem : Children
+    DataTree ..> FlatRecord : save/load
+```
+
+- Charu3 managed both a `list<STRING_DATA>` (a flat list linked by parent ID) and the Win32 TreeView's `HTREEITEM`s. In Charu4, **the `DataItem` tree itself is the source of truth**, and the order is the order of `Children`
+- It is converted to parent-ID-based `FlatRecord`s only for saving and migration
+- `DataKind` uses the same bit values as Charu3 (`OneTime=1 Lock=2 Folder=4 History=8 FolderOpen=0x10`); `IconKind` uses the same values plus `CSharp=8`
+
+### DuckDB schema
+
+```sql
+CREATE TABLE items (
+  id          INTEGER PRIMARY KEY,
+  parent_id   INTEGER NOT NULL,   -- -1 for root
+  sort_order  INTEGER NOT NULL,   -- display order (depth-first sequence number)
+  kind        UTINYINT NOT NULL,
+  icon        TINYINT NOT NULL,
+  title       VARCHAR NOT NULL,
+  data        VARCHAR NOT NULL,
+  macro       VARCHAR NOT NULL,
+  created_at  TIMESTAMP,
+  updated_at  TIMESTAMP
+);
+CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
+```
+
+- Saving **DELETEs all rows and bulk-INSERTs with the Appender inside a transaction** (a simple approach matching Charu3's "write everything every time"). A few thousand items take an instant
+- Loading uses `ORDER BY sort_order` → `DataTree.FromRecords` to build the parent-child structure. Duplicate IDs are renumbered, and items whose parent is not found are placed at the root
+- One-time items and children of `ClearRec=yes` folders are excluded by `ToRecords(forSave: true)`
+
+### Legacy `.c3d` format
+
+Read by `C3dReader`.
+
+```
+"Charu3Data1.0" (Shift_JIS) | "Charu3Data1.1" (UTF-16LE)
+repeated: kind(1) icon(1) id(4) parentId(4) created(time_t) edited(time_t)
+          titleLen(4) title  dataLen(4) data  macroLen(4) macro   * Len is in bytes
+```
+
+`time_t` is 4 bytes in VC6 builds and 8 bytes in VS2005 and later, so the reader first tries **whether the file reads exactly to the end with 4 bytes**, and if not, reads it again with 8 bytes.
+
+## Settings
+
+`Charu4Settings` reads and writes with the same section/key names as `Charu3.ini` (including spellings such as `[PouupSetting]`).
+
+- `IniFile` is a custom implementation. On load, invalid UTF-8 byte sequences are treated as cp932; it always saves as UTF-8 (no BOM)
+- The settings window edits a `Clone()`d copy and swaps it in on OK (cancel has no effect)
+- The location is decided in `LoadOrCreate` (portable if `Charu4.ini` is in the exe folder, otherwise `%APPDATA%\Charu4`)
+
+## Macro engine
+
+```mermaid
+flowchart LR
+    D[Item text] --> E{macro=no?}
+    E -- yes --> R[As-is]
+    E -- no --> M["Expand &lt;charuMACRO&gt;<br/>date / $SEL / $CLIP /<br/>$RELATE / $SHELL"]
+    M --> CS["Run &lt;charuCS&gt;<br/>(CSharpMacroRunner)"]
+    CS --> S["SplitKeyMacros<br/>split at &lt;charuMACRO_KEY&gt;"]
+    S --> P[Alternate text paste and key input]
+```
+
+- `MacroEngine.Expand` is a faithful port of Charu3's `convertMacro`. To avoid accidentally expanding tags contained in `$SEL` `$CLIP`, it uses the same `@c3m` escaping as Charu3
+- External operations (`$SHELL` `$RELATE`, warning notifications) are delegated to App through the `IMacroHost` interface, so Core stays testable
+- `<charuCS>` runs via `ICSharpMacroRunner` after normal macro expansion. Its result is not expanded again
+
+### C# macros (`CSharpMacroRunner`)
+
+- Compiles with `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` and **caches the `CreateDelegate()` result keyed by the SHA-256 of the code**
+- The globals object `ScriptGlobals` provides `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Keys.Send` `Shell` `Open`. External operations go through `IScriptActions` (implemented by App)
+- 5-second timeout with `Task.Run` + `Wait(Timeout)`. Errors become `MacroScriptException`; AppController shows a notification and cancels the paste
+
+## Win32 Interop
+
+| Class | API | Purpose |
+|---|---|---|
+| `MessageWindow` | `CreateWindowEx` + custom `WndProc` | Hidden window for receiving messages. Top-level (not message-only) so it can receive `TaskbarCreated` |
+| `HotKeyManager` | `RegisterHotKey` (`MOD_NOREPEAT`) | Popup, stock, paste, and item hotkeys (IDs 100 and up) |
+| `ClipboardService` | `AddClipboardFormatListener`, `OpenClipboard`, etc. | Change monitoring and reading/writing `CF_UNICODETEXT` (with retries) |
+| `InputSender` | `SendInput` | Key input with modifiers, key macros, sending `WM_KEYDOWN` |
+| `FocusInfo` | `GetGUIThreadInfo`, `AttachThreadInput`, `SetForegroundWindow` | Getting and restoring the target window, focus, and caret position |
+| `KeyboardHook` | `SetWindowsHookEx(WH_KEYBOARD_LL)` | Detects lone modifier presses (double-press hotkeys). Installed only when a setting needs it |
+| `TrayIcon` / `NativeMenu` | `Shell_NotifyIcon`, `TrackPopupMenuEx` | Tray icon, balloon notifications, tray menu |
+| `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | Multi-monitor-aware position correction |
+| `Ime` | `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL` | Turning the IME off while the popup is shown |
+| `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | Confirmations and file selection |
+
+### Not recording Charu4's own clipboard operations
+
+`WM_CLIPBOARDUPDATE` is **posted**, so unlike Charu3 (synchronous `WM_DRAWCLIPBOARD` from the clipboard viewer chain),
+checking the processing phase alone cannot exclude Charu4's own changes. Instead:
+
+1. At the end of pasting or getting the selected text, `GetClipboardSequenceNumber()` is recorded (`MarkOwnClipboardChanges`)
+2. `OnClipboardUpdate` ignores the update if the current sequence number is less than or equal to the recorded value
+
+This way, changes made by Charu4 itself, or by the `Ctrl+C` it sends, are not recorded.
+
+## Popup (WinUI 3)
+
+- `PopupWindow` is created once at startup and reused with `AppWindow.Show/Hide`. `OverlappedPresenter` gives it a border only, no title bar, always on top, and no taskbar entry
+- The `NodeViewModel` tree is rebuilt from `DataTree` each time it is shown (`TreeView.ItemsSource`). The expand state is synced both ways between `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (the `FolderOpen` bit) and saved
+- Keys are intercepted in `PreviewKeyDown` (Enter/Space/Tab/F1–F3, etc.); quick access uses `CharacterReceived` (which gives characters accounting for the IME and keyboard layout)
+- Drag and drop uses the TreeView's built-in reordering; `DragItemsCompleted` applies the ViewModel's move result to `DataTree.Insert`. `AllowDrop=false` on data items prevents nesting under anything but folders
+- Closes when it loses focus (`Deactivated` in `Activated`). Suppressed by `_modal` / `_menuOpen` while a dialog or menu is shown
+- On close, after `AppWindow.Hide()`, `AppController.OnPopupClosed` is called via `DispatcherQueue`, so focus returns to the target after the window is gone
