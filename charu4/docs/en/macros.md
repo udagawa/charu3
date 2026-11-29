@@ -69,7 +69,7 @@ The [migration tool](migration.md) converts `$WR` to `$WY` and `令和$WR` to `$
 
 `$PLUG-IN<DLL name,argument>$PLUG-IN` calls a C# port of a DLL plug-in bundled with Charu3.
 The folder and extension of the DLL name are ignored, so Charu3 data (`$PLUG-IN<.\plugin\input.dll,...>`) works as-is.
-They are listed as **プラグイン: …** in the macro template list of the edit dialog (with a description tooltip).
+They are listed as **プラグイン: …** ("Plug-in: …") under **Insert macro** in the edit dialog (with a description tooltip; `.csx` files in the `plugins` folder appear as **C# プラグイン: …**).
 
 Built-in plug-ins:
 

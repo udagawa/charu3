@@ -10,6 +10,12 @@ The migration tool is a separate exe from the app. It is rarely needed, so it is
 Build it with `dotnet build src/Charu4.Migrate -c Release` to get `src/Charu4.Migrate/bin/<OS>/Release/net10.0/charu4-migrate.exe`
 (or run it with `dotnet run --project src/Charu4.Migrate -- <args>`).
 
+Steps:
+
+1. Convert the settings with `charu4-migrate --ini Charu3.ini`
+2. Convert the data with `charu4-migrate Charu3.c3d`
+3. Put the resulting `Charu4.ini` and `Charu4.duckdb` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\`
+
 ## Settings
 
 ```
@@ -37,7 +43,10 @@ charu4-migrate <Charu3.c3d> [Charu4.duckdb] [--merge] [--force] [--format NAME]
 | `--format NAME` | Input format of another tool (`Charu2` `CLCL` `hotclip` `QTClip` `Quui` `ToClip`). Detected from the extension if omitted |
 
 The input can also be a `.duckdb` (its items are checked and converted in the same way).
-Put the resulting `Charu4.duckdb` in the settings folder, or use **Switch data file** / **Import** in the app.
+When converting, `$WR` is replaced with `$WY`, and `令和$WR` with `$WG$WY`.
+
+Charu4 itself only accepts `.duckdb`. To add Charu3 data to your existing data, use `--merge`, or import the converted `.duckdb`
+with right-click → **Item → Import** in the popup.
 
 ## Warnings for removed features
 
@@ -50,8 +59,9 @@ Some Charu3 features have been removed in Charu4. Both commands print a list of 
 
 | Checked | Handling |
 |---|---|
-| Removed settings with non-default values (double-press hotkeys, corner popup, sounds, stock mode options, quick access, IME off, tooltip mode, translucency, icon skins, etc.) | Warning ([current settings](settings.md)) |
+| Removed settings whose value differs from Charu4's fixed behavior (double-press hotkeys, corner popup, caret offset, IME off, folder expand options, quick access, stock mode options, sounds, Word workaround, tooltip mode, translucency, icon skins) | Warning ([current settings](settings.md)) |
 | Key send method "Charu2Pro compatible" | Changed to normal key sending, with a warning |
+| `DataFile` not a `.duckdb` (settings) | Set to `Charu4.duckdb`, with a hint to convert the data |
 | `$WR` (Reiwa year) | Converted: `令和$WR` → `$WG$WY`, other `$WR` → `$WY` |
 | `$WH` (Heisei year) | Warning. Rewrite with `$WG$WY` etc. |
 | `countText` `addBR` `addQuotation` `seline` / `sline` plug-ins | Warning. Copy the sample `.csx` to the `plugins` folder ([list](macros.md#plug-ins)) |
@@ -86,7 +96,7 @@ HotClip / QTClip date macros (`\Y` etc.) are not converted; rewrite them with Ch
 | `Charu3Data1.0` (Shift_JIS version) / `Charu3Data1.1` (Unicode version) | Supported |
 | One-time items | Not migrated (not saved by Charu3 either) |
 | Extended macros (`Count=` `HotKey=` etc.) | Work as-is, except the [removed ones](#warnings-for-removed-features) |
-| `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (`$WR` is converted to `$WY`; `$WH` is removed) |
+| `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (the migration tool converts `$WR` to `$WY`; `$WH` has been removed and is warned about) |
 | `$PLUG-IN<...>` (DLL plug-ins) | `input` `repDic` `convText` `URLencode` `postMsg` work as-is via C# ports; `countText` `addBR` `addQuotation` `seline` work by copying the sample `.csx` ([list](macros.md#plug-ins)). Replace your own DLLs with `plugins\<name>.csx` ([C# macros](csharp-macros.md#c-plug-ins-csx)) |
 | `URLencode` plug-in | The default encoding is now UTF-8. Add `charset=shift_jis,` if you need Shift_JIS |
 | Data-compatible plug-ins (CLCL, QTClip, etc.) | [Convert with the migration tool](#data-from-other-tools-migration-tool-only) |

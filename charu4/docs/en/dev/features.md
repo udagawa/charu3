@@ -12,45 +12,45 @@ Paths are relative to `charu4/src/`.
 | Popup key (`Alt+X`) | `AppController.RegisterHotKeys` → `OnHotKey(Popup)` | `RegisterHotKey`. Pressed while shown → `CancelPopup` |
 | Position (caret/mouse/corners/center) | `AppController.GetPopupPos`, `Interop/FocusInfo.Capture` | Converts `rcCaret` from `GetGUIThreadInfo` to screen coordinates; falls back to the mouse position. Work area from `GetMonitorInfo` |
 | Off-screen correction, DPI scaling of size | `Interop/ScreenHelper.Revise`, `PopupWindow.ScaleAt` | Always kept within the work area; the caret offset is fixed (X −20, Y 0). `GetDpiForMonitor` converts 96-dpi-based sizes to physical pixels |
-| Tree display, remembering expand state | `Views/PopupWindow.xaml(.cs)`, `Views/NodeViewModel.cs` | `TreeView` + ViewModel. `IsExpanded` is synced to `DataItem.IsOpen` |
+| Tree display, remembering expand state | `Views/PopupWindow.xaml(.cs)`, `Views/NodeViewModel.cs` | `TreeView` + ViewModel. `IsExpanded` is synced to `DataItem.IsOpen` (always remembered) |
 | Remember selection | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | Saves the selected ID to the ini on close and selects that item next time |
-| Paste with Enter/double-click | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayData` | See "Paste flow" below |
-| Copy only with `Shift+Enter` | `AppController.OnPopupClosed` (`isPaste`) → `PlayData` | If `Shift` is held, only puts the macro-expanded result on the clipboard |
-| Space/Shift+↑↓/Shift+← navigation | `PopupWindow.Tree_PreviewKeyDown` | Moves through the display-order list (`Visible`) according to the expand state |
-| Multiple paste (checks) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | Shows `CheckBox`es in check mode. On confirm, runs `PlayData` on checked data items in display order |
+| Paste with Enter/double-click | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | See "Paste flow" below |
+| Copy only with `Shift+Enter` | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | If `Shift` is held, only puts the macro-expanded result on the clipboard |
+| Space/Shift+↑↓/Shift+← navigation | `PopupWindow.Tree_PreviewKeyDown` | Moves through the display-order list (`VisibleNodes`) according to the expand state |
+| Multiple paste (checks) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | Shows `CheckBox`es in check mode. On confirm, runs `PlayDataAsync` on checked data items in display order |
 | Drag and drop | `PopupWindow.Tree_DragItemsCompleted`, `DataTree.Insert` | Applies the TreeView's built-in reorder result to the model |
 | Right-click/Alt menu | `PopupWindow.ShowMenu` | Builds a `MenuFlyout` dynamically. Alt only when KeyDown→KeyUp happened in this window |
 | Rename (F2) | `PopupWindow.Rename` | `Flyout` + `TextBox` |
 | Add/edit data | `Views/DataEditWindow`, `DataTree.Add/Edit` | Templates come from `Charu4Settings.MacroTemplates/DataMacroTemplates` |
 | Auto-detect icons | `DataTree.DecideIcon/DecideAllIcons` | Decided by the kind of macro in the text (compatible with Charu3 `decideIcon`, plus C#) |
-| One-time items | `DataKind.OneTime`, `AppController.PlayData` | `Tree.Delete` after pasting. Excluded by `ToRecords` when saving |
+| One-time items | `DataKind.OneTime`, `AppController.PlayDataAsync` | `Tree.Delete` after pasting. Excluded by `ToRecords` when saving |
 | History folders | `AppController.OnClipboardUpdate` → `DataTree.AddToHistoryFolders` | See "Clipboard recording flow" below |
 | History count (`Count=`) | `DataTree.DeleteExcessChildren` | Counts descendants from the top and deletes items after the remaining count drops to 1 or less (same algorithm as Charu3) |
 | Max history size | `AppController.OnClipboardUpdate` | Not recorded if it exceeds `KeySettings.HistoryLimit` (per-app setting takes precedence) × 1024 characters |
-| Stock mode | `AppController.ToggleStockMode/FifoPaste`, `DataTree.AddStock/GetOneTimeItem` | See "Stock mode flow" below |
+| Stock mode | `AppController.ToggleStockMode/FifoPaste`, `DataTree.AddStock/GetOneTimeItem` | See "Stock mode flow" below. Always FIFO; ends when empty |
 | Macro expansion | `Charu4.Core/Macro/MacroEngine.cs` | [Architecture](architecture.md#macro-engine) |
 | Key macros | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | Splits into text and key operations, then alternates pasting and `SendInput` |
-| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | Reads it with the UI Automation TextPattern (MTA thread, 1 s timeout). If that fails, empties the clipboard, sends the copy key, and checks the clipboard up to 6 times at the `CopyWait` interval. Runs **only for items containing `$SEL`** |
+| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | Reads it with the UI Automation TextPattern (MTA thread, 1 s timeout). If that fails, empties the clipboard, sends the copy key, and checks the clipboard up to 6 times at the `CopyWait` interval. Runs **only for items containing `$SEL` (or a `<charuCS>` using `Sel`)** (`NeedsSelection`) |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# macros | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting. Cached by hash, 5-second timeout (`// charu4: timeout=seconds`, up to 10 minutes), Esc reaches the script as the `Cancel` token |
 | Asynchronous macro execution | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | Items with C#, `$SHELL` or plug-ins are expanded with `Task.Run` and completed back on the UI via `DispatcherQueue`. Busy tray icon after 0.5 s, Esc (temporary hotkey) cancels. Paste is cancelled if focus moved to another app |
-| `$PLUG-IN<>` (plug-ins) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [Architecture](architecture.md#plug-ins-plug-in) |
-| Input plug-in | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 dialog. Focus is restored before pasting (`PlayData`) |
+| `$PLUG-IN<>` (plug-ins) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [Architecture](architecture.md#plug-ins-plug-in). Built-ins are input / repDic / convText / URLencode / postMsg; countText etc. are `samples/plugins/*.csx` |
+| Input plug-in | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 dialog. Focus is restored before pasting (`PlayDataAsync`) |
 | C# plug-ins (`.csx`) | `CSharpPluginResolver.FindScript`, `CSharpMacroRunner.RunFile` | The argument is `ScriptGlobals.Arg` |
 | Validate C# button | `DataEditWindow.ValidateButton_Click` → `CSharpMacroRunner.Validate` | Compiles only and shows diagnostics |
 | Extended macro inheritance | `DataTree.FindOptionOwner/GetInheritedOption`, `DataOptions` | Uses the value from the first item with the key: self → parent → … |
-| `Move=yes` | `AppController.PlayData` → `DataTree.MoveToFolderTop` | |
+| `Move=yes` | `AppController.PlayDataAsync` → `DataTree.MoveToFolderTop` | |
 | `BeforKey=` / `AfterKey=` | `AppController.ExecData` | `InputSender.ExecKeyMacro` before/after pasting |
 | Item hotkeys `HotKey=` | `AppController.SetAppendHotKeys/PlayHotItem` | `RegisterHotKey` with ID 100 + n. For a folder, shows the popup with that folder open |
 | Direct copy `DirectCopyKey=` | `AppController.PlayHotItem` | Gets the selected text and replaces the item's text / adds it to the folder |
-| `Macro=no` | `AppController.PlayData` → `MacroEngine.Expand(macroName)` | |
+| `Macro=no` | `AppController.PlayDataAsync` → `MacroEngine.Expand(macroName)` | |
 | Per-application key settings | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | Matched by the foreground window title. In stock mode, followed by timer 606 |
 | Send method (key/message) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` / `PostMessage(WM_PASTE etc.)` |
-| Restore the clipboard | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayData` (`ToClipboard=false`) | Saves and restores all formats (HGLOBAL and EMF). GDI handle formats and synthesized CF_TEXT are skipped. Text only beyond 64 MB in total |
+| Restore the clipboard | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | Saves and restores all formats (HGLOBAL and EMF). GDI handle formats and synthesized CF_TEXT are skipped. Text only beyond 64 MB in total |
 | Image history | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | Only when there is no text: reads PNG / CF_DIBV5 / CF_DIB and stores PNG. Pastes as CF_DIB + PNG |
 | Auto-save | `AppController.ScheduleSave` (timer 608), `SaveData` | Saves to DuckDB in one batch 3 seconds after a change |
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` only. Other files point to `DataImporter.MigrateToolName` |
-| Migration from Charu3 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Legacy.UpgradeRecords/ConvertIni`, `Storage/DataImporter.Migrate` | Not in the app. `.c3d` → DuckDB, `Charu3.ini` → `Charu4.ini`. `Legacy` converts `$WR` and lists uses of removed features as warnings |
+| Migration from Charu3 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Charu3Ini`, `Legacy.UpgradeRecords/ConvertIni`, `Storage/DataImporter.Migrate` | Not in the app. `.c3d` → DuckDB, `Charu3.ini` → `Charu4.ini`. `Legacy` converts `$WR` and lists uses of removed features as warnings |
 | Migration from other tools | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | Not in the app. Opening an unsupported format in the app points to `DataImporter.MigrateToolName` |
 | History exclusion (password managers) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | Not recorded if `ExcludeClipboardContentFromMonitorProcessing` etc. is present |
 | Confirmation on import | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | Counts `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` and asks |
@@ -61,6 +61,28 @@ Paths are relative to `charu4/src/`.
 | Settings window | `Views/SettingsWindow.cs` | Edits `Charu4Settings.Clone()`, swaps it in on OK, re-registers hotkeys and timers |
 | Start with Windows | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Debug log | `Charu4.App/Log.cs` | Appends to the settings folder in UTF-8 |
+
+## Features removed from Charu3
+
+Rarely used features that would be a maintenance burden were not ported. `charu4-migrate` (`Charu4.Migrate/Legacy.cs`) warns if the source data or settings use them.
+
+| Feature | In Charu4 |
+|---|---|
+| Modifier double-press (`PopupKeyDC` `FifoKeyDC`, `HotKey=alt*2`) | Removed (`KeyboardHook` deleted). `DataOptionValidator` warns |
+| Popup at a screen corner (`CornerPopup`) | Removed |
+| Search dialog (F3 / Shift+F3, `SerchKind` etc.) | Removed (`SearchWindow` deleted). Replaced by the filter |
+| Quick access (`QuickEnter` `QuickTime` etc.) | Removed. Typing always filters |
+| IME off (`AutoImeOff`) | Removed |
+| Sounds (`CopySound` `PasteSound`) | Removed |
+| Key send method "Charu2Pro compatible" | Removed. The migration tool converts it to key sending and warns |
+| Stock mode settings (`FifoSW` `NoClear` `AllClearOff` `OffClear`) | Fixed (FIFO, clipboard not emptied, ends when empty, one-time items kept) |
+| Popup settings (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretHoseiX/Y`) | Fixed (expand state kept, kept within the screen, X −20 / Y 0) |
+| `WordBug` `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime`, translucency, icon skins, etc. | Removed (getting the selection checks the clipboard up to 6 times at the copy wait interval) |
+| Extended macros `Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=` | Removed. `DataOptionValidator` warns that they are removed and ignored |
+| `$WR` / `$WH` | Removed. The migration tool replaces `$WR` with `$WY` |
+| Plug-ins `countText` `addBR` `addQuotation` `seline` | Moved to `samples/plugins/*.csx` |
+| `convText` hex, comment removal, HTML, uudecode, quoted-printable, MIME, etc. | Removed (`ConvTextPlugin.IsRemoved`) |
+| Importing `Charu3.ini` / `.c3d` at startup | Removed from the app; only the migration tool does it |
 
 ## Paste flow
 

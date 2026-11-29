@@ -29,7 +29,7 @@ Charu4 は、よく使う文章 (定型文) やコピーした文字列の履歴
 |---|---|---|
 | 実装 | MFC / C++ | C# / WinUI 3 (.NET 10) |
 | データ | 独自バイナリ (`.c3d`) | DuckDB (`Charu4.duckdb`) |
-| 設定 | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8、キー名は互換) |
+| 設定 | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8、Charu4 独自の書式) |
 | 拡張 | DLL プラグイン | 主な同梱プラグインの C# 移植版、C# マクロ (`<charuCS>`)、C# プラグイン (`.csx`) |
 
 Charu3 のデータと設定は、移行ツール (`charu4-migrate.exe`) で変換できます。[Charu3 からの移行](migration.md) を参照してください。

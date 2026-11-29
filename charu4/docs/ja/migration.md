@@ -56,8 +56,8 @@ Charu4 で取り込めるのは `.duckdb` だけです。既存のデータに C
 
 | 対象 | 警告する内容 |
 |---|---|
-| 設定 | 削った設定 (修飾キー 2 度押し・画面の隅・キャレット位置の補正・IME オフ・クイックアクセス・ストックモードの順番など・効果音・Word 対応・ツールチップ・半透明・アイコンスキン) が Charu4 の動作と違う値のもの、キー送信方法「Charu2Pro 互換」(通常のキー送信にします) |
-| データ | `$WH`、組み込みでなくなったプラグイン (`countText` `addBR` `addQuotation` `seline` / `sline`。[サンプルの `.csx`](plugins.md#サンプル) を `plugins` フォルダに置く)、廃止した `convText` の変換タイプ、廃止した拡張マクロ (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`) |
+| 設定 | 削った設定 (修飾キー 2 度押し・画面の隅・キャレット位置の補正・画面外の補正・フォルダの開閉・IME オフ・クイックアクセス・ストックモードの順番など・効果音・Word 対応・ツールチップ・半透明・アイコンスキン) が Charu4 の動作と違う値のもの、キー送信方法「Charu2Pro 互換」(通常のキー送信にします) |
+| データ | `$WH`、組み込みでなくなったプラグイン (`countText` `addBR` `addQuotation` `seline` / `sline`。[サンプルの `.csx`](plugins.md#サンプル) を `plugins` フォルダに置く)、廃止した `convText` の変換タイプ、廃止した拡張マクロ (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`、`HotKey=alt*2` などの 2 度押し) |
 
 ## 他ソフトのデータ
 

@@ -28,14 +28,14 @@
 |---|---|---|
 | [`charu4/`](charu4/) | **Charu4**: .NET 10 / C# / WinUI 3 への移植版 | 開発中 (`charu4` ブランチ) |
 | [`charu3/`](charu3/) | **Charu3**: 元のソース (MFC / C++、Visual C++ 6.0 のプロジェクト `Charu3.dsw`) | 参照用。変更しない |
-| [`.github/`](.github/) | GitHub Actions (Charu4 のマニュアル公開・セキュリティチェック) | |
+| [`.github/`](.github/) | GitHub Actions (Charu4 のテスト・マニュアル公開・セキュリティチェック) | |
 
 ```
 charu4/
-  src/Charu4.Core       UI 非依存のロジック (データモデル・DuckDB・.c3d 読み込み・設定・マクロ)
+  src/Charu4.Core       UI 非依存のロジック (データモデル・DuckDB・設定・マクロ)
   src/Charu4.Scripting  C# マクロ実行 (Roslyn Scripting)
   src/Charu4.App        WinUI 3 アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
-  src/Charu4.Migrate    Charu3 (.c3d / Charu3.ini) と他ソフト形式の移行 CLI (charu4-migrate.exe)
+  src/Charu4.Migrate    Charu3 (.c3d / Charu3.ini) と他ソフト形式の移行 CLI (charu4-migrate.exe。.c3d の読み込みもここ)
   samples/plugins       C# プラグイン (.csx) のサンプル
   samples/Charu4.PluginRunner  .csx をアプリなしで実行・検証する CLI (charu4-plugin-run)
   tests/Charu4.Core.Tests

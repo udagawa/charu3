@@ -45,6 +45,8 @@ $PLUG-IN<name,argument>$PLUG-IN
 2. `%APPDATA%\Charu4\plugins\`
 3. `plugins\` in the `Charu4.exe` folder
 
+Only these `plugins\` folders are used.
+
 ## Available variables and functions
 
 | Name | Type | Description |
@@ -132,7 +134,7 @@ existing calls such as `$PLUG-IN<.\plugin\countText.dll,$SEL>$PLUG-IN` work unch
 | `case.csx` | `$PLUG-IN<case,snake,$SEL>$PLUG-IN` | upper / lower / title / snake / camel / pascal |
 | `abbrev.csx` + `abbrev.tsv` | `$PLUG-IN<abbrev,$SEL>$PLUG-IN` | Expand abbreviations from a dictionary file (`ScriptDir`) |
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,yyyy-MM-dd>$PLUG-IN` | Date n days later (`Now`) |
-| `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | Number each line of the selection (returns an array) |
+| `numbering.csx` | `$PLUG-IN<numbering,({0}) ,$SEL>$PLUG-IN` | Number each line of the selection (returns an array) |
 | `claude.csx` | `$PLUG-IN<claude,Make this polite: $SEL>$PLUG-IN` | Ask Claude Code and paste the result (see below) |
 | `countText.csx` | `$PLUG-IN<countText,$SEL>$PLUG-IN` | Number of characters (Charu3's `countText.dll`) |
 | `addBR.csx` | `$PLUG-IN<addBR,$SEL>$PLUG-IN` | `<br>` at the end of each line (Charu3's `addBR.dll`) |

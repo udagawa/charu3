@@ -29,7 +29,7 @@ It is a rewrite in **C# + WinUI 3** of **Charu3** (MFC/C++), which has been deve
 |---|---|---|
 | Implementation | MFC / C++ | C# / WinUI 3 (.NET 10) |
 | Data | Proprietary binary (`.c3d`) | DuckDB (`Charu4.duckdb`) |
-| Settings | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8, compatible key names) |
+| Settings | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8, Charu4's own format) |
 | Extensions | DLL plug-ins | C# ports of the bundled plug-ins, C# macros (`<charuCS>`), C# plug-ins (`.csx`) |
 
 Charu3 data and settings can be converted with the migration tool `charu4-migrate.exe`. See [Migrating from Charu3](migration.md).

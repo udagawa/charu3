@@ -12,6 +12,8 @@ graph LR
     Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
     Tests["Charu4.Core.Tests<br/>(xUnit)"] --> Core
     Tests --> Scripting
+    Tests --> Migrate
+    AppTests["Charu4.App.Tests<br/>(xUnit, Windows)"] -.->|links Interop sources| App
     Core --> DuckDB[("DuckDB.NET")]
 ```
 
@@ -22,6 +24,7 @@ graph LR
 | `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | Windows App SDK 1.8 |
 | `Charu4.Migrate` | Migration CLI (`charu4-migrate.exe`): `.c3d` / other tools' formats → DuckDB and `Charu3.ini` → `Charu4.ini`. `C3dReader`, other tools' formats (`Formats/`, ports of the old `RW_*.dll`) and `Legacy` (replacing removed features and warning about them) live **only here, not in the app** | Core |
 | `Charu4.Core.Tests` | Unit tests for Core / Scripting / Migrate (also run on Linux) | xUnit |
+| `Charu4.App.Tests` | Tests for App's Win32 Interop (Windows only; links the `Interop` sources) | xUnit, Core |
 
 Because Core is OS-independent, the logic tests can be run with just `dotnet test` on WSL/Linux.
 
@@ -58,7 +61,8 @@ graph TB
 
 - **AppController** is the single controller that holds the application-wide state (phase, stock mode, paste target)
 - **MessageWindow** is a hidden Win32 window that receives `WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` and tray notifications and turns them into AppController events. It runs on the WinUI message loop (the UI thread)
-- All processing runs synchronously on the **UI thread** (as in Charu3). Waits after sending keys also use `Thread.Sleep`, so the UI is blocked while pasting, but this is not a problem because the popup is already closed by then
+- Processing runs synchronously on the **UI thread** (as in Charu3). Waits after sending keys also use `Thread.Sleep`, so the UI is blocked while pasting, but this is not a problem because the popup is already closed by then.
+  The exception is items with C# macros, `$SHELL` or plug-ins: their macros are expanded on a background thread (`RunMacroAsync`) and pasting resumes on the UI thread
 
 ## Startup sequence
 
@@ -187,6 +191,7 @@ repeated: kind(1) icon(1) id(4) parentId(4) created(time_t) edited(time_t)
 - `IniFile` is a custom implementation. On load, invalid UTF-8 byte sequences are treated as cp932; it always saves as UTF-8 (no BOM)
 - The settings window edits a `Clone()`d copy and swaps it in on OK (cancel has no effect)
 - The location is decided in `LoadOrCreate` (portable if `Charu4.ini` is in the exe folder, otherwise `%APPDATA%\Charu4`)
+- Keys of removed settings are neither read nor written. Converting `Charu3.ini` and warning about removed settings is done by `Charu4.Migrate/Legacy.ConvertIni`
 
 ## Macro engine
 
@@ -214,7 +219,7 @@ flowchart LR
     R -- otherwise --> B["PluginRegistry.FindMacro<br/>(built-in IMacroPlugin)"]
 ```
 
-- Charu3's DLL plug-ins are ported to C# in `Charu4.Core/Plugins/Macro/*Plugin.cs` (`IMacroPlugin`), enumerated by reflection in `PluginRegistry`
+- Of Charu3's DLL plug-ins, input / repDic / convText / URLencode / postMsg are ported to C# in `Charu4.Core/Plugins/Macro/*Plugin.cs` (`IMacroPlugin`), enumerated by reflection in `PluginRegistry`. countText / addBR / addQuotation / seline are not built in but are `samples/plugins/*.csx` (the DLL name resolves to `<name>.csx`, so old data works as-is)
 - DLL references are matched by name without path or extension (`PluginRegistry.DllNameOf`), so Charu3 data works as-is
 - External operations (input dialog, SendMessage, warnings) go through `IPluginHost` (implemented by AppController). Files are found by `PluginContext.FindFile` in the search folders
 - `ExpandPlugins` undoes the `@c3m` escaping of the argument before the call and escapes the result so it is not expanded again. Unknown plug-ins produce a warning and the tag is removed
@@ -223,7 +228,7 @@ flowchart LR
 ### C# macros (`CSharpMacroRunner`)
 
 - Compiles with `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` and **caches the `CreateDelegate()` result keyed by the SHA-256 of the code**
-- The globals object `ScriptGlobals` provides `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Cancel` `Keys.Send` `Shell` `Open`. External operations go through `IScriptActions` (implemented by App)
+- The globals object `ScriptGlobals` provides `Arg` `ScriptDir` `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Cancel` `Keys.Send` `Shell` `Open`. External operations go through `IScriptActions` (implemented by App)
 - 5-second timeout with `Task.Run` + `Wait(Timeout)` (extended with `// charu4: timeout=seconds`). Errors become `MacroScriptException`; AppController shows a notification and cancels the paste
 
 ## Win32 Interop
@@ -232,13 +237,15 @@ flowchart LR
 |---|---|---|
 | `MessageWindow` | `CreateWindowEx` + custom `WndProc` | Hidden window for receiving messages. Top-level (not message-only) so it can receive `TaskbarCreated` |
 | `HotKeyManager` | `RegisterHotKey` (`MOD_NOREPEAT`) | Popup, stock, paste, and item hotkeys (IDs 100 and up) |
-| `ClipboardService` | `AddClipboardFormatListener`, `OpenClipboard`, etc. | Change monitoring and reading/writing `CF_UNICODETEXT` (with retries) |
+| `ClipboardService` | `AddClipboardFormatListener`, `OpenClipboard`, etc. | Change monitoring, reading/writing `CF_UNICODETEXT` and images (with retries), saving/restoring all formats (`ClipboardSnapshot`) |
 | `InputSender` | `SendInput` | Key input with modifiers, key macros, sending `WM_KEYDOWN` |
 | `FocusInfo` | `GetGUIThreadInfo`, `AttachThreadInput`, `SetForegroundWindow` | Getting and restoring the target window, focus, and caret position |
 | `TrayIcon` / `NativeMenu` | `Shell_NotifyIcon`, `TrackPopupMenuEx` | Tray icon, balloon notifications, tray menu |
 | `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | Multi-monitor-aware position correction |
 | `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | Confirmations and file selection |
 | `InputBox` | `DialogBoxIndirectParam` (in-memory template) | Synchronous modal input dialog for the input plug-in |
+| `UiaSelection` | UI Automation `TextPattern` | Getting the selected text for `$SEL` without sending keys |
+| `ImageCodec` | `Windows.Graphics.Imaging` (WIC) | Converting clipboard images (CF_DIB ⇔ PNG) |
 
 ### Not recording Charu4's own clipboard operations
 

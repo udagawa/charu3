@@ -86,7 +86,7 @@ public static class Legacy
         ("FifoSetting", "CopySound", "0", "効果音は廃止しました"),
         ("FifoSetting", "PasteSound", "0", "効果音は廃止しました"),
         ("EtcSetting", "WordBug", "0", "Word の貼り付け不具合対応は廃止しました"),
-        ("VisualSetting", "ToolTip", "0", "ツールチップの表示内容の切り替えは廃止しました (タイトル・内容・日時を表示)"),
+        ("VisualSetting", "ToolTip", "0", "ツールチップの表示内容の切り替えは廃止しました (タイトル・内容・拡張マクロ・日時を表示)"),
         ("VisualSetting", "TransparentSW", "0", "半透明表示は廃止しました"),
         ("VisualSetting", "ResourceName", "", "アイコンスキンは廃止しました"),
     };

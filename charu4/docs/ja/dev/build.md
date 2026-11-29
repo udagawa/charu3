@@ -40,8 +40,8 @@ dotnet test tests/Charu4.Core.Tests
 | `DuckDbDataStoreTests` | DuckDB 保存/読み込みの往復、差分保存、エクスポート、画像、旧スキーマの更新 |
 | `C3dReaderTests` | 移行ツールの `.c3d` 読み込み (1.0/1.1 × time_t 4/8 バイト) |
 | `DataImporterTests` | 移行とマージ |
-| `MigrateLegacyTests` | 移行ツールの `Charu3.ini` 変換、`$WR` の置き換え、削った機能の警告 |
-| `SettingsTests` | cp932 の Charu3.ini 読み込み、UTF-8 保存、アプリ別キー |
+| `MigrateLegacyTests` | 移行ツールのデータ変換 (`$WR` の置き換え、削った機能の警告) |
+| `SettingsTests` | `Charu4.ini` の既定値・読み書きの往復・`DataFile` の相対パス・アプリ別キー、移行ツールの cp932 の `Charu3.ini` 変換と警告、本体が `Charu3.ini` を読まないこと |
 | `MacroEngineTests` | 日付マクロ・エスケープ・`$SHELL`/`$RELATE`・キーマクロ分割・ホットキー解析 |
 | `CSharpMacroTests` | C# マクロの実行・コンパイルエラー・タイムアウト |
 | `PluginDispatchTests` | `$PLUG-IN<>` の解決 (DLL 名・`.csx`・未知のプラグイン) |
