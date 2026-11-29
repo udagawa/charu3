@@ -1,12 +1,13 @@
 # Charu4
 
 Charu3 (MFC/C++ 製のクリップボード拡張・定型文ツール) を **C# + WinUI 3** に移植したものです。
+元の Charu3 のソースはリポジトリの [`charu3/`](../charu3/) にあります (経緯は [リポジトリの README](../README.md))。
 
 - 定型文・履歴をツリーで管理し、ホットキーで呼び出してアクティブなアプリに貼り付け
 - 履歴フォルダ / ストックモード (コピーを溜めて順番に貼り付け) / 複数貼り付け
 - Charu3 互換マクロ (`<charuMACRO>` `$Y/$M/$D` `$SEL` `$CLIP` `$SHELL<>` `$RELATE<>`、`<charuMACRO_KEY>`)
 - **C# マクロ** `<charuCS>…</charuCS>` (Roslyn Scripting でその場で実行)
-- `$PLUG-IN<>`: Charu3 同梱の DLL プラグイン (input, repDic, convText など 11 種) を C# に移植。自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`samples/plugins`)
+- `$PLUG-IN<>`: Charu3 同梱の DLL プラグイン (input, repDic, convText など 9 種) を C# に移植。自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`samples/plugins`)
 - データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール / アプリから取り込み可能
 - 設定は `Charu4.ini` (UTF-8, Charu3.ini と同じキー名)
 
