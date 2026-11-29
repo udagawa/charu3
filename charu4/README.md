@@ -92,7 +92,11 @@ charu4/
   PLAN.md               移植 TODO
 ```
 
-詳細は開発者ガイド (TODO 15) を参照。
+## ドキュメント
+
+- ユーザーマニュアル・開発者ガイド (日本語 / English): `docs/` (MkDocs)。GitHub Pages で公開
+  - プレビュー: `pip install -r docs-requirements.txt && mkdocs serve`
+  - 公開: `.github/workflows/charu4-docs.yml` (リポジトリ設定 → Pages → Source を **GitHub Actions** に)
 
 ## 未対応 (Charu3 との差分)
 

@@ -1,0 +1,37 @@
+# Troubleshooting
+
+## Hotkeys do not work
+
+- A hotkey cannot be registered if another app already uses it. A tray notification appears at startup. Choose a different key in [Settings](settings.md#popup)
+- Over apps running as administrator, key input and hotkeys from a normally privileged Charu4 may not work (a Windows restriction). If needed, run Charu4 as administrator too
+
+## Text is not pasted / wrong text is inserted
+
+- If an app's paste key is not `Ctrl+V`, register [per-application key settings](settings.md#per-application-key-settings)
+- For slow apps, increase "Paste wait"
+- If that still fails, try setting the send method to "Message"
+
+## `$SEL` does not get the selected text
+
+- Increase "Copy wait" or "Retries for getting selected text"
+- In apps where `Ctrl+C` is not copy, such as terminals, change the copy key in the per-application key settings
+
+## The popup does not appear at the caret
+
+Apps that do not expose the caret position (some browsers, Electron apps, etc.) show the popup at the mouse position.
+Setting "Popup position" to a fixed position is another option.
+
+## History is not recorded
+
+- Check that a history folder exists (check "History folder" in a folder's properties)
+- Check "Max size to record in history"
+- Copies made while the popup is shown or during pasting are not recorded
+
+## C# macros cause errors
+
+Use **Validate C#** in the edit dialog to find the error. Runtime errors are shown as tray notifications.
+
+## Collecting a log
+
+Turn on **Write debug log** under "General" in Settings to write `charu4.log` (UTF-8) to the settings folder.
+Please attach it when reporting a bug.
