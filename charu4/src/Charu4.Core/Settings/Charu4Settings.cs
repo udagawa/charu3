@@ -152,6 +152,11 @@ public sealed class Charu4Settings
         {
             s.DataFile = Path.Combine(defaultDataDir, DuckDbDataStore.DefaultFileName);
         }
+        else if (!IsAbsolute(s.DataFile) && defaultDataDir.Length > 0)
+        {
+            // 相対パスは ini のフォルダ基準 (I15)
+            s.DataFile = Path.GetFullPath(Path.Combine(defaultDataDir, s.DataFile));
+        }
         else if (!s.DataFile.EndsWith(".duckdb", StringComparison.OrdinalIgnoreCase))
         {
             // .c3d (や他ソフト形式) は DuckDB として開けないので移行元として覚え、データは Charu4.duckdb にする
@@ -242,7 +247,7 @@ public sealed class Charu4Settings
     {
         var ini = new IniFile();
         WriteTo(ini);
-        var c = FromIni(ini, Path.GetDirectoryName(DataFile) ?? "");
+        var c = FromIni(ini, IniDir ?? Path.GetDirectoryName(DataFile) ?? "");
         c.FilePath = FilePath;
         c.LegacyDataFile = LegacyDataFile;
         return c;
@@ -381,7 +386,7 @@ public sealed class Charu4Settings
     /// <summary>環境情報 (データファイル・選択位置・ウィンドウサイズ・検索) のみ書き込み。</summary>
     public void WriteEnv(IniFile ini)
     {
-        ini.Set(SecEnv, "DataFile", DataFile);
+        ini.Set(SecEnv, "DataFile", ToIniPath(DataFile));
         ini.Set(SecEnv, "MacroPlugin", MacroPlugin);
         ini.Set(SecEnv, "SelectID", SelectId);
         ini.Set(SecEnv, "TreeID", TreeId);
@@ -395,6 +400,29 @@ public sealed class Charu4Settings
         ini.Set(SecSearch, "SerchKind", SearchKind);
         ini.Set(SecSearch, "SerchLogic", SearchLogic);
         ini.Set(SecSearch, "SerchKey", SearchKey);
+    }
+
+    /// <summary>絶対パスか (テストを Windows 以外でも通すため、ドライブレター・UNC も絶対とみなす)。</summary>
+    private static bool IsAbsolute(string path)
+    {
+        return Path.IsPathRooted(path) || path.Length >= 2 && path[1] == ':' || path.StartsWith(@"\\", StringComparison.Ordinal);
+    }
+
+    private string? IniDir => FilePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(FilePath));
+
+    /// <summary>ini のフォルダ以下のファイルは相対パスで書く (フォルダごと移動・コピーしても動くように)。それ以外は絶対パス。</summary>
+    private string ToIniPath(string path)
+    {
+        if (IniDir is not { Length: > 0 } dir || path.Length == 0 || !Path.IsPathRooted(path))
+        {
+            return path;
+        }
+        var rel = Path.GetRelativePath(dir, path);
+        if (Path.IsPathRooted(rel) || rel == ".." || rel.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return path;
+        }
+        return rel;
     }
 
     public void SaveEnv()

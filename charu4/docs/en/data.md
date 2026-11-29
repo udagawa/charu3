@@ -63,6 +63,9 @@ Data is saved to `Charu4.duckdb`. It is saved:
 
 One-time items and the contents of history folders with `ClearRec=yes` are not saved.
 
+The data file in use is recorded as `[Environment]` → `DataFile` in `Charu4.ini`. If it is in the same folder as `Charu4.ini` (or below it),
+it is written as a relative path, so you can move or copy the whole folder. Settings stay in `Charu4.ini` (UTF-8 text) so you can edit them in a text editor.
+
 ## Import, export, and backup
 
 - **Export** (right-click → Item) — Write the selected folder and below to a separate `.duckdb` file
