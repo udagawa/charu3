@@ -73,7 +73,7 @@ Pushing or opening a PR that changes `charu4/` runs `.github/workflows/charu4-se
 | Job | What | Result |
 |---|---|---|
 | `codeql` | CodeQL static analysis of C# (`security-extended`). WinUI cannot be built on Linux, so it analyzes without building | Security → Code scanning |
-| `dependencies` | NuGetAudit during `dotnet restore` checks known vulnerabilities, including transitive packages | Fails on low or higher |
+| `dependencies` | NuGetAudit during `dotnet restore` (NuGet, including transitive) and `pip-audit` (docs Python packages) check known vulnerabilities | Fails on low or higher |
 | `secrets` | gitleaks detects passwords, tokens, etc. written in files | Fails if found |
 
 To check packages locally:

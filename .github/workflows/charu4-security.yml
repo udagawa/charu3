@@ -1,6 +1,6 @@
 # Charu4 (charu4/ 配下) のセキュリティチェック
 #   - codeql:       C# の静的解析 (CodeQL, security-extended)。結果は Security → Code scanning に出る
-#   - dependencies: NuGet パッケージの既知の脆弱性 (間接参照も含む)。見つかったら失敗
+#   - dependencies: NuGet パッケージ (間接参照も含む) と docs の Python パッケージの既知の脆弱性。見つかったら失敗
 #   - secrets:      パスワード・トークンなどの書き込み (gitleaks)。見つかったら失敗
 # 新しい脆弱性は後から公開されるので、コードを変えていなくても週 1 回実行する。
 name: charu4-security
@@ -65,6 +65,15 @@ jobs:
           -p:EnableWindowsTargeting=true
           -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
           "-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905"
+      # ドキュメント生成 (MkDocs) の Python パッケージ
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python パッケージの脆弱性チェック (docs)
+        working-directory: charu4
+        run: |
+          pip install pip-audit
+          pip-audit -r docs-requirements.txt
 
   secrets:
     runs-on: ubuntu-latest
