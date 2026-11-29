@@ -45,7 +45,7 @@ public sealed class MacroEngine
     public const string CsStart = "<charuCS>", CsEnd = "</charuCS>";
     const string ShellStart = "$SHELL<", ShellEnd = ">$SHELL";
     const string RelateStart = "$RELATE<", RelateEnd = ">$RELATE";
-    const string PlugStart = "$PLUG-IN<", PlugEnd = ">$PLUG-IN";
+    public const string PlugStart = "$PLUG-IN<", PlugEnd = ">$PLUG-IN";
 
     // 選択文字列などに含まれるタグを誤って解釈しないための退避文字列 (旧実装と同じ)
     const string Esc1 = "<charuMACR@c3mO@>", Esc2 = "</charuMACR@c3mO@>",

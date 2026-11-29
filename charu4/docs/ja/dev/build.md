@@ -47,6 +47,7 @@ dotnet test tests/Charu4.Core.Tests
 | `MacroPluginTests` | 組み込みプラグイン (旧 DLL の移植) |
 | `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | `samples/plugins` のサンプル `.csx` |
+| `ActiveContentScannerTests` | 取り込み時に確認する実行系マクロの検出 |
 
 App (WinUI / Win32) 部分は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。

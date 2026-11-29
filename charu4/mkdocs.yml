@@ -61,6 +61,7 @@ plugins:
                 - プラグインの作り方: plugins.md
                 - 設定: settings.md
                 - Charu3 からの移行: migration.md
+                - セキュリティとプライバシー: security.md
                 - 困ったときは: troubleshooting.md
             - 開発者ガイド:
                 - アーキテクチャ: dev/architecture.md
@@ -82,6 +83,7 @@ plugins:
                 - Writing Plug-ins: plugins.md
                 - Settings: settings.md
                 - Migrating from Charu3: migration.md
+                - Security & Privacy: security.md
                 - Troubleshooting: troubleshooting.md
             - Developer Guide:
                 - Architecture: dev/architecture.md

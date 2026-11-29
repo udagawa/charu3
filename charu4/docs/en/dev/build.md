@@ -47,6 +47,7 @@ dotnet test tests/Charu4.Core.Tests
 | `MacroPluginTests` | Built-in plug-ins (ports of the old DLLs) |
 | `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | Sample `.csx` files in `samples/plugins` |
+| `ActiveContentScannerTests` | Detecting executable macros confirmed on import |
 
 The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.

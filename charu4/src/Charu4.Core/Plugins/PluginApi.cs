@@ -25,12 +25,16 @@ public sealed record PluginContext(
     /// <summary>辞書ファイル等を探すフォルダ (設定フォルダ, exe フォルダの順)。</summary>
     IReadOnlyList<string> SearchDirectories)
 {
-    /// <summary>相対パスのファイルを SearchDirectories から探す。見つからなければ null。</summary>
+    /// <summary>
+    /// 相対パスのファイルを SearchDirectories から探す。見つからなければ null。
+    /// データに書かれたパスで任意のファイル (や \\server\share の UNC パス = 資格情報の送信) を読まないよう、
+    /// 絶対パス・ドライブ指定・".." を含むパスは扱わない。
+    /// </summary>
     public string? FindFile(string path)
     {
-        if (Path.IsPathRooted(path))
+        if (!IsSafeRelativePath(path))
         {
-            return File.Exists(path) ? path : null;
+            return null;
         }
         foreach (var d in SearchDirectories)
         {
@@ -43,6 +47,16 @@ public sealed record PluginContext(
             }
         }
         return null;
+    }
+
+    /// <summary>検索フォルダの外を指さない相対パスか。</summary>
+    public static bool IsSafeRelativePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Contains(':') || path.StartsWith('\\') || path.StartsWith('/') || Path.IsPathRooted(path))
+        {
+            return false;
+        }
+        return !path.Split('\\', '/').Any(seg => seg.Trim() == "..");
     }
 }
 

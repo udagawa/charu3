@@ -26,7 +26,14 @@ public sealed class DuckDbDataStore
             Directory.CreateDirectory(dir);
         }
 
-        var con = new DuckDBConnection($"Data Source={FilePath}");
+        // パスに ';' などが含まれても接続文字列のオプションとして解釈されないよう Builder を使う。
+        // データファイルを開くだけなので、拡張機能の自動ダウンロード/ロードと外部ファイルへのアクセスは無効にする
+        // (受け取った .duckdb を開いたときに通信や他ファイルの読み書きが起きないように)。
+        var csb = new DuckDBConnectionStringBuilder { DataSource = FilePath };
+        csb["autoinstall_known_extensions"] = "false";
+        csb["autoload_known_extensions"] = "false";
+        csb["enable_external_access"] = "false";
+        var con = new DuckDBConnection(csb.ConnectionString);
         con.Open();
         EnsureSchema(con);
         return con;
