@@ -116,7 +116,8 @@ public class MacroPluginTests : IDisposable
     public void UrlEncode_AllBytesLowerHex_WithCharset()
     {
         var p = new UrlEncodePlugin();
-        Assert.Equal("%41%20%82%a0", Run(p, "A あ"));
+        Assert.Equal("%41%20%e3%81%82", Run(p, "A あ"));
+        Assert.Equal("%41%20%82%a0", Run(p, "charset=shift_jis,A あ"));
         Assert.Equal("%a4%a2", Run(p, "charset=euc-jp,あ"));
         Assert.Equal("%e3%81%82", Run(p, "charset=utf-8,あ"));
     }

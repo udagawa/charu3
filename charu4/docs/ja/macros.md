@@ -73,7 +73,7 @@ DLL 名のフォルダや拡張子は無視するので、Charu3 のデータ (`
 | `repDic` | `辞書ファイル,テキスト` | 辞書 (1 行に `置換前<TAB>置換後`、上から順に適用) で置換。同梱 `plugin\rep.dic` |
 | `convText` | `変換タイプ,テキスト` | 改行・漢字コード (SJIS/EUC/JIS)・全角半角・カナ・タブ・HTML・Base64 などの変換 (111〜416。一覧はツールチップ) |
 | `seline` / `sline` | `行番号,テキスト` | 指定した行 |
-| `URLencode` | `テキスト` | URL エンコード (Shift_JIS)。`charset=utf-8,テキスト` で文字コード指定も可 |
+| `URLencode` | `テキスト` | URL エンコード (UTF-8)。`charset=shift_jis,テキスト` で文字コード指定も可 (Charu3 は Shift_JIS 固定) |
 | `countText` | `テキスト` | 文字数 |
 | `addQuotation` | `引用符,テキスト` | 各行の先頭に引用符を付ける |
 | `addBR` | `テキスト` | 各行末に `<br>` |

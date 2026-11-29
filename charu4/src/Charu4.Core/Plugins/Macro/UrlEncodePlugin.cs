@@ -13,12 +13,13 @@ public sealed class UrlEncodePlugin : IMacroPlugin
 
     public string Description =>
         "引数のテキストを URL エンコードします。旧版と同じく英数字も含めて全バイトを %xx (小文字 16 進) にします。" +
-        "既定の文字コードは Shift_JIS です。先頭に「charset=文字コード名,」を付けると文字コードを指定できます (euc-jp, utf-8, iso-2022-jp など)。\n" +
-        "例: $PLUG-IN<.\\plugin\\URLencode.dll,$SEL>$PLUG-IN / $PLUG-IN<.\\plugin\\URLencode.dll,charset=euc-jp,$SEL>$PLUG-IN";
+        "既定の文字コードは UTF-8 です (旧版は Shift_JIS)。先頭に「charset=文字コード名,」を付けると文字コードを指定できます (shift_jis, euc-jp, iso-2022-jp など)。\n" +
+        "例: $PLUG-IN<.\\plugin\\URLencode.dll,$SEL>$PLUG-IN / $PLUG-IN<.\\plugin\\URLencode.dll,charset=shift_jis,$SEL>$PLUG-IN";
 
     public string Invoke(string argument, PluginContext context)
     {
-        var encoding = MacroPluginUtil.Ansi;
+        // 今の Web はほぼ UTF-8 なので既定は UTF-8 (旧 DLL は ANSI = Shift_JIS)
+        Encoding encoding = new UTF8Encoding(false);
         var text = argument;
         if (argument.StartsWith(CharsetPrefix, StringComparison.OrdinalIgnoreCase))
         {

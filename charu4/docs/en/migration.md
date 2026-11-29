@@ -72,5 +72,6 @@ HotClip / QTClip date macros (`\Y` etc.) are not converted; rewrite them with Ch
 | Extended macros (`Count=` `HotKey=` etc.) | Work as-is |
 | `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (Reiwa `$WR` added) |
 | `$PLUG-IN<...>` (DLL plug-ins) | The bundled plug-ins work as-is via C# ports ([list](macros.md#plug-ins)). Replace your own DLLs with `plugins\<name>.csx` ([C# macros](csharp-macros.md#c-plug-ins-csx)) |
+| `URLencode` plug-in | The default encoding is now UTF-8. Add `charset=shift_jis,` if you need Shift_JIS |
 | Data-compatible plug-ins (CLCL, QTClip, etc.) | [Convert with the migration tool](#data-from-other-tools-migration-tool-only) |
 | Icon skins (BMP) / translucency | Not supported |
