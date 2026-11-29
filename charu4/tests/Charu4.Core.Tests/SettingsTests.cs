@@ -21,6 +21,43 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void DataFile_InsideIniDir_IsSavedRelative()
+    {
+        var ini = Path.Combine(_dir, "Charu4.ini");
+        File.WriteAllText(ini, "");
+        var s = Charu4Settings.Load(ini, _dir);
+        s.DataFile = Path.Combine(_dir, "data", "my.duckdb");
+        s.Save();
+        Assert.Contains("DataFile=" + Path.Combine("data", "my.duckdb"), File.ReadAllText(ini));
+
+        // フォルダごと移動しても読める
+        var moved = Directory.CreateTempSubdirectory("charu4moved").FullName;
+        try
+        {
+            File.Copy(ini, Path.Combine(moved, "Charu4.ini"));
+            var m = Charu4Settings.Load(Path.Combine(moved, "Charu4.ini"), moved);
+            Assert.Equal(Path.Combine(moved, "data", "my.duckdb"), m.DataFile);
+            Assert.Equal(m.DataFile, m.Clone().DataFile);
+        }
+        finally
+        {
+            Directory.Delete(moved, true);
+        }
+    }
+
+    [Fact]
+    public void DataFile_OutsideIniDir_IsSavedAbsolute()
+    {
+        var ini = Path.Combine(_dir, "Charu4.ini");
+        File.WriteAllText(ini, "");
+        var s = Charu4Settings.Load(ini, _dir);
+        var other = Path.GetFullPath(Path.Combine(_dir, "..", "elsewhere.duckdb"));
+        s.DataFile = other;
+        s.Save();
+        Assert.Contains("DataFile=" + other, File.ReadAllText(ini));
+    }
+
+    [Fact]
     public void LegacyCp932Ini_IsReadAndSavedAsUtf8()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
