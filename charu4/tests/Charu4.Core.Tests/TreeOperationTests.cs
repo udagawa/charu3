@@ -188,4 +188,42 @@ public class TreeOperationTests
     [InlineData("<charuCS>1+1</charuCS>", IconKind.CSharp)]
     [InlineData("plain $Y", IconKind.Default)]
     public void DecideIcon(string data, IconKind icon) => Assert.Equal(icon, DataTree.DecideIcon(data));
+
+    [Fact]
+    public void Undo_RestoresDeletedItemsInPlace()
+    {
+        var t = NewTree();
+        var f = t.AddFolder(null, "F");
+        var a = t.Add(new DataItem { Title = "a" }, f, asChild: true);
+        var b = t.Add(new DataItem { Title = "b" }, a);
+        var c = t.Add(new DataItem { Title = "c" }, b);
+        Assert.Equal(new[] { "a", "b", "c" }, f.Children.Select(x => x.Title));
+        Assert.False(t.CanUndo);
+
+        t.DeleteUndoable(b);
+        Assert.Equal(new[] { "a", "c" }, f.Children.Select(x => x.Title));
+        Assert.Same(b, t.Undo());
+        Assert.Equal(new[] { "a", "b", "c" }, f.Children.Select(x => x.Title));
+        Assert.Same(f, b.Parent);
+
+        t.ClearFolderUndoable(f);
+        Assert.Empty(f.Children);
+        t.Undo();
+        Assert.Equal(new[] { "a", "b", "c" }, f.Children.Select(x => x.Title));
+        Assert.False(t.CanUndo);
+        Assert.Null(t.Undo());
+    }
+
+    [Fact]
+    public void Undo_ParentGone_RestoresToRoot()
+    {
+        var t = NewTree();
+        var f = t.AddFolder(null, "F");
+        var a = t.Add(new DataItem { Title = "a" }, f, asChild: true);
+        t.DeleteUndoable(a);
+        t.Delete(f); // 親は元に戻せない削除 (履歴の整理など)
+        t.Undo();
+        Assert.Same(a, t.Roots.Last());
+        Assert.Null(a.Parent);
+    }
 }
