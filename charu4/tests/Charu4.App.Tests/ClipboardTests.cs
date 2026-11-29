@@ -1,0 +1,168 @@
+using System.Runtime.InteropServices;
+using Charu4.Interop;
+
+namespace Charu4.App.Tests;
+
+/// <summary>クリップボードの読み書き・退避/復元・除外形式・変更通知。</summary>
+[Collection(DesktopCollection.Name)]
+public class ClipboardTests
+{
+    private readonly ClipboardGuard _guard;
+    private readonly ClipboardService _clip;
+
+    public ClipboardTests(ClipboardGuard guard)
+    {
+        _guard = guard;
+        _clip = guard.Clipboard();
+    }
+
+    [DesktopFact]
+    public void Text_RoundTrip()
+    {
+        const string text = "日本語 ﾃｷｽﾄ 😀\r\n2 行目\t";
+        Assert.True(_clip.SetText(text));
+        Assert.True(_clip.TryGetText(out var got, out bool sensitive));
+        Assert.Equal(text, got);
+        Assert.False(sensitive);
+    }
+
+    [DesktopFact]
+    public void ExcludeFormat_IsSensitive()
+    {
+        // パスワードマネージャーと同じく「監視アプリに渡さない」形式を付けて置く
+        SetRaw(("CF_UNICODETEXT", Native.CF_UNICODETEXT, Utf16("secret")),
+            ("Exclude", Native.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), new byte[] { 0 }));
+        Assert.True(_clip.TryGetText(out var got, out bool sensitive));
+        Assert.Equal("secret", got);
+        Assert.True(sensitive);
+    }
+
+    [DesktopFact]
+    public void Snapshot_RestoresAllFormats()
+    {
+        uint custom = Native.RegisterClipboardFormatW("Charu4.Test.Custom");
+        var payload = new byte[] { 1, 2, 3, 4, 5 };
+        SetRaw(("CF_UNICODETEXT", Native.CF_UNICODETEXT, Utf16("元のテキスト")), ("custom", custom, payload));
+
+        var snap = _clip.Snapshot();
+        Assert.True(_clip.SetText("上書き"));
+        Assert.True(_clip.Restore(snap));
+
+        Assert.Equal("元のテキスト", _clip.GetText());
+        Assert.Equal(payload, ReadRaw(custom)?.Take(payload.Length).ToArray());
+    }
+
+    [DesktopFact]
+    public async Task Image_SetAndGet()
+    {
+        var dib = TestImages.Dib(3, 2);
+        var conv = await ImageCodec.DibToPngAsync(dib);
+        Assert.NotNull(conv);
+        Assert.True(_clip.SetImage(dib, conv.Value.Png));
+
+        Assert.True(_clip.TryGetImage(64 * 1024 * 1024, out var png, out _));
+        Assert.NotNull(png);
+        var back = await ImageCodec.PngToDibAsync(png);
+        Assert.NotNull(back);
+        Assert.Equal(TestImages.Pixels(dib), TestImages.Pixels(back));
+
+        // テキストが無いので、履歴の記録ではテキストとして扱われない
+        Assert.True(_clip.TryGetText(out var text, out _));
+        Assert.Equal("", text);
+    }
+
+    [DesktopFact]
+    public void ClipboardUpdate_IsNotified()
+    {
+        using var ui = new UiThread();
+        int count = 0;
+        var (window, service) = ui.Invoke(() =>
+        {
+            var w = new MessageWindow();
+            w.ClipboardUpdate += () => Interlocked.Increment(ref count);
+            var s = new ClipboardService(w.Handle);
+            s.StartListening();
+            return (w, s);
+        });
+        try
+        {
+            _clip.SetText("通知テスト " + Guid.NewGuid());
+            Assert.True(TestEdit.WaitUntil(() => Volatile.Read(ref count) > 0), "WM_CLIPBOARDUPDATE が届きません");
+        }
+        finally
+        {
+            ui.Invoke(() =>
+            {
+                service.Dispose();
+                window.Dispose();
+            });
+        }
+    }
+
+    // ---- 生のクリップボード操作 (テスト用) ----
+
+    private void OpenOrFail()
+    {
+        if (!Native.OpenClipboard(_guard.Owner))
+        {
+            int err = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            nint holder = GetOpenClipboardWindow();
+            Native.GetWindowThreadProcessId(holder, out uint pid);
+            Assert.Fail($"クリップボードを開けません err={err} owner={_guard.Owner} 開いているウィンドウ={holder} pid={pid} 自分={Environment.ProcessId}");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint GetOpenClipboardWindow();
+
+    private static byte[] Utf16(string s) => System.Text.Encoding.Unicode.GetBytes(s + "\0");
+
+    private void SetRaw(params (string Name, uint Format, byte[] Data)[] items)
+    {
+        OpenOrFail();
+        try
+        {
+            Native.EmptyClipboard();
+            foreach (var (name, format, data) in items)
+            {
+                var h = Native.GlobalAlloc(Native.GMEM_MOVEABLE, (nuint)data.Length);
+                var p = Native.GlobalLock(h);
+                Marshal.Copy(data, 0, p, data.Length);
+                Native.GlobalUnlock(h);
+                Assert.True(Native.SetClipboardData(format, h) != 0, $"SetClipboardData 失敗: {name}");
+            }
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+
+    private byte[]? ReadRaw(uint format)
+    {
+        OpenOrFail();
+        try
+        {
+            var h = Native.GetClipboardData(format);
+            if (h == 0)
+            {
+                return null;
+            }
+            var p = Native.GlobalLock(h);
+            try
+            {
+                var buf = new byte[(int)Native.GlobalSize(h)];
+                Marshal.Copy(p, buf, 0, buf.Length);
+                return buf;
+            }
+            finally
+            {
+                Native.GlobalUnlock(h);
+            }
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+}

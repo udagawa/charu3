@@ -1,0 +1,58 @@
+# Charu4 (charu4/ 配下) のビルドとテスト
+#   - core:    Core のテスト (Linux)
+#   - windows: アプリのビルド + Core / App (Win32 Interop) のテスト。
+#              CHARU4_UI_TESTS=1 でキー送信・フォーカス・クリップボードを使うテストも実行する (I19)
+name: charu4-test
+
+on:
+  push:
+    branches: [charu4, master, main]
+    paths:
+      - "charu4/**"
+      - "!charu4/docs/**"
+      - ".github/workflows/charu4-test.yml"
+  pull_request:
+    paths:
+      - "charu4/**"
+      - "!charu4/docs/**"
+      - ".github/workflows/charu4-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charu4-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: charu4
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test tests/Charu4.Core.Tests
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: charu4
+    env:
+      CHARU4_UI_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: アプリのビルド
+        run: dotnet build src/Charu4.App/Charu4.App.csproj -c Release -p:Platform=x64
+      - name: Core のテスト
+        run: dotnet test tests/Charu4.Core.Tests
+      - name: App (Win32 Interop) のテスト
+        run: dotnet test tests/Charu4.App.Tests --logger "console;verbosity=normal"

@@ -51,7 +51,29 @@ dotnet test tests/Charu4.Core.Tests
 | `FuzzyFilterTests` | ポップアップの絞り込み (あいまい一致) |
 | `DataOptionValidatorTests` | 拡張マクロの検査 |
 
-App (WinUI / Win32) 部分は自動テストがありません。変更したら実機で次を確認してください:
+### App (Win32 Interop) のテスト
+
+`tests/Charu4.App.Tests` は Windows 専用です。WinUI のアプリ本体は参照できないので、`src/Charu4.App/Interop` のソースをリンクしてテストします。
+実際の Win32 EDIT コントロール・クリップボード・ホットキーを使います。
+
+```powershell
+dotnet test tests/Charu4.App.Tests                      # キーを送らないテストだけ
+$env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # キー送信・フォーカスを使うテストも実行
+```
+
+| テスト | 対象 |
+|---|---|
+| `ClipboardTests` | テキストの読み書き、履歴除外の形式、全形式の退避/復元、画像、変更通知 (`WM_CLIPBOARDUPDATE`) |
+| `ImageCodecTests` | 画像の履歴の変換 (CF_DIB ⇔ PNG) |
+| `PasteTests` | 貼り付け (メッセージ / Ctrl+V / Charu2Pro)、キーマクロ、`$SEL` (コピーキー / UI Automation) |
+| `HotKeyTests` | ホットキーの登録・衝突・押したときの通知 |
+
+- クリップボードは OS 全体で 1 つなので並列には動かさず、実行前後に利用者のクリップボードを退避・復元します
+- PC のロック中などでクリップボードが使えないときは、該当するテストをスキップします
+- キー送信を使うテストは、手元のデスクトップを勝手に操作しないよう `CHARU4_UI_TESTS=1` のときだけ実行します。
+  GitHub Actions (`.github/workflows/charu4-test.yml`) では windows-latest で全部実行し、スキップせず失敗にします
+
+`AppController` (ポップアップ・ストックモードなどの流れ) と WinUI の画面は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。
 
 ## ドキュメント

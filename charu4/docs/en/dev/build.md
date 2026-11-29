@@ -51,7 +51,29 @@ dotnet test tests/Charu4.Core.Tests
 | `FuzzyFilterTests` | Popup filter (fuzzy matching) |
 | `DataOptionValidatorTests` | Extended macro validation |
 
-The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
+### App (Win32 Interop) tests
+
+`tests/Charu4.App.Tests` is Windows-only. The WinUI app itself cannot be referenced, so it links the sources in `src/Charu4.App/Interop`.
+It uses a real Win32 EDIT control, the clipboard and hotkeys.
+
+```powershell
+dotnet test tests/Charu4.App.Tests                      # only tests that do not send keys
+$env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # also tests that send keys / change focus
+```
+
+| Test | Target |
+|---|---|
+| `ClipboardTests` | Text read/write, history-exclusion format, saving/restoring all formats, images, change notification (`WM_CLIPBOARDUPDATE`) |
+| `ImageCodecTests` | Image history conversion (CF_DIB ⇔ PNG) |
+| `PasteTests` | Pasting (message / Ctrl+V / Charu2Pro), key macros, `$SEL` (copy key / UI Automation) |
+| `HotKeyTests` | Hotkey registration, conflicts, notification when pressed |
+
+- The clipboard is shared by the whole OS, so these tests run serially and save/restore your clipboard around the run
+- When the clipboard is unavailable (e.g. the PC is locked), those tests are skipped
+- Tests that send keys run only with `CHARU4_UI_TESTS=1`, so they never drive your desktop unexpectedly.
+  GitHub Actions (`.github/workflows/charu4-test.yml`) runs them all on windows-latest and fails instead of skipping
+
+`AppController` (popup / stock mode flows) and the WinUI screens still have no automated tests. After changes, check on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
 
 ## Documentation

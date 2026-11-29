@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    App (Win32 Interop) の自動テスト (I19)。Windows 専用。
+    WinUI のアプリ本体は参照できないので、テスト対象の Interop のソースをリンクしてコンパイルする。
+    キー送信・フォーカスを使うテストは環境変数 CHARU4_UI_TESTS=1 のときだけ実行する (手元のデスクトップを操作しないため)。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Charu4.App.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\..\src\Charu4.Core\Charu4.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Charu4.App\Log.cs" Link="Linked\Log.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\Native.cs" Link="Linked\Native.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\ClipboardService.cs" Link="Linked\ClipboardService.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\ClipboardSnapshot.cs" Link="Linked\ClipboardSnapshot.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\ImageCodec.cs" Link="Linked\ImageCodec.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\InputSender.cs" Link="Linked\InputSender.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\UiaSelection.cs" Link="Linked\UiaSelection.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\HotKeyManager.cs" Link="Linked\HotKeyManager.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\MessageWindow.cs" Link="Linked\MessageWindow.cs" />
+    <Compile Include="..\..\src\Charu4.App\Interop\FocusInfo.cs" Link="Linked\FocusInfo.cs" />
+  </ItemGroup>
+</Project>
