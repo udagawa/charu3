@@ -177,6 +177,54 @@ internal sealed class ClipboardService : IDisposable
         }
     }
 
+    /// <summary>
+    /// クリップボードの全形式を退避する。合計が <see cref="ClipboardSnapshot.MaxBytes"/> を超える場合や
+    /// 開けなかった場合はテキストだけ退避する。
+    /// </summary>
+    public ClipboardSnapshot Snapshot()
+    {
+        var snap = new ClipboardSnapshot();
+        if (Open(_owner))
+        {
+            bool ok;
+            try
+            {
+                ok = snap.Capture();
+            }
+            finally
+            {
+                Native.CloseClipboard();
+            }
+            if (ok)
+            {
+                return snap;
+            }
+        }
+        return ClipboardSnapshot.FromText(GetText());
+    }
+
+    /// <summary>退避した内容をクリップボードに戻す。</summary>
+    public bool Restore(ClipboardSnapshot snap)
+    {
+        if (snap.TextOnly is { } text)
+        {
+            return SetText(text);
+        }
+        if (!Open(_owner))
+        {
+            return false;
+        }
+        try
+        {
+            snap.Restore();
+            return true;
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+
     public void Dispose()
     {
         StopListening();

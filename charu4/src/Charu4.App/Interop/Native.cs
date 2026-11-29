@@ -161,6 +161,21 @@ internal static class Native
     [DllImport("kernel32.dll")]
     public static extern nint GlobalFree(nint hMem);
 
+    [DllImport("kernel32.dll")]
+    public static extern nuint GlobalSize(nint hMem);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint EnumClipboardFormats(uint format);
+
+    [DllImport("gdi32.dll")]
+    public static extern uint GetEnhMetaFileBits(nint hemf, uint size, byte[]? data);
+
+    [DllImport("gdi32.dll")]
+    public static extern nint SetEnhMetaFileBits(uint size, byte[] data);
+
+    [DllImport("gdi32.dll")]
+    public static extern bool DeleteEnhMetaFile(nint hemf);
+
     // ---- 入力 ----
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
