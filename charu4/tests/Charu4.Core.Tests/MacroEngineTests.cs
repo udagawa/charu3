@@ -21,11 +21,24 @@ public class MacroEngineTests
     [Theory]
     [InlineData("<charuMACRO>$Y/$M/$D</charuMACRO>", "2025/03/08")]
     [InlineData("<charu2MACRO>$y $WR $WH</charu2MACRO>", "25 07 37")]
+    [InlineData("<charuMACRO>$WG$WY年</charuMACRO>", "令和07年")]
     [InlineData("<charuMACRO>$MM $ddd $dd $d曜日</charuMACRO>", "Mar Saturday Sat 土曜日")]
     [InlineData("<charuMACRO>$H:$m:$s $AMPM $h $ampm</charuMACRO>", "21:05:09 PM 09 午後")]
     [InlineData("$Y outside <charuMACRO>$Y</charuMACRO>", "$Y outside 2025")]
     [InlineData("no tags", "no tags")]
     public void DateMacros(string src, string expected) => Assert.Equal(expected, X(src));
+
+    [Theory]
+    [InlineData(2019, 4, 30, "平成", 31)]
+    [InlineData(2019, 5, 1, "令和", 1)]
+    [InlineData(1989, 1, 7, "昭和", 64)]
+    [InlineData(1989, 1, 8, "平成", 1)]
+    public void JapaneseEra_FollowsEraChange(int y, int m, int d, string name, int year)
+    {
+        var t = new DateTime(y, m, d);
+        Assert.Equal(name, JapaneseEra.Name(t));
+        Assert.Equal(year, JapaneseEra.Year(t));
+    }
 
     [Fact]
     public void Sel_And_Clip_AreNotReinterpreted()

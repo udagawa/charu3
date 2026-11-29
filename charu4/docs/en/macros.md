@@ -19,8 +19,10 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 |---|---|---|
 | `$Y` | Year, 4 digits | 2025 |
 | `$y` | Year, 2 digits | 25 |
-| `$WR` | Japanese era year (Reiwa), 2 digits | 07 |
-| `$WH` | Japanese era year (Heisei), 2 digits (for compatibility) | 37 |
+| `$WG` | Japanese era name (follows era changes) | 令和 |
+| `$WY` | Japanese era year, 2 digits (01 for the first year) | 07 |
+| `$WR` | Reiwa year, 2 digits (for compatibility; always year − 2018) | 07 |
+| `$WH` | Heisei year, 2 digits (for compatibility) | 37 |
 | `$M` | Month, 2 digits | 03 |
 | `$MM` | Month (English) | Mar |
 | `$D` | Day, 2 digits | 08 |

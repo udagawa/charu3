@@ -126,6 +126,8 @@ public sealed class MacroEngine
 
         b = R(b, "$Y", () => $"{t.Year:0000}");
         b = R(b, "$y", () => $"{t.Year % 100:00}");
+        b = R(b, "$WG", () => JapaneseEra.Name(t));      // 現在の元号 (改元に追従)
+        b = R(b, "$WY", () => $"{JapaneseEra.Year(t):00}");
         b = R(b, "$WH", () => $"{t.Year - 1988:00}");   // 平成 (互換)
         b = R(b, "$WR", () => $"{t.Year - 2018:00}");   // 令和
         b = R(b, "$MM", () => new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }[t.Month - 1]);

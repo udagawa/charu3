@@ -423,7 +423,7 @@ public sealed partial class DataTree
     }
 
     private static readonly string[] DateTokens =
-        { "$Y", "$y", "$WH", "$WR", "$MM", "$M", "$D", "$ddd", "$dd", "$d", "$H", "$h", "$m", "$s", "$ampm", "$AMPM" };
+        { "$Y", "$y", "$WG", "$WY", "$WH", "$WR", "$MM", "$M", "$D", "$ddd", "$dd", "$d", "$H", "$h", "$m", "$s", "$ampm", "$AMPM" };
 
     /// <summary>本文の内容からアイコン種別を判定 (旧 decideIcon)。該当なしは Default。</summary>
     public static IconKind DecideIcon(string data)
