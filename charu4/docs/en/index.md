@@ -4,6 +4,10 @@ Charu4 is a resident Windows tool that manages frequently used text (snippets) a
 lets you call it up with a single hotkey, and pastes into the app you are working in.
 It is a rewrite in **C# + WinUI 3** of **Charu3** (MFC/C++), which has been developed since 2002.
 
+!!! note "Ported and developed only by AI"
+    Charu4 has been ported and developed only by AI (Claude Code). All code, tests and documentation were written by AI,
+    with no human code review or testing on a real machine.
+
 !!! warning "Not yet run or tested"
     Charu4 has never been launched on a real Windows machine. App behavior such as hotkeys, pasting,
     clipboard monitoring and the popup has not been verified. Only the build and the Core unit tests
