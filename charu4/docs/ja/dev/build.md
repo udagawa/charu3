@@ -46,6 +46,7 @@ dotnet test tests/Charu4.Core.Tests
 | `PluginDispatchTests` | `$PLUG-IN<>` の解決 (DLL 名・`.csx`・未知のプラグイン) |
 | `MacroPluginTests` | 組み込みプラグイン (旧 DLL の移植) |
 | `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
+| `SamplePluginTests` | `samples/plugins` のサンプル `.csx` |
 
 App (WinUI / Win32) 部分は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。
@@ -77,6 +78,53 @@ mkdocs build --strict
 3. `DefaultTemplates.Macro` にテンプレートを追加
 4. `MacroEngineTests` / `CSharpMacroTests` にテストを追加
 5. マニュアル (`docs/ja/macros.md`, `docs/en/macros.md`) を更新
+
+## 組み込みプラグインを追加するには
+
+本体に同梱するプラグインは `IMacroPlugin` を実装したクラスです。ユーザーが自分で作るなら `.csx` で十分なので
+([プラグインの作り方](../plugins.md))、組み込みにするのは多くの人が使うものだけにしてください。
+
+1. `src/Charu4.Core/Plugins/Macro/<名前>Plugin.cs` を作る。`public sealed`、引数なしコンストラクタがあれば
+   `PluginRegistry` がリフレクションで自動登録します (一覧への追加は不要)
+
+    ```csharp
+    namespace Charu4.Core.Plugins.Macro;
+
+    /// <summary>各行を逆順にする。</summary>
+    public sealed class ReverseLinesPlugin : IMacroPlugin
+    {
+        public string Name => "行の逆順";
+
+        // $PLUG-IN<reverseLines,...> の DLL 名 (大文字小文字は区別しない)。旧 DLL の別名があれば並べる
+        public IReadOnlyList<string> DllNames { get; } = new[] { "reverseLines" };
+
+        // 編集ダイアログのテンプレートのツールチップに出る
+        public string Description => "「テキスト」の各行を逆順にします。例: $PLUG-IN<reverseLines,$SEL>$PLUG-IN";
+
+        public string Invoke(string argument, PluginContext context)
+        {
+            var lines = argument.Replace("\r\n", "\n").Split('\n');
+            Array.Reverse(lines);
+            return string.Join("\r\n", lines);
+        }
+    }
+    ```
+
+2. `PluginContext` で使えるもの
+    - `Selection` `Clipboard` `WindowTitle` `Item` — 実行時の情報
+    - `FindFile(path)` — 辞書などを設定フォルダ → `%APPDATA%\Charu4` → exe フォルダ (それぞれ直下・`plugin\`・`plugins\`) から探す
+    - `Host.InputBox` / `Host.SendMessageToTarget` / `Host.Warn` — UI や Win32 の操作。Core は Windows に依存させないので、必ず `IPluginHost` 経由にする
+3. エラーは `Host.Warn` で通知して `""` を返す (貼り付けは続行)。例外を投げるとそのプラグインのタグだけ消えて警告になります
+4. 同梱ファイルがあれば `src/Charu4.App/Assets/plugin/` に UTF-8 で置く (出力の `plugin\` にコピーされる)
+5. `tests/Charu4.Core.Tests/MacroPluginTests.cs` にテストを追加 (偽の `IPluginHost` が用意してあります)
+6. マニュアルの [プラグイン一覧](../macros.md#プラグイン) (日本語・英語) に追記
+
+### サンプルとツール
+
+| パス | 内容 |
+|---|---|
+| `samples/plugins/*.csx` | ユーザー向け `.csx` プラグインのサンプル。`SamplePluginTests` で動作を確認 |
+| `samples/Charu4.PluginRunner` | `.csx` をアプリなしで実行・検証する CLI (`charu4-plugin-run`)。`CSharpMacroRunner.RunFile` を直接呼ぶ |
 
 ## 新しい拡張マクロを追加するには
 

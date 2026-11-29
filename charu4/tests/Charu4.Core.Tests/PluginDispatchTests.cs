@@ -83,6 +83,19 @@ public class PluginDispatchTests : IDisposable
     }
 
     [Fact]
+    public void UserCSharpPlugin_CanReadFileNextToScript()
+    {
+        var plugins = Path.Combine(_dir, "plugins");
+        Directory.CreateDirectory(plugins);
+        File.WriteAllText(Path.Combine(plugins, "greet.txt"), "こんにちは");
+        File.WriteAllText(Path.Combine(plugins, "greet.csx"), "File.ReadAllText(Path.Combine(ScriptDir, \"greet.txt\")) + \"、\" + Arg");
+        var (engine, host) = Create();
+        var r = engine.Expand("<charuMACRO>$PLUG-IN<greet,世界>$PLUG-IN</charuMACRO>", Ctx());
+        Assert.Equal("こんにちは、世界", r);
+        Assert.Empty(host.Warnings);
+    }
+
+    [Fact]
     public void UnknownPlugin_Warns_AndRemovesTag()
     {
         var (engine, host) = Create();

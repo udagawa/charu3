@@ -45,6 +45,7 @@ return $"合計: {total:N0}";
 | 名前 | 型 | 内容 |
 |---|---|---|
 | `Arg` | string | C# プラグインの引数 (`<charuCS>` では空) |
+| `ScriptDir` | string | C# プラグインの `.csx` があるフォルダ (`<charuCS>` では空) |
 | `Sel` | string | 貼り付け先で選択されていた文字列 |
 | `Clip` | string | 実行前のクリップボードの内容 |
 | `Title` | string | この項目のタイトル |
@@ -60,22 +61,8 @@ return $"合計: {total:N0}";
 
 ## C# プラグイン (.csx)
 
-C# のコードを `plugins\<名前>.csx` に保存すると、`$PLUG-IN<名前,引数>$PLUG-IN` で呼び出せます。
-引数は `Arg` で受け取り、`<charuCS>` と同じく最後の式 (または `return`) が結果になります。
-
-```csharp
-// plugins\shout.csx
-Arg.ToUpper() + "!"
-```
-
-```
-<charuMACRO>$PLUG-IN<shout,hello>$PLUG-IN</charuMACRO>   → HELLO!
-```
-
-- 探す場所: 設定フォルダ → `%APPDATA%\Charu4` → exe のフォルダの `plugins\`
-- 同じ名前の組み込みプラグインより優先されます。Charu3 のデータで `$PLUG-IN<.\plugin\自作.dll,...>` と書いていた場合は `plugins\自作.csx` を置けば置き換わります
-- 結果に含まれるマクロ (`<charuMACRO>` など) は展開されません
-- 編集ダイアログの「マクロテンプレート」に **C# プラグイン: 名前** として並びます
+C# のコードを `plugins\<名前>.csx` に保存すると、`$PLUG-IN<名前,引数>$PLUG-IN` で呼び出せます (引数は `Arg`)。
+作り方・サンプル・アプリなしで試すツールは [プラグインの作り方](plugins.md) を参照してください。
 
 ## 動作の詳細
 

@@ -87,7 +87,7 @@ DLL 名のフォルダや拡張子は無視するので、Charu3 のデータ (`
 ```
 
 辞書などのファイルは、設定フォルダ → `%APPDATA%\Charu4` → exe のフォルダ (それぞれ直下・`plugin\`・`plugins\`) の順に探します。
-自作の DLL プラグインは C# で書き直せます ([C# プラグイン](csharp-macros.md#c-プラグイン-csx))。
+自作の DLL プラグインは C# で書き直せます ([プラグインの作り方](plugins.md))。
 
 ## キーマクロ `<charuMACRO_KEY>`
 

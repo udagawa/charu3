@@ -7,6 +7,9 @@
     <Project Path="src/Charu4.Migrate/Charu4.Migrate.csproj" />
     <Project Path="src/Charu4.Scripting/Charu4.Scripting.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Charu4.PluginRunner/Charu4.PluginRunner.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Charu4.Core.Tests/Charu4.Core.Tests.csproj" />
   </Folder>

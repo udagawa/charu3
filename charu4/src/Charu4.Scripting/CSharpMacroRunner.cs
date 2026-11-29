@@ -57,13 +57,13 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
     public string RunFile(string path, string argument, MacroContext context)
     {
         var code = File.ReadAllText(path);
-        return Run(code, context, argument);
+        return Run(code, context, argument, Path.GetDirectoryName(Path.GetFullPath(path)) ?? "");
     }
 
-    public string Run(string code, MacroContext context, string argument)
+    public string Run(string code, MacroContext context, string argument, string scriptDir = "")
     {
         var runner = _cache.GetOrAdd(Hash(code), _ => Compile(code));
-        var globals = new ScriptGlobals(context, _actions, argument);
+        var globals = new ScriptGlobals(context, _actions, argument, scriptDir);
         using var cts = new CancellationTokenSource(Timeout);
         Task<object> task;
         try

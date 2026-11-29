@@ -46,6 +46,7 @@ dotnet test tests/Charu4.Core.Tests
 | `PluginDispatchTests` | Resolving `$PLUG-IN<>` (DLL names, `.csx`, unknown plug-ins) |
 | `MacroPluginTests` | Built-in plug-ins (ports of the old DLLs) |
 | `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
+| `SamplePluginTests` | Sample `.csx` files in `samples/plugins` |
 
 The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
@@ -77,6 +78,53 @@ mkdocs build --strict
 3. Add a template to `DefaultTemplates.Macro`
 4. Add tests to `MacroEngineTests` / `CSharpMacroTests`
 5. Update the manual (`docs/ja/macros.md`, `docs/en/macros.md`)
+
+## Adding a built-in plug-in
+
+Plug-ins bundled with the app are classes implementing `IMacroPlugin`. Users can do most things with `.csx`
+([Writing plug-ins](../plugins.md)), so only make widely useful plug-ins built-in.
+
+1. Create `src/Charu4.Core/Plugins/Macro/<Name>Plugin.cs`. If it is `public sealed` with a parameterless constructor,
+   `PluginRegistry` registers it automatically via reflection (no list to update)
+
+    ```csharp
+    namespace Charu4.Core.Plugins.Macro;
+
+    /// <summary>Reverses the order of lines.</summary>
+    public sealed class ReverseLinesPlugin : IMacroPlugin
+    {
+        public string Name => "Reverse lines";
+
+        // DLL names for $PLUG-IN<reverseLines,...> (case-insensitive). List old DLL aliases too
+        public IReadOnlyList<string> DllNames { get; } = new[] { "reverseLines" };
+
+        // Shown as the tooltip of the template in the edit dialog
+        public string Description => "Reverses the lines of the text. Example: $PLUG-IN<reverseLines,$SEL>$PLUG-IN";
+
+        public string Invoke(string argument, PluginContext context)
+        {
+            var lines = argument.Replace("\r\n", "\n").Split('\n');
+            Array.Reverse(lines);
+            return string.Join("\r\n", lines);
+        }
+    }
+    ```
+
+2. What `PluginContext` offers
+    - `Selection` `Clipboard` `WindowTitle` `Item` — run-time information
+    - `FindFile(path)` — finds dictionaries etc. in the settings folder → `%APPDATA%\Charu4` → the exe folder (each directly, then `plugin\`, then `plugins\`)
+    - `Host.InputBox` / `Host.SendMessageToTarget` / `Host.Warn` — UI and Win32 operations. Core must not depend on Windows, so always go through `IPluginHost`
+3. Report errors with `Host.Warn` and return `""` (the paste continues). Throwing removes just that plug-in tag with a warning
+4. Put bundled files in `src/Charu4.App/Assets/plugin/` in UTF-8 (copied to `plugin\` in the output)
+5. Add tests to `tests/Charu4.Core.Tests/MacroPluginTests.cs` (a fake `IPluginHost` is provided)
+6. Add it to the [plug-in list](../macros.md#plug-ins) in the manual (Japanese and English)
+
+### Samples and tools
+
+| Path | Description |
+|---|---|
+| `samples/plugins/*.csx` | Sample user `.csx` plug-ins, verified by `SamplePluginTests` |
+| `samples/Charu4.PluginRunner` | CLI (`charu4-plugin-run`) that runs/checks a `.csx` without the app by calling `CSharpMacroRunner.RunFile` directly |
 
 ## Adding a new extended macro
 

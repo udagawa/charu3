@@ -58,6 +58,7 @@ plugins:
                 - ストックモード: stock-mode.md
                 - マクロ: macros.md
                 - C# マクロ: csharp-macros.md
+                - プラグインの作り方: plugins.md
                 - 設定: settings.md
                 - Charu3 からの移行: migration.md
                 - 困ったときは: troubleshooting.md
@@ -78,6 +79,7 @@ plugins:
                 - Stock Mode: stock-mode.md
                 - Macros: macros.md
                 - C# Macros: csharp-macros.md
+                - Writing Plug-ins: plugins.md
                 - Settings: settings.md
                 - Migrating from Charu3: migration.md
                 - Troubleshooting: troubleshooting.md
