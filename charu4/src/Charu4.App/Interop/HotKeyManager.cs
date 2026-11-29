@@ -8,6 +8,8 @@ internal sealed class HotKeyManager : IDisposable
     public const int Popup = 1;
     public const int Fifo = 2;
     public const int Paste = 3;
+    /// <summary>マクロ実行中だけ登録する Esc (中止)。</summary>
+    public const int CancelMacro = 4;
     public const int ItemBase = 100;
 
     private readonly nint _hwnd;
