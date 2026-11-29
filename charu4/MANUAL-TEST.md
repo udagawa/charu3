@@ -6,7 +6,8 @@
 
 Charu4 は AI のみで開発され、**Windows の実機で一度も起動していません** (`README.md` の注記を参照)。
 この仕様書は、人が実機で初めて動かすときに、常駐・ホットキー・貼り付け・クリップボード監視・ポップアップ・マクロ・
-データ保存・移行ツールなどが、コードとマニュアル (`docs/ja/`) のとおりに動くかを確認するためのものです。
+データ保存などが、コードとマニュアル (`docs/ja/`) のとおりに動くかを確認するためのものです。
+移行ツール (`charu4-migrate`) のテストは別の [MIGRATE-TEST.md](MIGRATE-TEST.md) にあります。
 
 - 優先度 **高** = 最初のスモークテスト (2 章) で必ず行う。基本の機能
 - 優先度 **中** = 通常の機能確認
@@ -25,8 +26,7 @@ Charu4 は AI のみで開発され、**Windows の実機で一度も起動し�
 
 ### 1.3 事前準備
 
-1. **バックアップ**: Charu3 を使っているなら Charu3 のフォルダ (`Charu3.ini`・`*.c3d`) をコピーしておく。
-   `%APPDATA%\Charu4\` が既にあれば退避しておく。クリップボードに大事なものを残さない
+1. **バックアップ**: `%APPDATA%\Charu4\` が既にあれば退避しておく。クリップボードに大事なものを残さない
 2. **ビルド** (PowerShell):
    ```powershell
    cd charu4
@@ -44,7 +44,7 @@ Charu4 は AI のみで開発され、**Windows の実機で一度も起動し�
    不具合が出たら、その時刻の前後をログから切り出してください (`[ERROR]` `[WARN]` `UIA:` `RegisterHotKey 失敗` などの行)
 5. **初期状態に戻す方法**: トレイ → **終了** → `<EXE>\Charu4.duckdb` を削除 (ini は残す) → 再起動。
    初期データ (ルートに「履歴」フォルダ (`Count=20` `Lock=yes`) と、その中に「今日の日付」項目) が作り直されます
-6. 移行ツール・プラグインランナーのテストは `charu4` フォルダで `dotnet run` を使います (SDK が必要)
+6. プラグインランナーのテストは `charu4` フォルダで `dotnet run` を使います (SDK が必要)
 
 ### 1.4 テストデータ (編集ダイアログで登録する本文)
 
@@ -90,9 +90,9 @@ Charu4 は AI のみで開発され、**Windows の実機で一度も起動し�
 
 ## 2. スモークテスト (優先度 高のみ・最初に実施)
 
-優先度 高の全ケース (54 件) です。次の ID を順に行い、1 つでも NG なら詳細テストの前に報告してください。
+優先度 高の全ケース (52 件) です。次の ID を順に行い、1 つでも NG なら詳細テストの前に報告してください。
 
-ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, POP-05, POP-07, POP-08, POP-15, POP-27, POS-01, MENU-01, MENU-08, EDIT-01, EDIT-05, EDIT-09, HIS-01, HIS-02, HIS-07, HIS-09, HIS-11, STK-01, STK-02, PST-01, MAC-01, MAC-04, MAC-05, MAC-09, MAC-10, CS-01, CS-03, CS-07, CS-09, PLG-01, PLG-06, HOT-01, DAT-01, DAT-02, DAT-05, DAT-08, SET-01, SET-02, SET-05, SET-07, MIG-01, MIG-05, SEC-01, SEC-06
+ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, POP-05, POP-07, POP-08, POP-15, POP-27, POS-01, MENU-01, MENU-08, EDIT-01, EDIT-05, EDIT-09, HIS-01, HIS-02, HIS-07, HIS-09, HIS-11, STK-01, STK-02, PST-01, MAC-01, MAC-04, MAC-05, MAC-09, MAC-10, CS-01, CS-03, CS-07, CS-09, PLG-01, PLG-06, HOT-01, DAT-01, DAT-02, DAT-05, DAT-08, SET-01, SET-02, SET-05, SET-07, SEC-01, SEC-06
 
 ---
 
@@ -117,6 +117,7 @@ ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, 
 | ST-11 | 中 | 終了時の保存 | 1. 項目を 1 つ追加 (EDIT-01)<br>2. すぐ (3 秒以内に) トレイ → 終了<br>3. 再起動して Alt+X | 追加した項目が残っている | ☐OK ☐NG | |
 | ST-12 | 低 | エクスプローラー再起動 | 1. タスクマネージャーで「エクスプローラー」を再起動 | トレイアイコンが再表示され、右クリックメニューも使える | ☐OK ☐NG | |
 | ST-13 | 低 | 起動時の例外 | 1. 全テスト中、`charu4.log` に `[ERROR] UnhandledException` が出ていないか確認 | 出ていない | ☐OK ☐NG | 出ていたら全文を報告 |
+| ST-14 | 中 | 本体は Charu3 のファイルを読まない | 1. Charu4.ini の無いフォルダに `Charu4.exe` 一式と、Charu3 の `Charu3.ini`・`.c3d` (あれば。無ければ空ファイルでよい) を置いて起動 | Charu3 の設定・データは読まれず、`%APPDATA%\Charu4` の設定 (または新規) で起動 | ☐OK ☐NG | |
 
 ### 3.2 ホットキー (HK)
 
@@ -382,26 +383,7 @@ ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, 
 | SET-12 | 低 | ポップアップから開く | 1. Alt+X → 右クリック → 設定 → OK | 設定が反映され、ポップアップに戻る。その後 Alt+X で閉じられる | ☐OK ☐NG | |
 | SET-13 | 低 | 監視間隔 | 1. 一般 → ストックモードの貼り付け先監視間隔 `0` → OK → STK-08 | アプリの切り替えに追従しない (ストックモード開始時のアプリのキー) | ☐OK ☐NG | 要確認 |
 
-### 3.16 移行ツール (MIG)
-
-ビルド: `dotnet build src/Charu4.Migrate -c Release` (または `dotnet run --project src/Charu4.Migrate -- <引数>`)。以下 `charu4-migrate` と書きます。
-Charu3 の実データがあれば **コピー** を使います。無い場合は MIG-05 (Charu4 のデータを入力にする) と MIG-07 (手で作った Charu3.ini) を行ってください。
-
-| ID | 優先 | 項目 | 手順 | 期待結果 | 結果 | 備考 |
-|---|---|---|---|---|---|---|
-| MIG-01 | 高 | .c3d の変換 | 1. `charu4-migrate <コピーした>.c3d out\Charu4.duckdb`<br>2. `out\Charu4.duckdb` を `<EXE>` に置いて Charu4 を起動 (または データファイル切り替え) | 「移行完了」と件数 (フォルダ・履歴フォルダ・データ・除外したワンタイム) が出る。Charu3 のツリー・本文・拡張マクロが再現される | ☐OK ☐NG | Charu3 データ無しならスキップ |
-| MIG-02 | 中 | 上書き確認 / --force | 1. MIG-01 をもう一度 → `n`<br>2. `--force` を付けて実行 | 1: 「既に存在します。上書きしますか? [y/N]」→「中止しました。」。2: 確認なしで上書き | ☐OK ☐NG | |
-| MIG-03 | 中 | --merge | 1. 既存の `Charu4.duckdb` に `--merge` で追加 | 既存の項目が残り、ルートに追加される | ☐OK ☐NG | |
-| MIG-04 | 中 | 出力先省略・ヘルプ | 1. `charu4-migrate x.c3d` (出力省略)<br>2. `charu4-migrate --help` | 1: 入力と同じフォルダに `Charu4.duckdb`。2: 使い方 (`--format` の形式名一覧を含む) | ☐OK ☐NG | |
-| MIG-05 | 高 | $WR 置き換えと警告 | 1. Charu4 で本文 `<charuMACRO>令和$WR年</charuMACRO>`、`<charuMACRO>$WR</charuMACRO>`、`<charuMACRO>平成$WH年</charuMACRO>`、`<charuMACRO>$PLUG-IN<countText,abc>$PLUG-IN</charuMACRO>`、`<charuMACRO>$PLUG-IN<convText,311,abc>$PLUG-IN</charuMACRO>`、拡張マクロ `Number=1` の項目を作る<br>2. トレイ → データを別名で保存 → `legacy.duckdb`<br>3. `charu4-migrate legacy.duckdb out2.duckdb` | 「警告 (n 件): Charu4 で削った機能を使っています」に `$WH`・`countText` (plugins に .csx を置く案内)・convText 311・`Number` の警告。出力を開くと `$WG$WY年` と `$WY` に置き換わっている | ☐OK ☐NG | |
-| MIG-06 | 中 | Charu3.ini の変換 | 1. `charu4-migrate --ini <コピーした>Charu3.ini out\Charu4.ini` | 「設定を変換しました」。UTF-8 の Charu4 書式。ポップアップキー・位置・キー設定・テンプレートが引き継がれる | ☐OK ☐NG | Charu3 の ini 無しなら MIG-07 のみ |
-| MIG-07 | 中 | 削った設定の警告 | 1. 次の `Charu3.ini` (ASCII) を作る:<br>`[Environment]`<br>`DataFile=C:\charu3\Charu3.c3d`<br>`[PouupSetting]`<br>`PopupKey=88`<br>`PopupKeyM=1`<br>`PopupPos=4`<br>`PopupKeyDC=1`<br>`CornerPopup=1`<br>`[FifoSetting]`<br>`CopySound=1`<br>`[KeySetting]`<br>`isMessage=1`<br>2. `charu4-migrate --ini Charu3.ini out3\Charu4.ini` | 警告: データファイルを charu4-migrate で変換する案内、`PopupKeyDC=1`、`CornerPopup=1`、`CopySound=1`、「Charu2Pro 互換」(標準)。ini は `HotKey=Alt+X`、`Position=4`、`DataFile=Charu4.duckdb`、`Method=Key` | ☐OK ☐NG | |
-| MIG-08 | 中 | 本体は Charu3 のファイルを読まない | 1. Charu4.ini の無いフォルダに `Charu4.exe` 一式と `Charu3.ini`・`.c3d` を置いて起動 | Charu3 の設定・データは読まれず、`%APPDATA%\Charu4` の設定 (または新規) で起動 | ☐OK ☐NG | |
-| MIG-09 | 低 | 他ソフトの形式 | 1. CLCL / QTClip などのデータがあれば `charu4-migrate <ファイル> out.duckdb --format CLCL` | 変換される。未知の形式名は「未知の形式です」 | ☐OK ☐NG | データがあれば |
-| MIG-10 | 低 | 入力が無い | 1. `charu4-migrate nofile.c3d` | 「入力ファイルがありません」。終了コード 2 | ☐OK ☐NG | |
-| MIG-11 | 低 | 入力と出力が同じ | 1. `Charu4.duckdb` のあるフォルダで `charu4-migrate Charu4.duckdb` | 「入力と出力が同じファイルです」。終了コード 2。`Charu4.duckdb` は消えない | ☐OK ☐NG | |
-
-### 3.17 セキュリティ・プライバシー (SEC)
+### 3.16 セキュリティ・プライバシー (SEC)
 
 | ID | 優先 | 項目 | 手順 | 期待結果 | 結果 | 備考 |
 |---|---|---|---|---|---|---|
@@ -413,7 +395,7 @@ Charu3 の実データがあれば **コピー** を使います。無い場合�
 | SEC-04 | 中 | 取り込み時の確認 | DAT-06 / DAT-09 と同じ | (DAT-06 参照) | ☐OK ☐NG | |
 | SEC-05 | 低 | 受け取った .duckdb で通信しない | 1. DAT-08 の切り替え中に Resource Monitor 等で Charu4 のネットワークを見る | 通信が発生しない | ☐OK ☐NG | 任意 |
 
-### 3.18 高 DPI・マルチモニター (DPI)
+### 3.17 高 DPI・マルチモニター (DPI)
 
 | ID | 優先 | 項目 | 手順 | 期待結果 | 結果 | 備考 |
 |---|---|---|---|---|---|---|
@@ -422,7 +404,7 @@ Charu3 の実データがあれば **コピー** を使います。無い場合�
 | DPI-03 | 低 | DPI の違うモニター | 1. 100% と 150% のモニターでそれぞれ Alt+X | どちらでも同じ見た目の大きさ。はみ出さない | ☐OK ☐NG | |
 | DPI-04 | 低 | タスクバーの位置 | 1. タスクバーを上 / 左にして 画面左上 / 右下 で表示 | タスクバーに重ならない | ☐OK ☐NG | |
 
-### 3.19 異常系 (ERR)
+### 3.18 異常系 (ERR)
 
 | ID | 優先 | 項目 | 手順 | 期待結果 | 結果 | 備考 |
 |---|---|---|---|---|---|---|
@@ -475,8 +457,8 @@ NG や気になる動きがあったら、1 件ごとに次を記録してくだ
 
 | 区分 | 件数 | OK | NG | 未実施 | 要確認 (記録のみ) |
 |---|---|---|---|---|---|
-| スモーク (2 章) | 54 | | | | |
-| ST 起動・常駐・終了 | 13 | | | | |
+| スモーク (2 章) | 52 | | | | |
+| ST 起動・常駐・終了 | 14 | | | | |
 | HK ホットキー | 7 | | | | |
 | POP ポップアップ操作 | 27 | | | | |
 | POS 表示位置 | 4 | | | | |
@@ -491,11 +473,10 @@ NG や気になる動きがあったら、1 件ごとに次を記録してくだ
 | HOT 項目ホットキー | 8 | | | | |
 | DAT データファイル | 12 | | | | |
 | SET 設定 | 13 | | | | |
-| MIG 移行ツール | 11 | | | | |
 | SEC セキュリティ | 7 | | | | |
 | DPI 高 DPI | 4 | | | | |
 | ERR 異常系 | 10 | | | | |
-| **合計 (スモーク除く)** | **233** | | | | |
+| **合計 (スモーク除く)** | **223** | | | | |
 
 ### 5.3 NG・気づいたこと一覧
 
