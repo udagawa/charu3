@@ -112,7 +112,7 @@ To paste nothing, just `return "";`.
 
 ### Limitations
 
-- Anything not finished within 5 seconds times out and the paste is cancelled. Avoid slow work (network, etc.)
+- Anything not finished within 5 seconds times out and the paste is cancelled. Avoid slow work (network, etc.). Press **Esc** to cancel while running
 - It runs on a thread other than the UI thread; you cannot show windows
 - It runs with Charu4's privileges. Check `.csx` files you receive from others before installing them
 

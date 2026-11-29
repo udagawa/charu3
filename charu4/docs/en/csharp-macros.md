@@ -70,6 +70,9 @@ See [Writing plug-ins](plugins.md) for how to write them, samples, and a tool to
 - A `null` return value becomes an empty string; a string array is joined with line breaks
 - Identical code is compiled once and reused afterwards, so it is fast (the first run may take about a second)
 - If it does not finish within 5 seconds, it times out and pasting is canceled
+- Items containing C# macros, `$SHELL` or plug-ins run on a background thread, so Charu4 stays responsive.
+  After 0.5 seconds the tray icon shows a busy state; press **Esc** or click the tray icon to cancel
+- If you switch to another window while it runs, the paste is cancelled so it does not go to the wrong place (except for the input plug-in's dialog)
 - Compile and runtime errors are shown as tray notifications, and pasting is canceled
 - The **Validate C#** button in the edit dialog checks for compile errors before saving
 

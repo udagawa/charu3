@@ -451,6 +451,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 case HotKeyManager.Fifo:
                     ToggleStockMode();
                     break;
+                case HotKeyManager.CancelMacro:
+                    CancelMacro();
+                    break;
                 case HotKeyManager.Paste:
                     if (Settings.Etc.WordBug && !Settings.Stock.Duplication)
                     {
@@ -523,9 +526,20 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             // トレイをクリックするとフォーカスが移るので、カーソルが乗った時点の貼り付け先を覚えておく
             var fg = Native.GetForegroundWindow();
-            if (fg != _msg.Handle && (_popup is null || fg != _popup.Hwnd))
+            if (Phase == Phase.Idle && fg != _msg.Handle && (_popup is null || fg != _popup.Hwnd))
             {
                 _focus.Capture();
+            }
+            return;
+        }
+        if (_macroCts is not null && (mouseMsg == Native.WM_LBUTTONUP || mouseMsg == Native.WM_RBUTTONUP))
+        {
+            using var m = new NativeMenu();
+            m.Item(1, "実行中のマクロを中止(&C)");
+            Native.SetForegroundWindow(_msg.Handle);
+            if (m.Track(_msg.Handle) == 1)
+            {
+                CancelMacro();
             }
             return;
         }
@@ -1077,7 +1091,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     }
 
     /// <summary>ポップアップが閉じられた (旧 closeTreeWindow)。</summary>
-    public void OnPopupClosed(PopupResult result)
+    public async void OnPopupClosed(PopupResult result)
     {
         if (Phase != Phase.Popup)
         {
@@ -1103,7 +1117,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 string sel = items.Any(i => NeedsSelection(i.Data)) ? GetSelection(_keySet) : "";
                 foreach (var item in items)
                 {
-                    if (!PlayData(item, clip, saved, sel, isPaste, isChange: result.Checked.Count == 0))
+                    if (!await PlayDataAsync(item, clip, saved, sel, isPaste, isChange: result.Checked.Count == 0))
                     {
                         // マクロエラーで中止: $SEL の取得で書き換えたクリップボードを元に戻す
                         _clip.Restore(saved);
@@ -1177,27 +1191,148 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         return true;
     }
 
+    // ---- マクロの非同期実行 (I2) ----
+
+    private CancellationTokenSource? _macroCts;
+    private volatile bool _ownUiShown;
+    private DispatcherQueueTimer? _busyTimer;
+
+    /// <summary>時間がかかりうるマクロ (C#・$SHELL・プラグイン) を含むか。含まなければ UI スレッドでそのまま展開する。</summary>
+    private static bool NeedsBackground(string data)
+    {
+        return data.Contains(MacroEngine.CsStart, StringComparison.Ordinal)
+            || data.Contains("$SHELL<", StringComparison.Ordinal)
+            || data.Contains(MacroEngine.PlugStart, StringComparison.Ordinal);
+    }
+
+    private static bool IsOwnWindow(nint hwnd)
+    {
+        Native.GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    /// <summary>
+    /// マクロを別スレッドで実行し、UI スレッドは待たずにメッセージ処理を続ける。
+    /// 0.5 秒以上かかるとトレイアイコンを「実行中」にし、Esc / トレイメニューで中止できる
+    /// (中止しても .NET ではスレッドを止められないので、結果を捨てるだけ)。
+    /// </summary>
+    private Task<string> RunMacroAsync(Func<string> expand)
+    {
+        var cts = new CancellationTokenSource();
+        _macroCts = cts;
+        _ownUiShown = false;
+        var tcs = new TaskCompletionSource<string>();
+        cts.Token.Register(() => _dispatcher.TryEnqueue(() => tcs.TrySetCanceled()));
+        _busyTimer = _dispatcher.CreateTimer();
+        _busyTimer.Interval = TimeSpan.FromMilliseconds(500);
+        _busyTimer.IsRepeating = false;
+        _busyTimer.Tick += (_, _) => SetBusy(true);
+        _busyTimer.Start();
+        Task.Run(() =>
+        {
+            try
+            {
+                var r = expand();
+                _dispatcher.TryEnqueue(() => tcs.TrySetResult(r));
+            }
+            catch (Exception ex)
+            {
+                _dispatcher.TryEnqueue(() => tcs.TrySetException(ex));
+            }
+        });
+        return FinishMacro(tcs.Task, cts);
+    }
+
+    private async Task<string> FinishMacro(Task<string> task, CancellationTokenSource cts)
+    {
+        try
+        {
+            return await task;
+        }
+        finally
+        {
+            _busyTimer?.Stop();
+            _busyTimer = null;
+            SetBusy(false);
+            if (ReferenceEquals(_macroCts, cts))
+            {
+                _macroCts = null;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private bool _busyShown;
+
+    private void SetBusy(bool busy)
+    {
+        if (busy == _busyShown)
+        {
+            return;
+        }
+        _busyShown = busy;
+        if (busy)
+        {
+            _tray.Update(Path.Combine(ExeDir, "Assets", "tray_busy.ico"), "Charu4: マクロ実行中 (Esc で中止)");
+            _hotKeys.Register(HotKeyManager.CancelMacro, HotKeyModifiers.None, 0x1B /* VK_ESCAPE */);
+        }
+        else
+        {
+            _hotKeys.Unregister(HotKeyManager.CancelMacro);
+            _tray.Update(IconPath(StockMode), TrayTip());
+        }
+    }
+
+    /// <summary>実行中のマクロを中止 (Esc / トレイメニュー)。</summary>
+    private void CancelMacro()
+    {
+        try
+        {
+            _macroCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
     /// <summary>項目を展開して貼り付ける (旧 playData)。マクロエラー時は false。</summary>
     /// <param name="clip">貼り付け前のクリップボードのテキスト ($CLIP 用)。</param>
     /// <param name="saved">貼り付け前のクリップボード全形式 (ToClipboard=false のとき復元する)。</param>
-    private bool PlayData(DataItem item, string clip, ClipboardSnapshot saved, string sel, bool isPaste, bool isChange)
+    private async Task<bool> PlayDataAsync(DataItem item, string clip, ClipboardSnapshot saved, string sel, bool isPaste, bool isChange)
     {
         string text;
         try
         {
             var macroName = DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
-            text = Macro.Expand(item.Data, new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now), macroName);
+            var ctx = new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now);
+            text = NeedsBackground(item.Data)
+                ? await RunMacroAsync(() => Macro.Expand(item.Data, ctx, macroName))
+                : Macro.Expand(item.Data, ctx, macroName);
         }
         catch (MacroScriptException ex)
         {
             Warn(ex.Message);
             return false;
         }
+        catch (OperationCanceledException)
+        {
+            Warn("マクロの実行を中止しました。");
+            return false;
+        }
         if (isPaste && _focus.ActiveWindow != 0 && Native.GetForegroundWindow() != _focus.ActiveWindow)
         {
-            // 入力プラグインなどでフォーカスが移った場合は貼り付け先に戻す
-            _focus.Restore();
-            Thread.Sleep(30);
+            if (_ownUiShown || IsOwnWindow(Native.GetForegroundWindow()))
+            {
+                // 入力プラグインなど Charu4 自身のダイアログでフォーカスが移った場合は貼り付け先に戻す
+                _focus.Restore();
+                Thread.Sleep(30);
+            }
+            else
+            {
+                // マクロ実行中にユーザーが別のウィンドウに切り替えた: 誤爆しないよう貼り付けない
+                Warn("マクロの実行中に別のウィンドウに切り替わったため、貼り付けを中止しました。");
+                return false;
+            }
         }
         if (!isPaste)
         {
@@ -1307,7 +1442,20 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     }
 
     /// <summary>項目に設定されたホットキー (旧 playHotItem)。</summary>
-    private void PlayHotItem(int index)
+    private async void PlayHotItem(int index)
+    {
+        try
+        {
+            await PlayHotItemAsync(index);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("PlayHotItem", ex);
+            Phase = Phase.Idle;
+        }
+    }
+
+    private async Task PlayHotItemAsync(int index)
     {
         if (index < 0 || index >= _hotItems.Count)
         {
@@ -1376,7 +1524,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             else
             {
                 var sel = NeedsSelection(item.Data) ? GetSelection(_keySet) : "";
-                PlayData(item, clip, saved, sel, isPaste: true, isChange: true);
+                if (!await PlayDataAsync(item, clip, saved, sel, isPaste: true, isChange: true))
+                {
+                    _clip.Restore(saved);
+                }
             }
             MarkOwnClipboardChanges();
             ScheduleSave();
@@ -1445,12 +1596,19 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     public void Warn(string message)
     {
+        if (!_dispatcher.HasThreadAccess)
+        {
+            // マクロは別スレッドで実行されるので UI スレッドに戻して通知する
+            _dispatcher.TryEnqueue(() => Warn(message));
+            return;
+        }
         Log.Info("[WARN] " + message);
         _tray.Notify(AppName, message, error: true);
     }
 
     string? IPluginHost.InputBox(string title, string defaultText)
     {
+        _ownUiShown = true;
         return Interop.InputBox.Show(title, defaultText);
     }
 
