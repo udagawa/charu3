@@ -11,6 +11,7 @@
             <RowDefinition Height="100" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 本文 -->
@@ -56,10 +57,19 @@
             TextWrapping="NoWrap"
             IsSpellCheckEnabled="False"
             FontFamily="Consolas, Yu Gothic UI"
-            ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            TextChanged="MacroBox_TextChanged" />
+        <!-- 拡張マクロの警告 (I13) -->
+        <TextBlock
+            x:Name="MacroWarnings"
+            Grid.Row="4"
+            Visibility="Collapsed"
+            TextWrapping="Wrap"
+            MaxLines="4"
+            Foreground="{ThemeResource SystemFillColorCautionBrush}" />
 
         <!-- 名前・種類・アイコン -->
-        <Grid Grid.Row="4" ColumnSpacing="8">
+        <Grid Grid.Row="5" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -74,7 +84,7 @@
             <ComboBox x:Name="IconCombo" Grid.Column="4" MinWidth="140" />
         </Grid>
 
-        <Grid Grid.Row="5" ColumnSpacing="8">
+        <Grid Grid.Row="6" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

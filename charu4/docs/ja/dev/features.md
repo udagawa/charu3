@@ -63,6 +63,7 @@
 | プラグインのファイル制限 | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | 絶対パス・UNC・`..` を拒否。`.csx` は名前だけで探す |
 | DuckDB の制限 | `DuckDbDataStore.Open` | 拡張機能の自動ロードと外部アクセスを無効化 |
 | ポップアップの絞り込み | `PopupWindow.StartFilter/FilterBox_*`, `DataTree.Filter`, `Data/FuzzyMatch` | NFKC + 小文字 + ひらがな→カタカナで正規化し、部分一致 > 順序一致でスコア。タイトルは 2 倍 |
+| 拡張マクロの検査 | `Data/DataOptionValidator`, `DataEditWindow.UpdateMacroWarnings` | 既知キー表 (値の種類・履歴フォルダ専用) で検査、編集距離 2 以内で候補を提案 |
 | 設定画面 | `Views/SettingsWindow.cs` | `Charu4Settings.Clone()` を編集し OK で差し替え、ホットキー・タイマーを再登録 |
 | Windows 起動時に起動 | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | デバッグログ | `Charu4.App/Log.cs` | UTF-8 で設定フォルダに追記 |

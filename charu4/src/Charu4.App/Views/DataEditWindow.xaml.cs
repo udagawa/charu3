@@ -111,8 +111,17 @@ public sealed partial class DataEditWindow : Window
             InfoText.Text = item.Created == DateTime.MinValue ? "" : $"作成 {item.Created:yyyy/MM/dd HH:mm}  更新 {item.Updated:yyyy/MM/dd HH:mm}  ID {item.Id}";
         }
         FillDataMacroTemplates(isFolder, item?.IsHistoryFolder == true);
-        HistoryCheck.Checked += (_, _) => FillDataMacroTemplates(true, true);
-        HistoryCheck.Unchecked += (_, _) => FillDataMacroTemplates(true, false);
+        HistoryCheck.Checked += (_, _) =>
+        {
+            FillDataMacroTemplates(true, true);
+            UpdateMacroWarnings();
+        };
+        HistoryCheck.Unchecked += (_, _) =>
+        {
+            FillDataMacroTemplates(true, false);
+            UpdateMacroWarnings();
+        };
+        UpdateMacroWarnings();
         UpdateValidateButton();
 
         WindowHelper.ShowDialog(this, item is null ? "データの追加" : isFolder ? "フォルダのプロパティ" : "プロパティ", 680, 600);
@@ -180,6 +189,30 @@ public sealed partial class DataEditWindow : Window
         }
     }
 
+    // ---- 拡張マクロの検査 (I13) ----
+
+    private OptionTarget MacroTarget()
+    {
+        if (_item?.IsFolder != true)
+        {
+            return OptionTarget.Data;
+        }
+        return HistoryCheck.IsChecked == true ? OptionTarget.HistoryFolder : OptionTarget.Folder;
+    }
+
+    private List<string> UpdateMacroWarnings()
+    {
+        var warnings = DataOptionValidator.Validate(MacroBox.Text, MacroTarget());
+        MacroWarnings.Text = string.Join("\n", warnings);
+        MacroWarnings.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return warnings;
+    }
+
+    private void MacroBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateMacroWarnings();
+    }
+
     private void PasteFileButton_Click(object sender, RoutedEventArgs e)
     {
         var path = Win32Dialogs.OpenFile("すべてのファイル (*.*)|*.*", null, "ファイル名を貼り付け", WindowHelper.Hwnd(this));
@@ -235,6 +268,13 @@ public sealed partial class DataEditWindow : Window
 
     private void OkButton_Click(object sender, RoutedEventArgs e)
     {
+        var warnings = UpdateMacroWarnings();
+        if (warnings.Count > 0 && !Win32Dialogs.Confirm(
+            "拡張マクロに問題があります。このまま保存しますか?\n\n" + string.Join("\n", warnings), WindowHelper.Hwnd(this)))
+        {
+            MacroBox.Focus(FocusState.Programmatic);
+            return;
+        }
         var tree = _app.Tree;
         var data = DataBox.Text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\r\n");
         var macro = MacroBox.Text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\r\n");

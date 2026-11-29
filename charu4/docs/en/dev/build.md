@@ -48,6 +48,8 @@ dotnet test tests/Charu4.Core.Tests
 | `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | Sample `.csx` files in `samples/plugins` |
 | `ActiveContentScannerTests` | Detecting executable macros confirmed on import |
+| `FuzzyFilterTests` | Popup filter (fuzzy matching) |
+| `DataOptionValidatorTests` | Extended macro validation |
 
 The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
@@ -132,3 +134,4 @@ Plug-ins bundled with the app are classes implementing `IMacroPlugin`. Users can
 1. Add a constant to `DataOptions`
 2. At the usage site, use `DataTree.GetInheritedOption(item, key)` (inherited from parents) or `DataOptions.GetInt(item.Macro, key)`
 3. Add a template to `DefaultTemplates.DataMacro` (`name@target@Key=`, target is D/F/R/A)
+4. Register the value type and whether it is history-folder only in `DataOptionValidator.Keys` (otherwise the edit dialog warns about an unknown key)
