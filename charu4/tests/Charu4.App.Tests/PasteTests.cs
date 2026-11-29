@@ -46,14 +46,16 @@ public class PasteTests
         Assert.True(TestEdit.WaitUntil(() => edit.Text == "Charu2Pro"), $"実際: {edit.Text}");
     }
 
-    /// <summary>キーマクロ (BeforKey 等で使う書式) で全選択してから貼り付ける。</summary>
+    /// <summary>キーマクロ (BeforKey 等で使う書式) で行を選択してから貼り付ける。</summary>
     [UiFact]
-    public void KeyMacro_SelectAllThenPaste()
+    public void KeyMacro_SelectLineThenPaste()
     {
         using var edit = new TestEdit(visible: true);
         edit.Text = "消える文字列";
         edit.Activate();
-        InputSender.ExecKeyMacro("ctrl,a");
+        edit.Select(6, 6); // 行末にキャレット
+        // 標準の EDIT は Ctrl+A の全選択に対応していないので Shift+Home で選択する
+        InputSender.ExecKeyMacro("shift,home");
         Assert.True(_clip.SetText("置き換え"));
         InputSender.KeyUpDown(HotKeyModifiers.Control, 'V', InputSender.Phase.Both);
         Assert.True(TestEdit.WaitUntil(() => edit.Text == "置き換え"), $"実際: {edit.Text}");
@@ -80,7 +82,7 @@ public class PasteTests
         edit.Text = "1 行目\r\n選択した文字列\r\n3 行目";
         edit.Activate();
         edit.Select(6, 13);
-        Assert.True(UiaSelection.TryGet(3000, out var sel), "UI Automation で取得できません");
+        Assert.True(UiaSelection.TryGet(3000, out var sel), $"UI Automation で取得できません: {UiaSelection.LastFailure}");
         Assert.Equal("選択した文字列", sel);
     }
 

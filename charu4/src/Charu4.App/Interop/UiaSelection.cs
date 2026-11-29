@@ -29,6 +29,16 @@ internal static unsafe class UiaSelection
     [DllImport("ole32.dll")]
     private static extern int CoCreateInstance(in Guid clsid, nint outer, int context, in Guid iid, out nint obj);
 
+    /// <summary>直近の失敗の理由 (ログ・テスト用)。</summary>
+    public static string LastFailure { get; private set; } = "";
+
+    private static string? Fail(string reason)
+    {
+        LastFailure = reason;
+        Log.Info($"UIA: {reason}");
+        return null;
+    }
+
     /// <summary>選択文字列を取得する。対応していない・時間切れ・選択なしは false。</summary>
     public static bool TryGet(int timeoutMs, out string text)
     {
@@ -42,7 +52,7 @@ internal static unsafe class UiaSelection
             }
             catch (Exception ex)
             {
-                Log.Info($"UIA: {ex.Message}");
+                Fail(ex.Message);
             }
         })
         {
@@ -51,9 +61,10 @@ internal static unsafe class UiaSelection
         };
         thread.SetApartmentState(ApartmentState.MTA);
         thread.Start();
+        LastFailure = "";
         if (!thread.Join(timeoutMs))
         {
-            Log.Info("UIA: タイムアウト");
+            Fail("タイムアウト");
             text = "";
             return false;
         }
@@ -66,29 +77,39 @@ internal static unsafe class UiaSelection
         nint uia = 0, element = 0, pattern = 0, ranges = 0;
         try
         {
-            if (CoCreateInstance(ClsidCUIAutomation, 0, CLSCTX_INPROC_SERVER, IidIUIAutomation, out uia) < 0 || uia == 0)
+            int hr = CoCreateInstance(ClsidCUIAutomation, 0, CLSCTX_INPROC_SERVER, IidIUIAutomation, out uia);
+            if (hr < 0 || uia == 0)
             {
-                return null;
+                return Fail($"CoCreateInstance hr=0x{hr:X8}");
             }
-            if (Call(uia, SlotGetFocusedElement, out element) < 0 || element == 0)
+            hr = Call(uia, SlotGetFocusedElement, out element);
+            if (hr < 0 || element == 0)
             {
-                return null;
+                return Fail($"GetFocusedElement hr=0x{hr:X8}");
             }
             var iid = IidTextPattern;
-            int hr = ((delegate* unmanaged[Stdcall]<nint, int, Guid*, nint*, int>)VTable(element, SlotGetCurrentPatternAs))(
-                element, UIA_TextPatternId, &iid, &pattern);
+            nint p;
+            hr = ((delegate* unmanaged[Stdcall]<nint, int, Guid*, nint*, int>)VTable(element, SlotGetCurrentPatternAs))(
+                element, UIA_TextPatternId, &iid, &p);
+            pattern = p;
             if (hr < 0 || pattern == 0)
             {
-                return null;
+                return Fail($"TextPattern なし hr=0x{hr:X8}");
             }
-            if (Call(pattern, SlotGetSelection, out ranges) < 0 || ranges == 0)
+            hr = Call(pattern, SlotGetSelection, out ranges);
+            if (hr < 0 || ranges == 0)
             {
-                return null;
+                return Fail($"GetSelection hr=0x{hr:X8}");
             }
             int count;
-            if (((delegate* unmanaged[Stdcall]<nint, int*, int>)VTable(ranges, SlotArrayLength))(ranges, &count) < 0)
+            hr = ((delegate* unmanaged[Stdcall]<nint, int*, int>)VTable(ranges, SlotArrayLength))(ranges, &count);
+            if (hr < 0)
             {
-                return null;
+                return Fail($"Length hr=0x{hr:X8}");
+            }
+            if (count == 0)
+            {
+                Fail("選択範囲なし");
             }
             var sb = new StringBuilder();
             for (int i = 0; i < count; i++)
