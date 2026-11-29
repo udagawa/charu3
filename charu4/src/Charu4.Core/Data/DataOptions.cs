@@ -18,6 +18,8 @@ public static class DataOptions
     public const string Move = "move";
     public const string Macro = "macro";
     public const string BeforeKey = "beforkey";   // 旧綴りを維持
+    /// <summary>BeforKey の正しい綴り。どちらでも読める。</summary>
+    public const string BeforeKeyAlias = "beforekey";
     public const string AfterKey = "afterkey";
     public const string HotKey = "hotkey";
     public const string DirectCopyKey = "directcopykey";
@@ -39,7 +41,9 @@ public static class DataOptions
                 continue;
             }
 
-            if (string.Equals(line[..eq].Trim(), key, StringComparison.OrdinalIgnoreCase))
+            var k = line[..eq].Trim();
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase)
+                || (key == BeforeKey && string.Equals(k, BeforeKeyAlias, StringComparison.OrdinalIgnoreCase)))
             {
                 return line[(eq + 1)..].Trim();
             }

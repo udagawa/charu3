@@ -86,7 +86,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [ ] I12 UI が日本語のみ
 
 ### データ・設定の構造
-- [ ] I13 ★ 拡張マクロ (`Count=` `HotKey=` 等) がマクロ欄の自由記述でタイプミスに気づけない → 編集 UI 化 / 未知キーの警告
+- [x] I13 ★ 拡張マクロ (`Count=` `HotKey=` 等) がマクロ欄の自由記述でタイプミスに気づけない → 編集 UI 化 / 未知キーの警告
 - [ ] I14 DuckDB のスキーマが Charu3 の構造のまま (種別ビットフラグ、オプション文字列) → 列の正規化 / JSON 列
 - [ ] I15 設定 (ini) とデータ (DuckDB) が分離、ini にデータの絶対パス → 相対パス化 or 設定も DuckDB に
 - [ ] I16 複数 PC での共有 (DuckDB は単一書き込み。OneDrive 共有で競合)

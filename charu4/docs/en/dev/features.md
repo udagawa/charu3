@@ -63,6 +63,7 @@ Paths are relative to `charu4/src/`.
 | Plug-in file restrictions | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | Rejects absolute, UNC and `..` paths. `.csx` is looked up by name only |
 | DuckDB restrictions | `DuckDbDataStore.Open` | Extension auto-load and external access disabled |
 | Popup filter | `PopupWindow.StartFilter/FilterBox_*`, `DataTree.Filter`, `Data/FuzzyMatch` | Normalizes with NFKC + lowercase + hiragana→katakana; substring > in-order match; title scores doubled |
+| Extended macro validation | `Data/DataOptionValidator`, `DataEditWindow.UpdateMacroWarnings` | Checks against a table of known keys (value type, history-folder only) and suggests keys within edit distance 2 |
 | Settings window | `Views/SettingsWindow.cs` | Edits `Charu4Settings.Clone()`, swaps it in on OK, re-registers hotkeys and timers |
 | Start with Windows | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Debug log | `Charu4.App/Log.cs` | Appends to the settings folder in UTF-8 |

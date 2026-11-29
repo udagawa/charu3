@@ -48,6 +48,8 @@ dotnet test tests/Charu4.Core.Tests
 | `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | `samples/plugins` のサンプル `.csx` |
 | `ActiveContentScannerTests` | 取り込み時に確認する実行系マクロの検出 |
+| `FuzzyFilterTests` | ポップアップの絞り込み (あいまい一致) |
+| `DataOptionValidatorTests` | 拡張マクロの検査 |
 
 App (WinUI / Win32) 部分は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。
@@ -132,3 +134,4 @@ mkdocs build --strict
 1. `DataOptions` に定数を追加
 2. 利用箇所で `DataTree.GetInheritedOption(item, key)` (親から継承) または `DataOptions.GetInt(item.Macro, key)` を参照
 3. `DefaultTemplates.DataMacro` にテンプレートを追加 (`名前@対象@Key=`、対象は D/F/R/A)
+4. `DataOptionValidator.Keys` に値の種類と履歴フォルダ専用かを登録 (未登録だと編集ダイアログで「不明なキー」と警告される)

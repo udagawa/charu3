@@ -110,6 +110,9 @@ Available key names: single characters such as `A`–`Z` `0`–`9`, `ENTER` `TAB
 Write `key=value` lines, one per line, in the **Extended macros** field of an item's or folder's properties to change its behavior.
 Settings on a folder also apply to the items inside it (the nearest parent wins).
 
+While you type, unknown keys (typos, with a suggested key), value formats, and keys that have no effect on that kind of item are checked and shown as warnings below the field.
+Pressing OK with warnings asks for confirmation. `BeforKey` is Charu3's spelling, but `BeforeKey` also works.
+
 | Extended macro | Applies to | Meaning |
 |---|---|---|
 | `Macro=no` | All | Paste as-is without expanding macros |
