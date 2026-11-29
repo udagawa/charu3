@@ -56,6 +56,7 @@ $PLUG-IN<name,argument>$PLUG-IN
 | `Title` / `Data` | string | Title / body (before expansion) of the running item |
 | `WindowTitle` | string | Title of the target window |
 | `Now` | DateTime | Run time (use `Now` rather than `DateTime.Now` so tests can fix it) |
+| `Cancel` | CancellationToken | Cancelled on Esc or timeout. Pass it when waiting for external processes or network |
 | `Keys.Send("keys")` | | Send keys ([key macro](macros.md#key-macros) syntax) |
 | `Shell("command")` / `Open("URL")` | | Start a program / open with the associated app |
 
@@ -112,7 +113,9 @@ To paste nothing, just `return "";`.
 
 ### Limitations
 
-- Anything not finished within 5 seconds times out and the paste is cancelled. Avoid slow work (network, etc.). Press **Esc** to cancel while running
+- Anything not finished within 5 seconds times out and the paste is cancelled. Press **Esc** to cancel while running.
+  For slow work (AI, network, etc.), write `// charu4: timeout=seconds` at the top of the file to extend it up to 10 minutes.
+  Then use `Cancel` so the work stops when cancelled
 - It runs on a thread other than the UI thread; you cannot show windows
 - It runs with Charu4's privileges. Check `.csx` files you receive from others before installing them
 
@@ -128,6 +131,27 @@ Copy them into your `plugins` folder to use them.
 | `abbrev.csx` + `abbrev.tsv` | `$PLUG-IN<abbrev,$SEL>$PLUG-IN` | Expand abbreviations from a dictionary file (`ScriptDir`) |
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,yyyy-MM-dd>$PLUG-IN` | Date n days later (`Now`) |
 | `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | Number each line of the selection (returns an array) |
+| `claude.csx` | `$PLUG-IN<claude,Make this polite: $SEL>$PLUG-IN` | Ask Claude Code and paste the result (see below) |
+
+### Calling Claude Code (claude.csx)
+
+Passes an instruction to the [Claude Code](https://docs.anthropic.com/claude-code) `claude` command and pastes the result.
+Useful for translating, rewriting or summarizing the selection.
+
+1. Install Claude Code and run `claude` once to log in
+2. Copy `claude.csx` into your `plugins` folder
+3. Create an item (write `$SEL` in the instruction to include the selection)
+
+    ```
+    <charuMACRO>$PLUG-IN<claude,Rewrite this politely:
+    $SEL>$PLUG-IN</charuMACRO>
+    ```
+
+- Runs `claude -p` (non-interactive). The instruction goes through standard input, with an added instruction to output only the result
+- No tools such as reading/writing files or running commands (`--tools ""`). It runs in an empty temporary folder and does not save the session
+- Waits up to 5 minutes (`// charu4: timeout=300`). Press **Esc** to cancel; `claude` is terminated too
+- To change the model, set `Model` in `claude.csx` to e.g. `"sonnet"`
+- The instruction and selection are sent to Anthropic. Make sure the content is OK to send
 
 ## Trying without the app (charu4-plugin-run)
 

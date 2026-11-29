@@ -220,8 +220,8 @@ flowchart LR
 ### C# macros (`CSharpMacroRunner`)
 
 - Compiles with `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` and **caches the `CreateDelegate()` result keyed by the SHA-256 of the code**
-- The globals object `ScriptGlobals` provides `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Keys.Send` `Shell` `Open`. External operations go through `IScriptActions` (implemented by App)
-- 5-second timeout with `Task.Run` + `Wait(Timeout)`. Errors become `MacroScriptException`; AppController shows a notification and cancels the paste
+- The globals object `ScriptGlobals` provides `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Cancel` `Keys.Send` `Shell` `Open`. External operations go through `IScriptActions` (implemented by App)
+- 5-second timeout with `Task.Run` + `Wait(Timeout)` (extended with `// charu4: timeout=seconds`). Errors become `MacroScriptException`; AppController shows a notification and cancels the paste
 
 ## Win32 Interop
 

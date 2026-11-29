@@ -9,8 +9,9 @@ namespace Charu4.Scripting;
 /// </summary>
 public sealed class ScriptGlobals
 {
-    internal ScriptGlobals(MacroContext ctx, IScriptActions actions, string arg = "", string scriptDir = "")
+    internal ScriptGlobals(MacroContext ctx, IScriptActions actions, string arg = "", string scriptDir = "", CancellationToken cancel = default)
     {
+        Cancel = cancel;
         Arg = arg;
         ScriptDir = scriptDir;
         Sel = ctx.Selection;
@@ -44,6 +45,8 @@ public sealed class ScriptGlobals
     /// <summary>マクロ実行時刻。</summary>
     public DateTime Now { get; }
     public KeyApi Keys { get; }
+    /// <summary>中止 (Esc) またはタイムアウトで取り消される。外部プロセスや通信を待つときに使う。</summary>
+    public CancellationToken Cancel { get; }
 
     public void Shell(string commandLine) => _actions.Shell(commandLine);
     public void Open(string target) => _actions.Open(target);

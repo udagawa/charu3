@@ -30,7 +30,11 @@ public interface IMacroPluginResolver
 
 /// <summary>マクロ展開時の入力。</summary>
 public sealed record MacroContext(
-    string Selection, string Clipboard, DataItem? Item, string WindowTitle, DateTime Now);
+    string Selection, string Clipboard, DataItem? Item, string WindowTitle, DateTime Now)
+{
+    /// <summary>ユーザーの中止 (Esc)。C# マクロには Cancel として渡す。</summary>
+    public CancellationToken Cancellation { get; init; }
+}
 
 /// <summary>貼り付け単位 (テキストとその後に押すキーマクロ)。</summary>
 public sealed record PasteSegment(string Text, string? KeyMacro);

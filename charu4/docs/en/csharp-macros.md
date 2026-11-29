@@ -52,6 +52,7 @@ Combined with key input:
 | `Data` | string | This item's text (before expansion) |
 | `WindowTitle` | string | Title of the target window |
 | `Now` | DateTime | Execution time |
+| `Cancel` | CancellationToken | Cancelled on Esc or timeout. Pass it when waiting for external processes or network |
 | `Keys.Send("key;count;wait")` | | Send keys (same format as [Key macros](macros.md#key-macros)) |
 | `Shell("command")` | | Launch a program |
 | `Open("file or URL")` | | Open with the associated app |
@@ -69,7 +70,7 @@ See [Writing plug-ins](plugins.md) for how to write them, samples, and a tool to
 - Runs after `<charuMACRO>` expansion. The C# result is not expanded further
 - A `null` return value becomes an empty string; a string array is joined with line breaks
 - Identical code is compiled once and reused afterwards, so it is fast (the first run may take about a second)
-- If it does not finish within 5 seconds, it times out and pasting is canceled
+- If it does not finish within 5 seconds, it times out and pasting is canceled. For slow work, write `// charu4: timeout=seconds` in the code to extend it (up to 10 minutes)
 - Items containing C# macros, `$SHELL` or plug-ins run on a background thread, so Charu4 stays responsive.
   After 0.5 seconds the tray icon shows a busy state; press **Esc** or click the tray icon to cancel
 - If you switch to another window while it runs, the paste is cancelled so it does not go to the wrong place (except for the input plug-in's dialog)

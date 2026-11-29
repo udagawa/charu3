@@ -33,7 +33,8 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
         _options = ScriptOptions.Default
             .WithImports(DefaultImports)
             .WithReferences(typeof(object).Assembly, typeof(Enumerable).Assembly, typeof(System.Text.RegularExpressions.Regex).Assembly,
-                typeof(HttpClient).Assembly, typeof(ScriptGlobals).Assembly, typeof(MacroContext).Assembly)
+                typeof(HttpClient).Assembly, typeof(System.Diagnostics.Process).Assembly, typeof(System.ComponentModel.Component).Assembly,
+                typeof(ScriptGlobals).Assembly, typeof(MacroContext).Assembly)
             .WithOptimizationLevel(OptimizationLevel.Release)
             .WithEmitDebugInformation(false);
     }
@@ -63,15 +64,18 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
     public string Run(string code, MacroContext context, string argument, string scriptDir = "")
     {
         var runner = _cache.GetOrAdd(Hash(code), _ => Compile(code));
-        var globals = new ScriptGlobals(context, _actions, argument, scriptDir);
-        using var cts = new CancellationTokenSource(Timeout);
+        var timeout = TimeoutOf(code) ?? Timeout;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation);
+        cts.CancelAfter(timeout);
+        var globals = new ScriptGlobals(context, _actions, argument, scriptDir, cts.Token);
         Task<object> task;
         try
         {
             task = Task.Run(() => runner(globals, cts.Token), cts.Token);
-            if (!task.Wait(Timeout))
+            if (!task.Wait(timeout, context.Cancellation))
             {
-                throw new MacroScriptException($"C# マクロがタイムアウトしました ({Timeout.TotalSeconds:0.#} 秒)");
+                cts.Cancel();
+                throw new MacroScriptException($"C# マクロがタイムアウトしました ({timeout.TotalSeconds:0.#} 秒)");
             }
         }
         catch (AggregateException ae) when (ae.InnerException is not null)
@@ -85,6 +89,27 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
             IEnumerable<string> lines => string.Join("\r\n", lines),
             var o => Convert.ToString(o, System.Globalization.CultureInfo.CurrentCulture) ?? "",
         };
+    }
+
+    /// <summary>許可する最長のタイムアウト。</summary>
+    public static readonly TimeSpan MaxTimeout = TimeSpan.FromMinutes(10);
+
+    private static readonly System.Text.RegularExpressions.Regex TimeoutDirective =
+        new(@"^\s*//\s*charu4:\s*timeout\s*=\s*(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// スクリプト中の <c>// charu4: timeout=秒</c> で既定 (5 秒) より長いタイムアウトを指定できる (最長 10 分)。
+    /// AI の呼び出しなど時間のかかるプラグイン用。
+    /// </summary>
+    public static TimeSpan? TimeoutOf(string code)
+    {
+        var m = TimeoutDirective.Match(code);
+        if (!m.Success || !int.TryParse(m.Groups[1].Value, out int sec) || sec <= 0)
+        {
+            return null;
+        }
+        var t = TimeSpan.FromSeconds(sec);
+        return t > MaxTimeout ? MaxTimeout : t;
     }
 
     private ScriptRunner<object> Compile(string code)

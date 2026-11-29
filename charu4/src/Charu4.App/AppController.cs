@@ -1278,9 +1278,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     /// <summary>
     /// マクロを別スレッドで実行し、UI スレッドは待たずにメッセージ処理を続ける。
     /// 0.5 秒以上かかるとトレイアイコンを「実行中」にし、Esc / トレイメニューで中止できる
-    /// (中止しても .NET ではスレッドを止められないので、結果を捨てるだけ)。
+    /// (中止しても .NET ではスレッドを止められないので結果を捨てる。C# マクロには Cancel トークンで中止を伝える)。
     /// </summary>
-    private Task<string> RunMacroAsync(Func<string> expand)
+    private Task<string> RunMacroAsync(Func<CancellationToken, string> expand)
     {
         var cts = new CancellationTokenSource();
         _macroCts = cts;
@@ -1292,11 +1292,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _busyTimer.IsRepeating = false;
         _busyTimer.Tick += (_, _) => SetBusy(true);
         _busyTimer.Start();
+        var token = cts.Token;
         Task.Run(() =>
         {
             try
             {
-                var r = expand();
+                var r = expand(token);
                 _dispatcher.TryEnqueue(() => tcs.TrySetResult(r));
             }
             catch (Exception ex)
@@ -1383,7 +1384,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 var macroName = DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
                 var ctx = new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now);
                 text = NeedsBackground(item.Data)
-                    ? await RunMacroAsync(() => Macro.Expand(item.Data, ctx, macroName))
+                    ? await RunMacroAsync(token => Macro.Expand(item.Data, ctx with { Cancellation = token }, macroName))
                     : Macro.Expand(item.Data, ctx, macroName);
             }
             catch (MacroScriptException ex)

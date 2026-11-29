@@ -16,7 +16,7 @@ The following macros run programs or open files and URLs when pasting.
 - **Passing `$SEL` / `$CLIP` to `$SHELL`** puts the selected text straight into a command line.
   With an item like `$SHELL<cmd /c echo $SEL>$SHELL`, selecting crafted text and running it executes arbitrary commands.
   If you pass `$SEL`, limit it to `$RELATE` (opening as a URL) or processing in a C# macro
-- C# macros time out after 5 seconds and the paste is cancelled, but code that never stops (e.g. an infinite loop) **keeps running in the background**
+- C# macros time out after 5 seconds (up to 10 minutes with `// charu4: timeout=seconds`) and the paste is cancelled, but code that never stops (e.g. an infinite loop) **keeps running in the background**
   (.NET cannot forcibly abort threads). Restart Charu4 in that case
 
 ## Files read by plug-ins

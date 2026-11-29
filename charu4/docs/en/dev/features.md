@@ -37,7 +37,7 @@ Paths are relative to `charu4/src/`.
 | Key macros | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | Splits into text and key operations, then alternates pasting and `SendInput` |
 | `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | Reads it with the UI Automation TextPattern (MTA thread, 1 s timeout). If that fails, empties the clipboard, sends the copy key, waits for the sequence number to change, then reads it. Runs **only for items containing `$SEL`** |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
-| C# macros | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting. Cached by hash, 5-second timeout |
+| C# macros | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting. Cached by hash, 5-second timeout (`// charu4: timeout=seconds`, up to 10 minutes), Esc reaches the script as the `Cancel` token |
 | Asynchronous macro execution | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | Items with C#, `$SHELL` or plug-ins are expanded with `Task.Run` and completed back on the UI via `DispatcherQueue`. Busy tray icon after 0.5 s, Esc (temporary hotkey) cancels. Paste is cancelled if focus moved to another app |
 | `$PLUG-IN<>` (plug-ins) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [Architecture](architecture.md#plug-ins-plug-in) |
 | Input plug-in | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 dialog. Focus is restored before pasting (`PlayData`) |

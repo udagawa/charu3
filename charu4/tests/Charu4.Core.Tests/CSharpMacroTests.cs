@@ -58,6 +58,36 @@ public class CSharpMacroTests
         Assert.Empty(runner.Validate("Sel.ToUpper()"));
     }
 
+    [Theory]
+    [InlineData("// charu4: timeout=120\nreturn 1;", 120)]
+    [InlineData("var x = 1;\n  //charu4:TIMEOUT = 30\nreturn x;", 30)]
+    [InlineData("// charu4: timeout=99999", 600)]
+    [InlineData("return 1; // charu4: timeout=10", -1)]
+    [InlineData("// charu4: timeout=0", -1)]
+    public void TimeoutDirective(string code, int expectedSeconds)
+    {
+        var t = CSharpMacroRunner.TimeoutOf(code);
+        Assert.Equal(expectedSeconds < 0 ? null : TimeSpan.FromSeconds(expectedSeconds), t);
+    }
+
+    [Fact]
+    public void TimeoutDirective_ExtendsTimeout()
+    {
+        var runner = new CSharpMacroRunner(new Actions()) { Timeout = TimeSpan.FromMilliseconds(100) };
+        Assert.Equal("ok", runner.Run("// charu4: timeout=5\nawait Task.Delay(300); return \"ok\";", Ctx));
+    }
+
+    [Fact]
+    public void Cancel_StopsWaitingAndReachesScript()
+    {
+        var runner = new CSharpMacroRunner(new Actions());
+        using var cts = new CancellationTokenSource(200);
+        var ctx = Ctx with { Cancellation = cts.Token };
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.ThrowsAny<OperationCanceledException>(() => runner.Run("await Task.Delay(10000, Cancel); return 1;", ctx));
+        Assert.True(sw.ElapsedMilliseconds < 3000);
+    }
+
     [Fact]
     public void Timeout_IsReported()
     {
