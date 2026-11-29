@@ -50,6 +50,27 @@ internal static class InputBox
         public int Left, Top, Right, Bottom;
     }
 
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    /// <summary>表示中のダイアログ (なければ 0)。</summary>
+    private static nint _open;
+
+    /// <summary>
+    /// 表示中なら「キャンセル」で閉じて true を返す。
+    /// マクロ実行中は Esc がマクロ中止のホットキーになるので、その代わりに呼ぶ。
+    /// </summary>
+    public static bool CancelOpen()
+    {
+        var h = Interlocked.CompareExchange(ref _open, 0, 0);
+        if (h == 0)
+        {
+            return false;
+        }
+        PostMessageW(h, WM_COMMAND, IDCANCEL, 0);
+        return true;
+    }
+
     public static string? Show(string title, string defaultText)
     {
         string? result = null;
@@ -58,6 +79,7 @@ internal static class InputBox
             switch (msg)
             {
                 case WM_INITDIALOG:
+                    Interlocked.Exchange(ref _open, hwnd);
                     SetDlgItemTextW(hwnd, IdEdit, defaultText);
                     PlaceNearCursor(hwnd);
                     FocusInfo.ForceForeground(hwnd);
@@ -74,11 +96,13 @@ internal static class InputBox
                         var buf = new char[len + 1];
                         int n = GetWindowTextW(e, buf, buf.Length);
                         result = new string(buf, 0, n);
+                        Interlocked.Exchange(ref _open, 0);
                         EndDialog(hwnd, IDOK);
                         return 1;
                     }
                     if (id == IDCANCEL)
                     {
+                        Interlocked.Exchange(ref _open, 0);
                         EndDialog(hwnd, IDCANCEL);
                         return 1;
                     }

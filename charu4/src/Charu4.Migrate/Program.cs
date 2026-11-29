@@ -33,6 +33,11 @@ if (args.Contains("--ini") && positional.Count >= 1)
         Console.Error.WriteLine($"入力ファイルがありません: {src}");
         return 2;
     }
+    if (string.Equals(Path.GetFullPath(src), Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase))
+    {
+        Console.Error.WriteLine($"入力と出力が同じファイルです: {src}");
+        return 2;
+    }
     if (File.Exists(dst) && !force)
     {
         Console.Write($"{dst} は既に存在します。上書きしますか? [y/N] ");
@@ -96,6 +101,12 @@ var output = positional.Count >= 2
 if (!File.Exists(input))
 {
     Console.Error.WriteLine($"入力ファイルがありません: {input}");
+    return 2;
+}
+
+if (string.Equals(Path.GetFullPath(input), Path.GetFullPath(output), StringComparison.OrdinalIgnoreCase))
+{
+    Console.Error.WriteLine($"入力と出力が同じファイルです: {input}\n出力ファイル名を指定してください。");
     return 2;
 }
 

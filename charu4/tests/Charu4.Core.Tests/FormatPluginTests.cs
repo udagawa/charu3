@@ -211,7 +211,7 @@ public sealed class FormatPluginTests : IDisposable
             ["@h履歴", "履歴のテキスト\r2行目", "A", "@t登録アイテム", "フォルダA", "登録1", "登録2"],
             recs.Select(x => x.Title));
         Assert.Equal(DataKind.History, recs[0].Kind);
-        Assert.Equal("count=200\r\nClassHistory=20\r\n", recs[0].Macro);
+        Assert.Equal("count=200\r\n", recs[0].Macro);
         Assert.Equal("履歴のテキスト\r\n2行目", recs[1].Data);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(0x3eb0c000).LocalDateTime, recs[1].Created);
         Assert.Equal(recs[0].Id, recs[1].ParentId);
@@ -404,5 +404,11 @@ public sealed class FormatPluginTests : IDisposable
         Assert.Contains(FormatRegistry.Read(path, null), r => r.Data == "d");
         Assert.IsType<ClclFormat>(FormatRegistry.FindByName("clcl"));
         Assert.Throws<NotSupportedException>(() => FormatRegistry.Read(P("x.unknown"), null));
+    }
+
+    [Fact]
+    public void Registry_DetectsCharu2Cdt()
+    {
+        Assert.IsType<Charu2Format>(Assert.Single(FormatRegistry.ByExtension("old.cdt")));
     }
 }

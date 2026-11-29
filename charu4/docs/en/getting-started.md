@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Windows 10 (1809 or later) / Windows 11, x64
+- Windows 10 (1809 or later) / Windows 11, x64 / ARM64
 - [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## Installation
@@ -65,5 +65,5 @@ Tray menu:
 
 ## First launch
 
-- Without `Charu4.ini`, Charu4 starts with the defaults. Without a data file, it creates a "History" folder (keeps 20 items) containing a sample date macro
+- Without `Charu4.ini`, Charu4 starts with the defaults. Without a data file, it creates a "History" folder (`Count=20` `Lock=yes`: keeps 20 items, saved as locked items) containing a sample date macro
 - Charu3 settings and data are not read automatically. Convert them first with `charu4-migrate.exe` ([Migration](migration.md))

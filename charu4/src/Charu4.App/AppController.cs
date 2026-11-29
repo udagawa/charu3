@@ -165,7 +165,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     private static DataTree CreateInitialTree()
     {
         var t = new DataTree();
-        var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "Count=20" });
+        var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "Count=20\r\nLock=yes" });
         t.Add(new DataItem { Kind = DataKind.Lock, Title = "今日の日付", Data = "<charuMACRO>$Y/$M/$D</charuMACRO>", Icon = IconKind.Date }, h);
         return t;
     }
@@ -244,11 +244,31 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     public void RegisterHotKeys()
     {
         var p = Settings.Popup;
-        if (!_hotKeys.Register(HotKeyManager.Popup, p.PopupKeyMod, p.PopupKey))
+        _hotKeyFailures.Clear();
+        RegisterOrNotify(HotKeyManager.Popup, "ポップアップキー", p.PopupKeyMod, p.PopupKey);
+        RegisterOrNotify(HotKeyManager.Fifo, "ストックモードキー", p.FifoKeyMod, p.FifoKey);
+    }
+
+    /// <summary>通知済みの登録失敗 (同じ失敗を何度も通知しない。設定の OK で消す)。</summary>
+    private readonly HashSet<string> _hotKeyFailures = new();
+
+    /// <summary>ホットキーを登録し、失敗したらトレイで通知する。キーが空 (未設定) なら何もしない。</summary>
+    private void RegisterOrNotify(int id, string name, HotKeyModifiers mod, uint vk, bool noRepeat = true)
+    {
+        if (vk == 0)
         {
-            _tray.Notify(AppName, $"ポップアップキー ({new HotKeySpec(p.PopupKeyMod, (int)p.PopupKey)}) を登録できませんでした。", true);
+            _hotKeys.Unregister(id);
+            return;
         }
-        _hotKeys.Register(HotKeyManager.Fifo, p.FifoKeyMod, p.FifoKey);
+        if (_hotKeys.Register(id, mod, vk, noRepeat))
+        {
+            return;
+        }
+        var msg = $"{name} ({new HotKeySpec(mod, (int)vk)}) を登録できませんでした。他のアプリが使っている可能性があります。";
+        if (_hotKeyFailures.Add(msg))
+        {
+            _tray.Notify(AppName, msg, true);
+        }
     }
 
     public void StopHotKeys()
@@ -263,13 +283,13 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         StopAppendHotKeys();
         if (StockMode)
         {
-            _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
+            RegisterOrNotify(HotKeyManager.Paste, "ストックモードの貼り付けキー", _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
         }
         foreach (var (item, key, text) in Tree.HotKeyItems())
         {
             var spec = HotKeySpec.Parse(text);
             _hotItems.Add(new HotItem { Item = item, OptionKey = key, Spec = spec });
-            _hotKeys.Register(HotKeyManager.ItemBase + _hotItems.Count - 1, spec.Modifiers, (uint)spec.Vk);
+            RegisterOrNotify(HotKeyManager.ItemBase + _hotItems.Count - 1, $"「{item.Title}」のホットキー", spec.Modifiers, (uint)spec.Vk);
         }
     }
 
@@ -301,7 +321,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                     ToggleStockMode();
                     break;
                 case HotKeyManager.CancelMacro:
-                    CancelMacro();
+                    // input プラグインの入力ダイアログが出ていれば、Esc はダイアログのキャンセル (空文字) にする
+                    if (!Interop.InputBox.CancelOpen())
+                    {
+                        CancelMacro();
+                    }
                     break;
                 case HotKeyManager.Paste:
                     FifoPaste();
@@ -348,7 +372,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             if (UpdateKeySet(Native.GetForegroundWindow()))
             {
-                _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
+                RegisterOrNotify(HotKeyManager.Paste, "ストックモードの貼り付けキー", _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
             }
         }
     }
@@ -775,7 +799,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             StockMode = true;
             _clipBackup = "";
             UpdateKeySet(Native.GetForegroundWindow());
-            _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
+            RegisterOrNotify(HotKeyManager.Paste, "ストックモードの貼り付けキー", _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
             if (Settings.Etc.ActiveTime > 0)
             {
                 _msg.SetTimer(TimerActive, Settings.Etc.ActiveTime);
@@ -813,7 +837,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         finally
         {
-            _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
+            RegisterOrNotify(HotKeyManager.Paste, "ストックモードの貼り付けキー", _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
             // すべて貼り付けたらストックモードを終える
             if (Tree.GetOneTimeItem() is null)
             {
@@ -907,7 +931,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 _focus.Restore();
                 Thread.Sleep(30);
                 var items = result.Checked.Count > 0 ? result.Checked : new[] { result.Selected! };
-                string sel = items.Any(i => NeedsSelection(i.Data)) ? GetSelection(_keySet) : "";
+                string sel = items.Any(NeedsSelection) ? GetSelection(_keySet) : "";
                 foreach (var item in items)
                 {
                     if (!await PlayDataAsync(item, clip, saved, sel, isPaste, isChange: result.Checked.Count == 0))
@@ -957,10 +981,30 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
-    private static bool NeedsSelection(string data)
+    private bool NeedsSelection(DataItem item)
     {
+        if (item.IsImage || MacroOff(item))
+        {
+            return false;
+        }
+        var data = item.Data;
         return data.Contains("$SEL", StringComparison.Ordinal)
             || (data.Contains(MacroEngine.CsStart, StringComparison.Ordinal) && data.Contains("Sel", StringComparison.Ordinal));
+    }
+
+    /// <summary>項目に使うマクロ名。トレイの「マクロを展開しない」は項目・フォルダの Macro= より優先する。</summary>
+    private string MacroNameOf(DataItem item)
+    {
+        if (string.Equals(Settings.MacroPlugin, "no", StringComparison.OrdinalIgnoreCase))
+        {
+            return "no";
+        }
+        return DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
+    }
+
+    private bool MacroOff(DataItem item)
+    {
+        return string.Equals(MacroNameOf(item), "no", StringComparison.OrdinalIgnoreCase);
     }
 
     // =====================================================================
@@ -1110,11 +1154,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             try
             {
-                var macroName = DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
+                var macroName = MacroNameOf(item);
                 var ctx = new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now);
-                text = NeedsBackground(item.Data)
-                    ? await RunMacroAsync(token => Macro.Expand(item.Data, ctx with { Cancellation = token }, macroName))
-                    : Macro.Expand(item.Data, ctx, macroName);
+                // 印付きの結果 (選択文字列などから来たタグは実行しない)。貼り付けは ExecData で分割する
+                text = NeedsBackground(item.Data) && !MacroOff(item)
+                    ? await RunMacroAsync(token => Macro.ExpandMarked(item.Data, ctx with { Cancellation = token }, macroName))
+                    : Macro.ExpandMarked(item.Data, ctx, macroName);
             }
             catch (MacroScriptException ex)
             {
@@ -1150,7 +1195,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             }
             else
             {
-                _clip.SetText(text);
+                _clip.SetText(MacroEngine.Unmark(text));
             }
             return true;
         }
@@ -1383,7 +1428,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             }
             else
             {
-                var sel = NeedsSelection(item.Data) ? GetSelection(_keySet) : "";
+                var sel = NeedsSelection(item) ? GetSelection(_keySet) : "";
                 if (!await PlayDataAsync(item, clip, saved, sel, isPaste: true, isChange: true))
                 {
                     _clip.Restore(saved);
@@ -1421,7 +1466,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         catch (Exception ex)
         {
-            Warn($"開けませんでした: {target}\n{ex.Message}");
+            Warn($"開けませんでした。\n{target}\n{ex.Message}");
         }
     }
 
@@ -1435,7 +1480,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         catch (Exception ex)
         {
-            Warn($"実行できませんでした: {commandLine}\n{ex.Message}");
+            Warn($"実行できませんでした。\n{commandLine}\n{ex.Message}");
         }
     }
 
@@ -1462,7 +1507,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             _dispatcher.TryEnqueue(() => Warn(message));
             return;
         }
-        Log.Info("[WARN] " + message);
+        // ログには 1 行目だけを書く (2 行目以降はデータ・選択文字列などを含みうるため)
+        int nl = message.IndexOf('\n');
+        Log.Info("[WARN] " + (nl < 0 ? message : message[..nl].TrimEnd('\r')));
         _tray.Notify(AppName, message, error: true);
     }
 

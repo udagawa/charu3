@@ -420,7 +420,7 @@ internal sealed class SettingsWindow : Window
                 match.Items.Add(m);
             }
             match.SelectedIndex = Math.Clamp((int)a.Match, 0, 3);
-            var limit = new NumberBox { Header = "履歴最大 (KB, -1 無制限)", Value = a.HistoryLimit, Minimum = -1, Width = 200, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+            var limit = new NumberBox { Header = "履歴に記録する最大サイズ (KB, -1 で無制限)", Value = a.HistoryLimit, Minimum = -1, Width = 200, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
             var before = _apply.Count;
             var keyEditor = KeyEditor(a.Key);
             // KeyEditor が _apply に登録した処理はこの編集欄専用に移す

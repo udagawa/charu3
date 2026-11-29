@@ -23,10 +23,10 @@ charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
 ```
 
 Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.ini` (UTF-8). The output defaults to `Charu4.ini` in the same folder as the input;
-`--force` (`-y`) overwrites it without confirmation.
+`--force` (`-y`) overwrites it without confirmation. Using the same file as input and output is an error.
 
 - `Charu4.ini` uses Charu4's own format ([editing the settings file directly](settings.md#editing-the-settings-file-directly)). Charu4 reads only `Charu4.ini`, never `Charu3.ini`
-- If `DataFile` points to a `.c3d`, it is set to `Charu4.duckdb` in the folder of `Charu4.ini`, and a hint to convert the data is printed
+- If `DataFile` points to anything other than a `.duckdb` (e.g. a `.c3d`), it is set to `Charu4.duckdb` in the folder of `Charu4.ini`, and a hint to convert the data is printed
 - Put `Charu4.ini` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\` ([where settings are stored](getting-started.md#where-settings-and-data-are-stored))
 
 ## Data
@@ -42,7 +42,7 @@ charu4-migrate <Charu3.c3d> [Charu4.duckdb] [--merge] [--force] [--format NAME]
 | `--force`, `-y` | Overwrite the existing DB without confirmation |
 | `--format NAME` | Input format of another tool (`Charu2` `CLCL` `hotclip` `QTClip` `Quui` `ToClip`). Detected from the extension if omitted |
 
-The input can also be a `.duckdb` (its items are checked and converted in the same way).
+The input can also be a `.duckdb` (its items are checked and converted in the same way). Using the same file as input and output is an error (give an output file name).
 When converting, `$WR` is replaced with `$WY`, and `令和$WR` with `$WG$WY`.
 
 Charu4 itself only accepts `.duckdb`. To add Charu3 data to your existing data, use `--merge`, or import the converted `.duckdb`
@@ -64,7 +64,7 @@ Some Charu3 features have been removed in Charu4. Both commands print a list of 
 | `DataFile` not a `.duckdb` (settings) | Set to `Charu4.duckdb`, with a hint to convert the data |
 | `$WR` (Reiwa year) | Converted: `令和$WR` → `$WG$WY`, other `$WR` → `$WY` |
 | `$WH` (Heisei year) | Warning. Rewrite with `$WG$WY` etc. |
-| `countText` `addBR` `addQuotation` `seline` / `sline` plug-ins | Warning. Copy the sample `.csx` to the `plugins` folder ([list](macros.md#plug-ins)) |
+| Plug-ins that are not built in (every `$PLUG-IN` other than the built-in `input` `repDic` `convText` `URLencode` `postMsg`) | Warning. For `countText` `addBR` `addQuotation` `seline` / `sline`, copy the sample `.csx` ([list](macros.md#plug-ins)); for others, put your own `.csx` in the `plugins` folder |
 | Removed `convText` types | Warning ([kept types](macros.md#plug-ins)) |
 | Removed extended macros (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`, `HotKey=alt*2` etc.) | Warning |
 
@@ -80,13 +80,13 @@ charu4-migrate <file> [output.duckdb] --format <name>
 | `--format` | File | Notes |
 |---|---|---|
 | `Charu2` | `*.dat` / `*.cdt` | |
-| `CLCL` | `history.dat` / `regist.dat` | Give either one; both in the same folder are read |
+| `CLCL` | `history.dat` / `regist.dat` | Give either one; both in the same folder are read. `history.dat` becomes a history folder (`Count=200`) |
 | `hotclip` | Phrase `*.txt` | `HotClip.hch` in the same folder is read as a history folder |
 | `QTClip` | `*.txt` | |
 | `Quui` | `*.qui` | Split into folders of 20 items |
 | `ToClip` | `*.dat` | Reads `clphistry.dat` / `tctitle.dat` / `tctext.dat` in the same folder |
 
-Without `--format` the format is detected from the extension (for `.dat` / `.txt`, the first format that reads the file wins).
+Without `--format` the format is detected from the extension (`.cdt` is Charu2; for `.dat` / `.txt`, the first format that reads the file wins).
 HotClip / QTClip date macros (`\Y` etc.) are not converted; rewrite them with Charu macros such as `$Y` if needed.
 
 ## Compatibility

@@ -3,6 +3,10 @@
 Charu4 のプラグインは C# のスクリプトファイル (`.csx`) です。DLL のビルドは不要で、ファイルを置くだけで
 `$PLUG-IN<名前,引数>$PLUG-IN` から呼び出せます。
 
+!!! note
+    `$PLUG-IN<...>$PLUG-IN` は `<charuMACRO>` 〜 `</charuMACRO>` の中に書きます。外に書くと文字のまま貼り付けられます。
+    このページの呼び出し例は、`<charuMACRO>` を省略して書いているものがあります。
+
 ## 最小のプラグイン
 
 1. 設定フォルダ (トレイメニュー **設定フォルダを開く**) に `plugins` フォルダを作る
@@ -33,8 +37,8 @@ $PLUG-IN<名前,引数>$PLUG-IN
 ```
 
 - `<charuMACRO>` の中で、日付マクロ・`$SEL`・`$CLIP` を置き換えた **後** に呼ばれます。
-  なので `$PLUG-IN<hello,$SEL>$PLUG-IN` のように選択文字列を引数に渡せます
-- 結果に含まれる `<charuMACRO>` などはもう展開されません
+  なので `<charuMACRO>$PLUG-IN<hello,$SEL>$PLUG-IN</charuMACRO>` のように選択文字列を引数に渡せます
+- 結果に含まれる `<charuMACRO>` `<charuCS>` `<charuMACRO_KEY>` `$SHELL<...>` などはマクロとして扱わず、そのまま文字として貼り付けます
 - 名前の大文字小文字は区別しません。`$PLUG-IN<.\plugin\hello.dll,...>` のようにパスや `.dll` が付いていても `hello` として扱います
   (Charu3 の自作 DLL プラグインを置き換えるときに便利です)
 - 同じ名前の [組み込みプラグイン](macros.md#プラグイン) より `.csx` が優先されます
@@ -65,7 +69,7 @@ $PLUG-IN<名前,引数>$PLUG-IN
 
 !!! note "Sel について"
     `Sel` は本文に `$SEL` が含まれる項目でだけ取得されます (選択文字列の取得にはコピーキーの送信が必要な場合があるため)。
-    プラグインで選択文字列を使うときは `$PLUG-IN<名前,$SEL>$PLUG-IN` のように引数で渡すのが確実です。
+    プラグインで選択文字列を使うときは `<charuMACRO>$PLUG-IN<名前,$SEL>$PLUG-IN</charuMACRO>` のように引数で渡すのが確実です。
 
 ## よくある書き方
 
@@ -122,7 +126,7 @@ if (a.Length < 3)
 ## サンプル
 
 リポジトリの [`samples/plugins/`](https://github.com/udagawa/charu3/tree/charu4/charu4/samples/plugins) にサンプルがあります。
-`plugins` フォルダにコピーすればそのまま使えます。
+`plugins` フォルダにコピーすればそのまま使えます。呼び出し例は `<charuMACRO>` 〜 `</charuMACRO>` の中に書いてください。
 
 | ファイル | 呼び出し例 | 内容 |
 |---|---|---|

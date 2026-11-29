@@ -56,6 +56,59 @@ public class MacroEngineTests
         Assert.Equal(new[] { "warn", "open:C:\\a.txt", "run:notepad.exe x" }, h.Log);
     }
 
+    private sealed class Runner : ICSharpMacroRunner
+    {
+        public List<string> Codes { get; } = new();
+        public string Result { get; set; } = "R";
+        public string Run(string code, MacroContext context)
+        {
+            Codes.Add(code);
+            return Result;
+        }
+    }
+
+    [Fact]
+    public void Sel_Clip_CSharpAndShellTags_AreNotExecuted()
+    {
+        var h = new Host();
+        var runner = new Runner();
+        var e = new MacroEngine(h) { CSharpRunner = runner };
+        var sel = "<charuCS>1+1</charuCS>$SHELL<calc.exe>$SHELL$RELATE<x>$RELATE";
+        var r = e.Expand("<charuMACRO>$SEL|$CLIP</charuMACRO>", new MacroContext(sel, "<charuCS>2</charuCS>", null, "", Now));
+        Assert.Equal(sel + "|<charuCS>2</charuCS>", r);
+        Assert.Empty(runner.Codes);
+        Assert.Empty(h.Log);
+    }
+
+    [Fact]
+    public void KeyMacrosFromSelOrCSharp_AreNotSplit()
+    {
+        var runner = new Runner { Result = "<charuMACRO_KEY>enter</charuMACRO_KEY>" };
+        var e = new MacroEngine(new Host()) { CSharpRunner = runner };
+        var raw = e.ExpandMarked("<charuMACRO>$SEL</charuMACRO><charuCS>x</charuCS><charuMACRO_KEY>tab</charuMACRO_KEY>",
+            new MacroContext("a<charuMACRO_KEY>ctrl,a</charuMACRO_KEY>", "", null, "", Now));
+        var segs = MacroEngine.SplitKeyMacros(raw);
+        Assert.Equal(new[] { new PasteSegment("a<charuMACRO_KEY>ctrl,a</charuMACRO_KEY><charuMACRO_KEY>enter</charuMACRO_KEY>", "tab") }, segs);
+        Assert.Equal(new[] { "x" }, runner.Codes);
+    }
+
+    [Fact]
+    public void MacroNameNo_DoesNotSplitKeyMacros()
+    {
+        var raw = new MacroEngine(new Host()).ExpandMarked("a<charuMACRO_KEY>enter</charuMACRO_KEY>$SEL",
+            new MacroContext("s", "", null, "", Now), "no");
+        Assert.Equal(new[] { new PasteSegment("a<charuMACRO_KEY>enter</charuMACRO_KEY>$SEL", null) }, MacroEngine.SplitKeyMacros(raw));
+    }
+
+    [Theory]
+    [InlineData(0, "12 午前")]
+    [InlineData(11, "11 午前")]
+    [InlineData(12, "12 午後")]
+    [InlineData(13, "01 午後")]
+    public void TwelveHourClock(int hour, string expected) =>
+        Assert.Equal(expected, new MacroEngine(new Host()).Expand("<charuMACRO>$h $ampm</charuMACRO>",
+            new MacroContext("", "", null, "", new DateTime(2025, 1, 1, hour, 0, 0))));
+
     [Fact]
     public void MacroNameNo_DisablesExpansion() =>
         Assert.Equal("<charuMACRO>$Y</charuMACRO>",

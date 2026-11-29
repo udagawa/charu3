@@ -32,14 +32,16 @@ to the top of that folder. Adjust the behavior with extended macros.
 | Extended macro | Meaning | Default |
 |---|---|---|
 | `Count=20` | Number of items to keep | 2 |
-| `Lock=yes` | Add items as locked items (no = one-time) | no |
+| `Lock=yes` | Add items as locked items and save them (no = one-time items: they disappear when pasted and are not saved, so they are lost on exit) | no |
 | `DuplicationMove=no` | Keep duplicates (by default the older copy is removed and the new one added at the top, keeping its lock) | yes |
-| `ClearRec=yes` | Do not save history (cleared on exit) | no |
+| `ClearRec=yes` | Do not save history (cleared on exit, even with `Lock=yes`) | no |
 
 Charu3's `Number=` `TitleLen=` `ClassHistory=` (tiered history) and `DuplicationCheck=` have been removed.
 If they remain in migrated data, the edit dialog warns that they are removed and ignored.
 
 Text larger than **Max size to record in history** under "Key settings" is not recorded.
+
+The "History" (`履歴`) folder created on first run has `Count=20` `Lock=yes` (20 items, saved as locked items).
 
 ### Images
 
@@ -47,7 +49,7 @@ Copied images are also recorded in history (General setting **Record copied imag
 
 - The title is `[Image] width×height` (`[画像]` in the app). Hover to see a thumbnail
 - Choosing it pastes the image (`BeforKey` / `AfterKey` work; no macro expansion)
-- Stored as PNG. Images over 16 MB as PNG, or over **Max size to record in history**, are not recorded
+- Stored as PNG. Images over 16 MB as PNG or over **Max size to record in history**, and images whose clipboard bitmap is over 64 MB, are not recorded
 - When both text and an image are copied, the text is recorded
 - Images are not recorded in stock mode
 - Files, HTML and RTF are not recorded
@@ -60,7 +62,7 @@ Data is saved to `Charu4.duckdb`. It is saved:
 - A few seconds after history is added or edited
 - On exit
 
-One-time items and the contents of history folders with `ClearRec=yes` are not saved.
+One-time items (including history in history folders without `Lock=yes`) and the contents of history folders with `ClearRec=yes` are not saved.
 
 The data file in use is recorded as `[Data]` → `DataFile` in `Charu4.ini`. If it is in the same folder as `Charu4.ini` (or below it),
 it is written as a relative path, so you can move or copy the whole folder. Settings stay in `Charu4.ini` (UTF-8 text) so you can edit them in a text editor.
@@ -85,5 +87,7 @@ it is written as a relative path, so you can move or copy the whole folder. Sett
 | Paste | `$CLIP` (clipboard) |
 | Keyboard | Key macro |
 | Code | C# macro |
+| Puzzle piece | Plug-in (`$PLUG-IN`) |
+| Photo | Image item |
 
 "Auto-detect icons" in the tray menu reassigns the icons of all items based on their contents.

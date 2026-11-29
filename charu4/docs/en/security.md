@@ -13,6 +13,8 @@ The following macros run programs or open files and URLs when pasting.
 
 - When you import or switch to **data received from someone else** (`.duckdb`), Charu4 shows how many of these macros it contains and asks for confirmation.
   Only use data from trusted sources, or review it after importing
+- Macros contained in the selected text or clipboard (`$SEL` / `$CLIP`), or in the results of plug-ins and C# macros, are never run.
+  Even if crafted text contains `<charuCS>` `<charuMACRO_KEY>` `$SHELL<...>` `$RELATE<...>` `$PLUG-IN<...>` etc., it is pasted as plain text
 - **Passing `$SEL` / `$CLIP` to `$SHELL`** puts the selected text straight into a command line.
   With an item like `$SHELL<cmd /c echo $SEL>$SHELL`, selecting crafted text and running it executes arbitrary commands.
   If you pass `$SEL`, limit it to `$RELATE` (opening as a URL) or processing in a C# macro
@@ -33,7 +35,7 @@ The following macros run programs or open files and URLs when pasting.
   `CanIncludeInClipboardHistory = 0`, `Clipboard Viewer Ignore`) are not recorded in history or stock
 - Other copies are stored **unencrypted** in `Charu4.duckdb` if you have history folders.
   For apps you do not want recorded, set the per-app "maximum size to record in history" to `0` in [key settings](settings.md). To clear history on exit, use `ClearRec=yes` on the history folder
-- The debug log (`Debug=1`) does not contain clipboard or data contents
+- The debug log (`Debug=1`) does not contain clipboard or data contents. Warnings are logged with their first line only; `$SHELL` command lines, `$RELATE` targets and error details are not written
 
 ## Data files
 
