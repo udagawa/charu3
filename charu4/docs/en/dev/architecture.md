@@ -9,7 +9,7 @@ graph LR
     App["Charu4.App<br/>(WinUI 3, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
     App --> Scripting["Charu4.Scripting<br/>(Roslyn)"]
     Scripting --> Core
-    Migrate["Charu4.Migrate<br/>(CLI)"] --> Core
+    Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
     Tests["Charu4.Core.Tests<br/>(xUnit)"] --> Core
     Tests --> Scripting
     Core --> DuckDB[("DuckDB.NET")]
@@ -20,8 +20,8 @@ graph LR
 | `Charu4.Core` | Data model, tree operations, DuckDB storage, `.c3d` reading, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
 | `Charu4.Scripting` | Runs C# macros (`<charuCS>`) | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | Windows App SDK 1.8 |
-| `Charu4.Migrate` | `.c3d` → DuckDB migration CLI | Core |
-| `Charu4.Core.Tests` | Unit tests for Core / Scripting (also run on Linux) | xUnit |
+| `Charu4.Migrate` | `.c3d` / other tools' formats → DuckDB migration CLI (`charu4-migrate.exe`). Other tools' formats (`Formats/`, ports of the old `RW_*.dll`) live **only here, not in the app** | Core |
+| `Charu4.Core.Tests` | Unit tests for Core / Scripting / Migrate (also run on Linux) | xUnit |
 
 Because Core is OS-independent, the logic tests can be run with just `dotnet test` on WSL/Linux.
 
@@ -200,6 +200,22 @@ flowchart LR
 - External operations (`$SHELL` `$RELATE`, warning notifications) are delegated to App through the `IMacroHost` interface, so Core stays testable
 - `<charuCS>` runs via `ICSharpMacroRunner` after normal macro expansion. Its result is not expanded again
 
+### Plug-ins (`$PLUG-IN<>`)
+
+```mermaid
+flowchart LR
+    T["$PLUG-IN&lt;dll,arg&gt;"] --> E["MacroEngine.ExpandPlugins"]
+    E --> R["IMacroPluginResolver<br/>(CSharpPluginResolver)"]
+    R -- "plugins\name.csx exists" --> CSX["CSharpMacroRunner.RunFile<br/>(Arg = argument)"]
+    R -- otherwise --> B["PluginRegistry.FindMacro<br/>(built-in IMacroPlugin)"]
+```
+
+- Charu3's DLL plug-ins are ported to C# in `Charu4.Core/Plugins/Macro/*Plugin.cs` (`IMacroPlugin`), enumerated by reflection in `PluginRegistry`
+- DLL references are matched by name without path or extension (`PluginRegistry.DllNameOf`), so Charu3 data works as-is
+- External operations (input dialog, SendMessage, warnings) go through `IPluginHost` (implemented by AppController). Files are found by `PluginContext.FindFile` in the search folders
+- `ExpandPlugins` undoes the `@c3m` escaping of the argument before the call and escapes the result so it is not expanded again. Unknown plug-ins produce a warning and the tag is removed
+- `CSharpPluginResolver` lives in Scripting and gives user `.csx` files priority over built-ins
+
 ### C# macros (`CSharpMacroRunner`)
 
 - Compiles with `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` and **caches the `CreateDelegate()` result keyed by the SHA-256 of the code**
@@ -220,6 +236,7 @@ flowchart LR
 | `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | Multi-monitor-aware position correction |
 | `Ime` | `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL` | Turning the IME off while the popup is shown |
 | `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | Confirmations and file selection |
+| `InputBox` | `DialogBoxIndirectParam` (in-memory template) | Synchronous modal input dialog for the input plug-in |
 
 ### Not recording Charu4's own clipboard operations
 

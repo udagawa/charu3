@@ -150,8 +150,9 @@ public sealed class Charu4Settings
         {
             s.DataFile = Path.Combine(defaultDataDir, DuckDbDataStore.DefaultFileName);
         }
-        else if (s.DataFile.EndsWith(".c3d", StringComparison.OrdinalIgnoreCase))
+        else if (!s.DataFile.EndsWith(".duckdb", StringComparison.OrdinalIgnoreCase))
         {
+            // .c3d (や他ソフト形式) は DuckDB として開けないので移行元として覚え、データは Charu4.duckdb にする
             s.LegacyDataFile = s.DataFile;
             s.DataFile = Path.Combine(Path.GetDirectoryName(s.DataFile) is { Length: > 0 } d ? d : defaultDataDir,
                 DuckDbDataStore.DefaultFileName);

@@ -47,8 +47,23 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
 
     public string Run(string code, MacroContext context)
     {
+        return Run(code, context, "");
+    }
+
+    /// <summary>
+    /// C# プラグインファイル (*.csx) を実行する。$PLUG-IN&lt;名前,引数&gt; の引数は <c>Arg</c> で受け取れる。
+    /// ファイルの更新日時が変わったら再コンパイルする。
+    /// </summary>
+    public string RunFile(string path, string argument, MacroContext context)
+    {
+        var code = File.ReadAllText(path);
+        return Run(code, context, argument);
+    }
+
+    public string Run(string code, MacroContext context, string argument)
+    {
         var runner = _cache.GetOrAdd(Hash(code), _ => Compile(code));
-        var globals = new ScriptGlobals(context, _actions);
+        var globals = new ScriptGlobals(context, _actions, argument);
         using var cts = new CancellationTokenSource(Timeout);
         Task<object> task;
         try

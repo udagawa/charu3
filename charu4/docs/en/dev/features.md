@@ -38,6 +38,9 @@ Paths are relative to `charu4/src/`.
 | `$SEL` | `AppController.GetSelection` | Empties the clipboard, sends the copy key, waits for the sequence number to change, then reads it. Runs **only for items containing `$SEL`** |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# macros | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting. Cached by hash, 5-second timeout |
+| `$PLUG-IN<>` (plug-ins) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [Architecture](architecture.md#plug-ins-plug-in) |
+| Input plug-in | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 dialog. Focus is restored before pasting (`PlayData`) |
+| C# plug-ins (`.csx`) | `CSharpPluginResolver.FindScript`, `CSharpMacroRunner.RunFile` | The argument is `ScriptGlobals.Arg` |
 | Validate C# button | `DataEditWindow.ValidateButton_Click` → `CSharpMacroRunner.Validate` | Compiles only and shows diagnostics |
 | Extended macro inheritance | `DataTree.FindOptionOwner/GetInheritedOption`, `DataOptions` | Uses the value from the first item with the key: self → parent → … |
 | `Move=yes` | `AppController.PlayData` → `DataTree.MoveToFolderTop` | |
@@ -53,6 +56,7 @@ Paths are relative to `charu4/src/`.
 | Auto-save | `AppController.ScheduleSave` (timer 608), `SaveData` | Saves to DuckDB in one batch 3 seconds after a change |
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.c3d` is read with `C3dReader` |
 | Migration from Charu3 | `AppController.LoadData/FindLegacyData`, `Storage/DataImporter.Migrate`, `Charu4.Migrate` | |
+| Migration from other tools | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | Not in the app. Opening an unsupported format in the app points to `DataImporter.MigrateToolName` |
 | Settings window | `Views/SettingsWindow.cs` | Edits `Charu4Settings.Clone()`, swaps it in on OK, re-registers hotkeys and timers |
 | Start with Windows | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Debug log | `Charu4.App/Log.cs` | Appends to the settings folder in UTF-8 |

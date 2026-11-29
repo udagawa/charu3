@@ -63,3 +63,4 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] 13. Windows 側でビルド確認、README (ビルド・起動・移行手順)
 - [x] 14. マニュアル: Markdown で日本語版・英語版を作成 (旧 Doc/ e_doc/ の内容を Charu4 向けに再構成。DuckDB 移行・C# マクロを追記)。MkDocs (Material + mkdocs-static-i18n) でサイト化し、GitHub Actions で GitHub Pages にデプロイするワークフローを用意
 - [x] 15. 開発者ガイド (日本語/英語、マニュアルと同じサイトに収録): プロジェクト構成とアーキテクチャ図、フェーズ (状態遷移)、データモデルと DuckDB スキーマ、旧形式からの移行、マクロエンジン (互換マクロ/C#)、Win32 Interop (ホットキー・クリップボード監視・SendInput・フォーカス復帰・低レベルフック)、貼り付け/履歴/ストックモードのシーケンス、マニュアルの各機能 → 実装箇所の対応表、ビルド・テスト・コード規約 ({} 必須等)
+- [x] 16. DLL プラグインの C# 移植: `$PLUG-IN<>` の同梱 11 種を `Core/Plugins/Macro` に移植 + ユーザー C# プラグイン (`plugins\<名前>.csx`、引数は `Arg`)。入力ダイアログは Win32 (WinForms 不使用)。他ソフトのデータ形式 (旧 RW_*.dll 6 種) は本体に入れず移行ツール `charu4-migrate.exe --format` のみで対応

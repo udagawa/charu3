@@ -61,6 +61,34 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 ```
 → Searches Google for the selected text (pastes nothing)
 
+### Plug-ins
+
+`$PLUG-IN<DLL name,argument>$PLUG-IN` calls a C# port of a DLL plug-in bundled with Charu3.
+The folder and extension of the DLL name are ignored, so Charu3 data (`$PLUG-IN<.\plugin\input.dll,...>`) works as-is.
+They are listed as **プラグイン: …** in the macro template list of the edit dialog (with a description tooltip).
+
+| DLL name | Argument | Result |
+|---|---|---|
+| `input` | `title` | Text entered in an input dialog (empty if cancelled) |
+| `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). Bundled `plugin\rep.dic` |
+| `convText` | `type,text` | Line endings, Japanese encodings (SJIS/EUC/JIS), full/half width, kana, tabs, HTML, Base64, etc. (111–416; see the tooltip) |
+| `seline` / `sline` | `line number,text` | The given line |
+| `URLencode` | `text` | URL-encode (Shift_JIS). `charset=utf-8,text` selects an encoding |
+| `countText` | `text` | Number of characters |
+| `addQuotation` | `quote,text` | Prefix each line with the quote |
+| `addBR` | `text` | `<br>` at the end of each line |
+| `postMsg` | `s\|p,c\|a,message,wParam,lParam` (hex) | SendMessage / PostMessage to the target window (c = focus, otherwise active) |
+| `HostGet` | `IP address` | Host name (reverse lookup) |
+| `test` | | Fixed test string |
+
+```
+<charuMACRO>$PLUG-IN<repDic,rep.dic,$SEL>$PLUG-IN</charuMACRO>
+<charuMACRO>Dear $PLUG-IN<input,Name>$PLUG-IN,</charuMACRO>
+```
+
+Files such as dictionaries are looked up in the settings folder → `%APPDATA%\Charu4` → the exe folder (each directly, then `plugin\`, then `plugins\`).
+Your own DLL plug-ins can be rewritten in C# ([C# plug-ins](csharp-macros.md#c-plug-ins-csx)).
+
 ## Key macros `<charuMACRO_KEY>`
 
 Presses keys in the middle of pasting. The format is `key,key,...;count;wait(ms)`.

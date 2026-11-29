@@ -38,6 +38,9 @@
 | `$SEL` | `AppController.GetSelection` | クリップボードを空にしてコピーキーを送り、シーケンス番号が変わるまで待って取得。**`$SEL` を含む項目のときだけ** 実行 |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# マクロ | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting。ハッシュでキャッシュ、5 秒タイムアウト |
+| `$PLUG-IN<>` (プラグイン) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [アーキテクチャ](architecture.md#プラグイン-plug-in) |
+| 入力プラグイン | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 ダイアログ。貼り付け前にフォーカスを戻す (`PlayData`) |
+| C# プラグイン (`.csx`) | `CSharpPluginResolver.FindScript`, `CSharpMacroRunner.RunFile` | 引数は `ScriptGlobals.Arg` |
 | C# 検証ボタン | `DataEditWindow.ValidateButton_Click` → `CSharpMacroRunner.Validate` | コンパイルのみ行い診断を表示 |
 | 拡張マクロの継承 | `DataTree.FindOptionOwner/GetInheritedOption`, `DataOptions` | 自分→親→…と最初にキーを持つ項目の値を採用 |
 | `Move=yes` | `AppController.PlayData` → `DataTree.MoveToFolderTop` | |
@@ -53,6 +56,7 @@
 | 自動保存 | `AppController.ScheduleSave` (タイマー 608), `SaveData` | 変更の 3 秒後にまとめて DuckDB へ保存 |
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.c3d` は `C3dReader` で読み込み |
 | Charu3 からの移行 | `AppController.LoadData/FindLegacyData`, `Storage/DataImporter.Migrate`, `Charu4.Migrate` | |
+| 他ソフト形式の移行 | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | 本体には入れない。本体で未対応形式を開くと `DataImporter.MigrateToolName` を案内 |
 | 設定画面 | `Views/SettingsWindow.cs` | `Charu4Settings.Clone()` を編集し OK で差し替え、ホットキー・タイマーを再登録 |
 | Windows 起動時に起動 | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | デバッグログ | `Charu4.App/Log.cs` | UTF-8 で設定フォルダに追記 |
