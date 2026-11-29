@@ -32,6 +32,7 @@ You can resize the popup by dragging its border. The size is remembered for next
 | `Tab` | Check / uncheck (multiple paste) |
 | `Ctrl+Space` | Check and move to the next item |
 | `Delete` | Delete |
+| `Ctrl+Z` | Undo a delete or folder clear (up to the last 20; not after Charu4 exits) |
 | `F1` | Show contents |
 | `F2` | Rename |
 | `F3` / `Shift+F3` | Find next / Find dialog |
@@ -82,6 +83,7 @@ Checking a folder checks every item inside it.
 | New folder | |
 | Copy data / Paste data | Duplicate an item (a folder with its contents) |
 | Delete / Clear folder contents | |
+| Undo delete | Same as `Ctrl+Z` |
 | Rename | |
 | Settings | |
 | Properties | Item edit dialog |

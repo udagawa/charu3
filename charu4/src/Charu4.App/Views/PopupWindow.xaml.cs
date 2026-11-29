@@ -500,6 +500,11 @@ public sealed partial class PopupWindow : Window
                 _quickTimer.Stop();
                 DeleteSelected();
                 return;
+            case VirtualKey.Z when ctrl:
+                e.Handled = true;
+                _quickTimer.Stop();
+                UndoDelete();
+                return;
             case VirtualKey.F1:
                 e.Handled = true;
                 ShowInfo(cur);
@@ -820,6 +825,7 @@ public sealed partial class PopupWindow : Window
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu.Items, "削除(D)", DeleteSelected, item is not null, "Del");
         Add(menu.Items, "フォルダの内容をクリア(F)", () => ClearFolder(vm), item?.IsFolder == true);
+        Add(menu.Items, "削除を元に戻す(U)", UndoDelete, DataTree.CanUndo, "Ctrl+Z");
         Add(menu.Items, "名前の変更(M)", () => Rename(vm), item is not null, "F2");
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu.Items, "設定(O)...", OpenSettings);
@@ -968,7 +974,7 @@ public sealed partial class PopupWindow : Window
         {
             _copySource = null;
         }
-        DataTree.Delete(vm.Item);
+        DataTree.DeleteUndoable(vm.Item);
         AfterEdit(next?.Item);
         _app.SetAppendHotKeysLater();
     }
@@ -983,9 +989,21 @@ public sealed partial class PopupWindow : Window
         RunModal(() => ok = Win32Dialogs.Show($"「{vm.Item.Title}」の中身をすべて削除しますか?", Win32Dialogs.MB_YESNO | Win32Dialogs.MB_ICONWARNING, Hwnd) == Win32Dialogs.IDYES);
         if (ok)
         {
-            DataTree.ClearFolder(vm.Item);
+            DataTree.ClearFolderUndoable(vm.Item);
             AfterEdit(vm.Item);
         }
+    }
+
+    /// <summary>削除を元に戻す (Ctrl+Z)。</summary>
+    private void UndoDelete()
+    {
+        var restored = DataTree.Undo();
+        if (restored is null)
+        {
+            return;
+        }
+        AfterEdit(restored);
+        _app.SetAppendHotKeysLater();
     }
 
     private void ChangeKind(NodeViewModel? vm, DataKind kind)

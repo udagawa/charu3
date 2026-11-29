@@ -63,6 +63,75 @@ public sealed partial class DataTree
         RaiseChanged();
     }
 
+    // ---- 元に戻す (I11): ユーザーが削除した項目を Ctrl+Z で戻す ----
+
+    public const int UndoLimit = 20;
+    private readonly List<List<(DataItem Item, DataItem? Parent, int Index)>> _undo = new();
+
+    public bool CanUndo => _undo.Count > 0;
+
+    /// <summary>削除して元に戻せるようにする (ポップアップからの削除用)。</summary>
+    public void DeleteUndoable(DataItem item)
+    {
+        PushUndo(new() { (item, item.Parent, SiblingsOf(item).IndexOf(item)) });
+        Delete(item);
+    }
+
+    /// <summary>フォルダの中身を全削除して元に戻せるようにする。</summary>
+    public void ClearFolderUndoable(DataItem folder)
+    {
+        if (folder.Children.Count == 0)
+        {
+            return;
+        }
+        PushUndo(folder.Children.Select((c, i) => (c, (DataItem?)folder, i)).ToList());
+        ClearFolder(folder);
+    }
+
+    private void PushUndo(List<(DataItem, DataItem?, int)> entry)
+    {
+        _undo.Add(entry);
+        if (_undo.Count > UndoLimit)
+        {
+            _undo.RemoveAt(0);
+        }
+    }
+
+    /// <summary>最後の削除を元に戻す。戻した最初の項目を返す (無ければ null)。元の親も消えていればルートの末尾に戻す。</summary>
+    public DataItem? Undo()
+    {
+        if (_undo.Count == 0)
+        {
+            return null;
+        }
+        var entry = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        foreach (var (item, parent, index) in entry)
+        {
+            if (parent is null || IsAttached(parent))
+            {
+                Insert(item, parent, index);
+            }
+            else
+            {
+                Insert(item, null, Roots.Count);
+            }
+        }
+        RaiseChanged();
+        return entry[0].Item;
+    }
+
+    /// <summary>ツリーにつながっているか。</summary>
+    public bool IsAttached(DataItem item)
+    {
+        var top = item;
+        while (top.Parent is not null)
+        {
+            top = top.Parent;
+        }
+        return Roots.Contains(top);
+    }
+
     /// <summary>フォルダの中身を全削除 (旧 clearFolder)。</summary>
     public void ClearFolder(DataItem folder)
     {
