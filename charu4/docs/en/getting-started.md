@@ -54,7 +54,7 @@ Stored files:
 
 Tray menu:
 
-- **About** / **Settings**
+- **Help** (opens this manual) / **About** / **Settings**
 - **Data** — Add data / Clear one-time items / Lock all one-time items / Auto-detect icons
 - **Stock mode** — On/off ([Stock mode](stock-mode.md))
 - **Save data as** — Save the current data to another `.duckdb` (backup)
@@ -65,5 +65,5 @@ Tray menu:
 
 ## First launch
 
-- If there are no settings, Charu4 starts with defaults and creates a "History" folder (20 items) and sample date macros
+- Without `Charu4.ini`, Charu4 starts with the defaults. Without a data file, it creates a "History" folder (keeps 20 items) containing a sample date macro
 - Charu3 settings and data are not read automatically. Convert them first with `charu4-migrate.exe` ([Migration](migration.md))

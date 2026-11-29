@@ -25,7 +25,12 @@ public sealed class CSharpPluginResolver : IMacroPluginResolver
     {
         // パス部分は無視して名前だけで plugins フォルダから探す (データから任意の場所の .csx を実行させない)
         var name = PluginRegistry.DllNameOf(dllPath);
-        return name.Length == 0 ? null : pc.FindFile(Path.Combine("plugins", name + ".csx")) ?? pc.FindFile(name + ".csx");
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
+        {
+            return null;
+        }
+        // 各検索フォルダ直下の plugins\<名前>.csx だけ (旧 plugin\ フォルダなどは見ない)
+        return pc.SearchDirectories.Select(d => Path.Combine(d, "plugins", name + ".csx")).FirstOrDefault(File.Exists);
     }
 
     public string? Invoke(string dllPath, string argument, MacroContext context)

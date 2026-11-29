@@ -14,39 +14,39 @@
 | 画面外補正・サイズの DPI 換算 | `Interop/ScreenHelper.Revise`, `PopupWindow.ScaleAt` | 常に作業領域内に補正 (キャレット位置は X -20 固定)。`GetDpiForMonitor` で 96dpi 基準のサイズを物理ピクセルへ |
 | ツリー表示・展開状態の保持 | `Views/PopupWindow.xaml(.cs)`, `Views/NodeViewModel.cs` | `TreeView` + ViewModel。`IsExpanded` を `DataItem.IsOpen` に同期 (常に保持) |
 | 選択位置の保持 | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | 閉じたときの選択 ID を ini に保存し、次回その項目を選択 |
-| Enter/ダブルクリックで貼り付け | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayData` | 下の「貼り付けの流れ」 |
-| `Shift+Enter` でコピーのみ | `AppController.OnPopupClosed` (`isPaste`) → `PlayData` | `Shift` 押下ならマクロ展開結果をクリップボードに入れるだけ |
-| Space/Shift+↑↓/Shift+← の移動 | `PopupWindow.Tree_PreviewKeyDown` | 展開状態に従った表示順リスト (`Visible`) 上で移動 |
-| 複数貼り付け (チェック) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | チェックモードで `CheckBox` を表示。決定時にチェック済みデータ項目を表示順で順次 `PlayData` |
+| Enter/ダブルクリックで貼り付け | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | 下の「貼り付けの流れ」 |
+| `Shift+Enter` でコピーのみ | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | `Shift` 押下ならマクロ展開結果をクリップボードに入れるだけ |
+| Space/Shift+↑↓/Shift+← の移動 | `PopupWindow.Tree_PreviewKeyDown` | 展開状態に従った表示順リスト (`VisibleNodes`) 上で移動 |
+| 複数貼り付け (チェック) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | チェックモードで `CheckBox` を表示。決定時にチェック済みデータ項目を表示順で順次 `PlayDataAsync` |
 | ドラッグ＆ドロップ | `PopupWindow.Tree_DragItemsCompleted`, `DataTree.Insert` | TreeView 標準の並び替え結果をモデルへ反映 |
 | 右クリック/Alt メニュー | `PopupWindow.ShowMenu` | `MenuFlyout` を動的生成。Alt は自ウィンドウで KeyDown→KeyUp した場合のみ |
 | 名前の変更 (F2) | `PopupWindow.Rename` | `Flyout` + `TextBox` |
 | データ追加・編集 | `Views/DataEditWindow`, `DataTree.Add/Edit` | テンプレートは `Charu4Settings.MacroTemplates/DataMacroTemplates` |
 | アイコン自動判定 | `DataTree.DecideIcon/DecideAllIcons` | 本文に含まれるマクロの種類で判定 (Charu3 `decideIcon` 互換 + C#) |
-| ワンタイム項目 | `DataKind.OneTime`, `AppController.PlayData` | 貼り付け後に `Tree.Delete`。保存時は `ToRecords` で除外 |
+| ワンタイム項目 | `DataKind.OneTime`, `AppController.PlayDataAsync` | 貼り付け後に `Tree.Delete`。保存時は `ToRecords` で除外 |
 | 履歴フォルダ | `AppController.OnClipboardUpdate` → `DataTree.AddToHistoryFolders` | 下の「クリップボード記録の流れ」 |
 | 履歴の件数 (`Count=`) | `DataTree.DeleteExcessChildren` | 子孫を上から数え、残数が 1 以下になった以降の項目を削除 (Charu3 と同じアルゴリズム) |
 | 履歴の最大サイズ | `AppController.OnClipboardUpdate` | `KeySettings.HistoryLimit` (アプリ別設定優先) × 1024 文字を超えたら記録しない |
 | ストックモード | `AppController.ToggleStockMode/FifoPaste`, `DataTree.AddStock/GetOneTimeItem` | 下の「ストックモードの流れ」。常に FIFO、空になったら終了 |
 | マクロ展開 | `Charu4.Core/Macro/MacroEngine.cs` | [アーキテクチャ](architecture.md#マクロエンジン) |
 | キーマクロ | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | テキストとキー操作に分割し、交互に貼り付け・`SendInput` |
-| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | UI Automation の TextPattern (MTA スレッド、1 秒で打ち切り) で取得。取れなければクリップボードを空にしてコピーキーを送り、コピー待ちの間隔で最大 6 回、シーケンス番号が変わるまで待って取得。**`$SEL` を含む項目のときだけ** 実行 |
+| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | UI Automation の TextPattern (MTA スレッド、1 秒で打ち切り) で取得。取れなければクリップボードを空にしてコピーキーを送り、コピー待ちの間隔で最大 6 回、シーケンス番号が変わるまで待って取得。**`$SEL` (または `Sel` を使う `<charuCS>`) を含む項目のときだけ** 実行 (`NeedsSelection`) |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# マクロ | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting。ハッシュでキャッシュ、5 秒タイムアウト (`// charu4: timeout=秒` で最長 10 分)、Esc は `Cancel` トークンで伝える |
 | マクロの非同期実行 | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | C#・`$SHELL`・プラグインを含む項目は `Task.Run` で展開し、完了を `DispatcherQueue` で UI に戻す。0.5 秒でトレイを実行中アイコンに、Esc (一時ホットキー) で中止。フォーカスが他アプリに移ったら貼り付け中止 |
 | `$PLUG-IN<>` (プラグイン) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [アーキテクチャ](architecture.md#プラグイン-plug-in)。組み込みは input / repDic / convText / URLencode / postMsg。countText などは `samples/plugins/*.csx` |
-| 入力プラグイン | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 ダイアログ。貼り付け前にフォーカスを戻す (`PlayData`) |
+| 入力プラグイン | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 ダイアログ。貼り付け前にフォーカスを戻す (`PlayDataAsync`) |
 | C# プラグイン (`.csx`) | `CSharpPluginResolver.FindScript`, `CSharpMacroRunner.RunFile` | 引数は `ScriptGlobals.Arg` |
 | C# 検証ボタン | `DataEditWindow.ValidateButton_Click` → `CSharpMacroRunner.Validate` | コンパイルのみ行い診断を表示 |
 | 拡張マクロの継承 | `DataTree.FindOptionOwner/GetInheritedOption`, `DataOptions` | 自分→親→…と最初にキーを持つ項目の値を採用 |
-| `Move=yes` | `AppController.PlayData` → `DataTree.MoveToFolderTop` | |
+| `Move=yes` | `AppController.PlayDataAsync` → `DataTree.MoveToFolderTop` | |
 | `BeforKey=` / `AfterKey=` | `AppController.ExecData` | 貼り付けの前後に `InputSender.ExecKeyMacro` |
 | 項目ホットキー `HotKey=` | `AppController.SetAppendHotKeys/PlayHotItem` | ID 100 + n で `RegisterHotKey`。フォルダならそのフォルダを開いてポップアップ |
 | ダイレクトコピー `DirectCopyKey=` | `AppController.PlayHotItem` | 選択文字列を取得し、項目の本文を置換 / フォルダに追加 |
-| `Macro=no` | `AppController.PlayData` → `MacroEngine.Expand(macroName)` | |
+| `Macro=no` | `AppController.PlayDataAsync` → `MacroEngine.Expand(macroName)` | |
 | アプリごとのキー設定 | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | 前面ウィンドウのタイトルで一致判定。ストックモード中はタイマー 606 で追従 |
 | 送信方法 (キー/メッセージ) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` / `PostMessage(WM_PASTE 等)` |
-| クリップボードを元に戻す | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayData` (`ToClipboard=false`) | 全形式 (HGLOBAL と EMF) を退避して戻す。GDI ハンドル形式と自動生成の CF_TEXT は除外。合計 64 MB 超はテキストのみ |
+| クリップボードを元に戻す | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | 全形式 (HGLOBAL と EMF) を退避して戻す。GDI ハンドル形式と自動生成の CF_TEXT は除外。合計 64 MB 超はテキストのみ |
 | 画像の履歴 | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | テキストが無いときだけ PNG / CF_DIBV5 / CF_DIB を読み PNG で保存。貼り付けは CF_DIB + PNG |
 | 自動保存 | `AppController.ScheduleSave` (タイマー 608), `SaveData` | 変更の 3 秒後にまとめて DuckDB へ保存 |
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` のみ。それ以外は `DataImporter.MigrateToolName` を案内 |
@@ -74,7 +74,7 @@
 | クイックアクセス (`QuickEnter` `QuickTime` など) | 廃止。文字入力は常に絞り込み |
 | IME オフ (`AutoImeOff`) | 廃止 |
 | 効果音 (`CopySound` `PasteSound`) | 廃止 |
-| キー送信「Charu2Pro 互換」 | 廃止。ini の値 1 はキー送信として読む |
+| キー送信「Charu2Pro 互換」 | 廃止。移行ツールがキー送信に変換して警告 |
 | ストックモードの設定 (`FifoSW` `NoClear` `AllClearOff` `OffClear`) | 固定 (FIFO・クリップボードを空にしない・空になったら終了・ワンタイム項目を残す) |
 | ポップアップの設定 (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretHoseiX/Y`) | 固定 (開閉状態は保持、画面外は補正、X -20 / Y 0) |
 | `WordBug` `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime` 半透明・アイコンスキンなど | 廃止 (選択文字列の取得はコピー待ちの間隔で最大 6 回確認) |

@@ -16,7 +16,7 @@
 - 本文中の `<charuCS> ... </charuCS>` を C# スクリプトとして実行し、戻り値 (`return` した値 / 最後の式) の文字列で置換
   - 例: `<charuCS>DateTime.Now.ToString("yyyy/MM/dd")</charuCS>`
   - 例: `<charuCS>return Sel.ToUpper();</charuCS>`
-- スクリプトから使えるグローバル: `Sel` (選択文字列), `Clip` (クリップボード), `Title`/`Data` (項目), `WindowTitle` (貼り付け先), `Keys.Send("ctrl+s")`, `Shell(cmd)`, `Open(path)`
+- スクリプトから使えるグローバル: `Sel` (選択文字列), `Clip` (クリップボード), `Title`/`Data` (項目), `WindowTitle` (貼り付け先), `Keys.Send("ctrl,s")`, `Shell(cmd)`, `Open(path)`
 - `using System; System.IO; System.Linq; System.Text; System.Text.RegularExpressions; System.Net.Http` を既定で import
 - コンパイル結果は本文ハッシュでキャッシュ (2 回目以降は高速)。コンパイルエラーは通知して貼り付け中止
 - 実行はタイムアウト付き (既定 5 秒)。※任意コード実行になる点は従来の `$SHELL` と同等の扱い
@@ -135,7 +135,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 
 ### 削ったときに決めた動作
 - ストックモード: 先にコピーしたものから貼り付け (FIFO)。空ならクリップボードはそのまま。すべて貼り付けたら終了。終了時にワンタイム項目は消さない
-- ポップアップ: フォルダの開閉状態は保持、画面外は常に補正、キャレット位置の補正は X -20 / Y 0、文字入力は常に絞り込み、ツールチップはタイトル・本文・日時
+- ポップアップ: フォルダの開閉状態は保持、画面外は常に補正、キャレット位置の補正は X -20 / Y 0、文字入力は常に絞り込み、ツールチップはタイトル・本文・拡張マクロ・日時
 - 選択文字列のコピー待ちは CopyWait ごとに最大 6 回
 - convText は 111〜116・141/142・151〜156・171〜176・211・414・416 だけ残した。HtmlTextConverter は削除
 - countText / addBR / addQuotation / seline は `samples/plugins/*.csx` に (旧 DLL 名の呼び出しはそのまま .csx に解決される)

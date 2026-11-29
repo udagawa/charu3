@@ -31,6 +31,7 @@ internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<Da
 internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, IDisposable
 {
     public const string AppName = "Charu4";
+    public const string ManualUrl = "https://udagawa.github.io/charu3/";
     public static string Version => typeof(AppController).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     private const nuint TimerActive = 606, TimerSave = 608;
@@ -431,7 +432,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         switch (cmd)
         {
             case MenuHelp:
-                ShellOpen("https://github.com/");
+                ShellOpen(ManualUrl);
                 break;
             case MenuAbout:
                 Dialogs.ShowAbout();

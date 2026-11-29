@@ -130,7 +130,7 @@ if (a.Length < 3)
 | `case.csx` | `$PLUG-IN<case,snake,$SEL>$PLUG-IN` | upper / lower / title / snake / camel / pascal 変換 |
 | `abbrev.csx` + `abbrev.tsv` | `$PLUG-IN<abbrev,$SEL>$PLUG-IN` | 辞書ファイルで略語を展開 (`ScriptDir`) |
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,M月d日(ddd)>$PLUG-IN` | n 日後の日付 (`Now`) |
-| `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | 選択文字列の各行に番号 (配列を返す) |
+| `numbering.csx` | `$PLUG-IN<numbering,({0}) ,$SEL>$PLUG-IN` | 選択文字列の各行に番号 (配列を返す) |
 | `claude.csx` | `$PLUG-IN<claude,丁寧な敬語に直して: $SEL>$PLUG-IN` | Claude Code に頼んで結果を貼り付ける (下記) |
 | `countText.csx` | `$PLUG-IN<countText,$SEL>$PLUG-IN` | 文字数 (Charu3 の `countText.dll` と同じ) |
 | `addBR.csx` | `$PLUG-IN<addBR,$SEL>$PLUG-IN` | 各行末に `<br>` (Charu3 の `addBR.dll` と同じ) |

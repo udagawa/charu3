@@ -21,11 +21,11 @@ The following macros run programs or open files and URLs when pasting.
 
 ## Files read by plug-ins
 
-- Only C# plug-ins (`.csx`) in the `plugins\` folders ([lookup](plugins.md#where-csx-files-are-looked-up)) are run.
+- Only C# plug-ins (`.csx`) in the search folders (mainly their `plugins\`; [lookup](plugins.md#where-csx-files-are-looked-up)) are run.
   Even if the data says `$PLUG-IN<C:\somewhere\x.csx,...>` or `\\server\share\x.csx`, the path is ignored and only the name is used
 - Dictionary files (e.g. for `repDic`) are also read only by relative paths inside the search folders. Absolute paths, `\\server\...` (UNC) and `..` are rejected
   (reading a UNC path sends your Windows credentials to that server)
-- Files in the `plugins\` folders and the exe folder get executed, so keep them where other users cannot write
+- `.csx` files in the `plugins\` folders (under the settings folder, `%APPDATA%\Charu4` and the exe folder) get executed, so keep them where other users cannot write
 
 ## Clipboard history privacy
 

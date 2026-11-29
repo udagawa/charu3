@@ -30,7 +30,8 @@ Setting "Popup position" to a fixed position is another option.
 
 ## Data or settings from Charu3 are not picked up
 
-Charu4 does not read `Charu3.ini` or `.c3d` files itself. Convert them with `charu4-migrate.exe` ([Migrating from Charu3](migration.md)).
+Charu4 does not read `Charu3.ini` or `.c3d` files itself. Convert them to `Charu4.ini` / `Charu4.duckdb` with `charu4-migrate.exe`
+and put them next to `Charu4.exe` or in `%APPDATA%\Charu4\` ([Migrating from Charu3](migration.md)).
 
 ## C# macros cause errors
 

@@ -12,6 +12,7 @@ graph LR
     Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
     Tests["Charu4.Core.Tests<br/>(xUnit)"] --> Core
     Tests --> Scripting
+    Tests --> Migrate
     Core --> DuckDB[("DuckDB.NET")]
 ```
 
@@ -22,6 +23,7 @@ graph LR
 | `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | Windows App SDK 1.8 |
 | `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB、`Charu3.ini` → `Charu4.ini` の移行 CLI (`charu4-migrate.exe`)。`.c3d` の読み込み (`C3dReader`)・他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植)・削った機能の置き換えと警告 (`Legacy`) は **本体に入れずここだけ** に置く | Core |
 | `Charu4.Core.Tests` | Core / Scripting / Migrate の単体テスト (Linux でも実行可能) | xUnit |
+| `Charu4.App.Tests` | App の Win32 Interop (クリップボード・キー送信・ホットキー) のテスト (Windows のみ) | xUnit |
 
 Core が OS に依存しないため、ロジックのテストは WSL/Linux 上の `dotnet test` だけで回せます。
 
@@ -58,7 +60,8 @@ graph TB
 
 - **AppController** がアプリ全体の状態 (フェーズ・ストックモード・貼り付け先) を持つ唯一の司令塔です
 - **MessageWindow** は非表示の Win32 ウィンドウで、`WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` とトレイ通知を受けて AppController のイベントに変換します。WinUI のメッセージループ上 (UI スレッド) で動きます
-- 処理はすべて **UI スレッド** で同期的に行います (Charu3 と同じ)。キー送信後の待ちも `Thread.Sleep` で行うので、貼り付け処理中は UI が止まりますが、ポップアップは閉じた後なので問題になりません
+- 処理は基本的に **UI スレッド** で同期的に行います (Charu3 と同じ)。キー送信後の待ちも `Thread.Sleep` で行うので、貼り付け処理中は UI が止まりますが、ポップアップは閉じた後なので問題になりません。
+  時間がかかりうるマクロ (C#・`$SHELL`・`$PLUG-IN`) を含む項目だけは展開を `Task.Run` で別スレッドに出し (`RunMacroAsync`)、結果を UI スレッドに戻して貼り付けます
 
 ## 起動シーケンス
 

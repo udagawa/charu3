@@ -58,7 +58,7 @@ Checking a folder checks every item inside it.
 
 - **Drag and drop** items to reorder them or move them into folders
 - **Click the icon** of a one-time item to turn it into a locked item
-- Hover over an item to see its title, contents, macro and dates in a tooltip (a thumbnail for image items)
+- Hover over an item to see its title, contents, extended macros and dates in a tooltip (a thumbnail for image items)
 
 ## Context menu
 

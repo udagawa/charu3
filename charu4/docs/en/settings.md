@@ -37,7 +37,7 @@ See [Stock mode](stock-mode.md#settings).
 | Font / size | Tree text |
 | Background / text / border color | |
 
-Tooltips always show the title, contents, macro and dates.
+Tooltips always show the title, contents, extended macros and dates.
 
 ## Key settings
 

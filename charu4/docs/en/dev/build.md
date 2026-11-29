@@ -39,9 +39,9 @@ dotnet test tests/Charu4.Core.Tests
 | `DataTreeTests` / `TreeOperationTests` | Tree operations, history folders, moves |
 | `DuckDbDataStoreTests` | DuckDB save/load round trip, diff save, export, images, old schema upgrade |
 | `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes (`C3dReader` in the migration tool) |
-| `MigrateLegacyTests` | Migration tool: `$WR` conversion and warnings for removed features (`$WH`, plug-ins now `.csx` samples, removed `convText` types and extended macros, removed settings) |
+| `MigrateLegacyTests` | Migration tool: `$WR` conversion and warnings for removed features (`$WH`, plug-ins now `.csx` samples, removed `convText` types and extended macros) |
 | `DataImporterTests` | Migration and merge |
-| `SettingsTests` | Settings defaults, saving as UTF-8, relative data path, per-app keys; `Charu3.ini` is not read by the app, cp932 `Charu3.ini` converted by the migration tool |
+| `SettingsTests` / `SettingsCloneTests` | Settings defaults, `Charu4.ini` round trip (UTF-8), relative data path, per-app keys, `Clone()`; `Charu3.ini` is not read by the app; cp932 `Charu3.ini` converted by the migration tool, with warnings for removed settings |
 | `MacroEngineTests` | Date macros, escaping, `$SHELL`/`$RELATE`, key macro splitting, hotkey parsing |
 | `CSharpMacroTests` | C# macro execution, compile errors, timeout |
 | `PluginDispatchTests` | Resolving `$PLUG-IN<>` (DLL names, `.csx`, unknown plug-ins) |
