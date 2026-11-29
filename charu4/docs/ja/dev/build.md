@@ -73,7 +73,7 @@ mkdocs build --strict
 | ジョブ | 内容 | 結果 |
 |---|---|---|
 | `codeql` | CodeQL で C# を静的解析 (`security-extended`)。WinUI は Linux でビルドできないので、ビルドなしで解析 | Security → Code scanning |
-| `dependencies` | `dotnet restore` の NuGetAudit で、間接参照も含めて既知の脆弱性を照合 | 低以上があれば失敗 |
+| `dependencies` | `dotnet restore` の NuGetAudit で NuGet パッケージ (間接参照も含む)、`pip-audit` で docs の Python パッケージの既知の脆弱性を照合 | 低以上があれば失敗 |
 | `secrets` | gitleaks でパスワード・トークンなどの書き込みを検出 | 見つかれば失敗 |
 
 手元で依存パッケージを確認するには:
