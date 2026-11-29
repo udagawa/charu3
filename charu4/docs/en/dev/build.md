@@ -1,0 +1,82 @@
+# Build and test
+
+## Requirements
+
+- .NET 10 SDK
+- Windows 10/11 (to build and run the app). Core and the tests can also be built on Linux/WSL
+- (Docs) Python 3.12 + `pip install -r docs-requirements.txt`
+
+## Build
+
+```powershell
+# Windows
+.\build.ps1 [Debug|Release]
+```
+
+```bash
+# Use the Windows-side dotnet.exe from WSL (keeping the UNC path)
+./build-from-wsl.sh [Debug|Release]
+```
+
+Output: `src/Charu4.App/bin/Windows_NT/x64/<Configuration>/net10.0-windows10.0.19041.0/Charu4.exe`
+
+`Directory.Build.props` separates `bin/` `obj/` per OS (`Unix` / `Windows_NT`),
+so building the same source tree alternately from WSL and Windows does not interfere.
+
+### Distribution
+
+The Windows App SDK is self-contained (`WindowsAppSDKSelfContained=true`); .NET is framework-dependent.
+Copying the whole output folder is enough to run it (requires the .NET 10 Desktop Runtime).
+
+## Tests
+
+```bash
+dotnet test tests/Charu4.Core.Tests
+```
+
+| Test | Covers |
+|---|---|
+| `DataTreeTests` / `TreeOperationTests` | Tree operations, history folders, tiered history, search, moves |
+| `DuckDbDataStoreTests` | DuckDB save/load round trip, export |
+| `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes |
+| `DataImporterTests` | Migration and merge |
+| `SettingsTests` | Reading cp932 Charu3.ini, saving as UTF-8, per-app keys |
+| `MacroEngineTests` | Date macros, escaping, `$SHELL`/`$RELATE`, key macro splitting, hotkey parsing |
+| `CSharpMacroTests` | C# macro execution, compile errors, timeout |
+
+The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
+popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
+
+## Documentation
+
+```bash
+pip install -r docs-requirements.txt
+mkdocs serve          # preview at http://127.0.0.1:8000
+mkdocs build --strict
+```
+
+- `docs/ja/` is Japanese (default) and `docs/en/` is English. Keep file names and navigation identical in both languages
+- Pushing to the `main`/`master`/`charu4` branch deploys to GitHub Pages via `.github/workflows/charu4-docs.yml`
+  (set repository Settings → Pages → Source to **GitHub Actions**)
+
+## Coding conventions
+
+- **Do not omit** `{}` for `if` / `else` / `for` / `foreach` / `while` / `using`. `csharp_prefer_braces = true:error` in `.editorconfig` together with `EnforceCodeStyleInBuild` makes this a build error. To fix in bulk:
+  `dotnet format style <project> --diagnostics IDE0011 --severity error`
+- Source, data, and settings are all UTF-8 (no BOM) with LF line endings
+- Keep Windows-dependent code out of Core (so it stays testable on Linux). Delegate external operations to App through interfaces (`IMacroHost`, `IScriptActions`)
+- For code ported from Charu3, leave the original function name in a comment as `/// (旧 xxx)` (i.e. "formerly xxx in Charu3")
+
+## Adding a new macro
+
+1. Add a replacement to `MacroEngine.ExpandBody` (text macros), or add a property/method to `ScriptGlobals` (C# macros)
+2. If needed, add icon detection to `DataTree.DecideIcon`
+3. Add a template to `DefaultTemplates.Macro`
+4. Add tests to `MacroEngineTests` / `CSharpMacroTests`
+5. Update the manual (`docs/ja/macros.md`, `docs/en/macros.md`)
+
+## Adding a new extended macro
+
+1. Add a constant to `DataOptions`
+2. At the usage site, use `DataTree.GetInheritedOption(item, key)` (inherited from parents) or `DataOptions.GetInt(item.Macro, key)`
+3. Add a template to `DefaultTemplates.DataMacro` (`name@target@Key=`, target is D/F/R/A)
