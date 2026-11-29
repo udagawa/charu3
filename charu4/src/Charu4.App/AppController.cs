@@ -700,6 +700,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         try
         {
             var recs = DataImporter.ReadRecords(path);
+            if (!ConfirmActiveContent(ActiveContentScanner.Scan(recs), path))
+            {
+                return null;
+            }
             var top = Tree.Import(recs, anchor, asRoot);
             SaveData();
             SetAppendHotKeys();
@@ -712,6 +716,21 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             Win32Dialogs.Error($"取り込めませんでした。\n{ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// 取り込むデータに、貼り付け時にプログラムを実行するマクロが含まれていれば確認する。
+    /// 他人から受け取ったデータで意図しないコードが実行されるのを防ぐ。
+    /// </summary>
+    private static bool ConfirmActiveContent(ActiveContentScanner.Result scan, string path)
+    {
+        if (!scan.Any)
+        {
+            return true;
+        }
+        return Win32Dialogs.Confirm(
+            $"{path}\n\nこのデータには、貼り付け時にプログラムを実行するマクロが含まれています。\n\n{scan.Describe()}\n\n" +
+            "信頼できる提供元のデータだけを使ってください。続けますか?");
     }
 
     private void SwitchDataFile()
@@ -740,6 +759,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             SaveData();
             var store = new DuckDbDataStore(path);
             var tree = store.Load(Settings.TreeId);
+            if (!ConfirmActiveContent(ActiveContentScanner.Scan(tree.ToRecords(forSave: false)), path))
+            {
+                return;
+            }
             Store = store;
             Tree = tree;
             Settings.DataFile = path;
@@ -807,8 +830,14 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             _wordBugClipCheck = false;
             return;
         }
-        if (!_clip.TryGetText(out var text) || text.Length == 0)
+        if (!_clip.TryGetText(out var text, out bool sensitive) || text.Length == 0)
         {
+            return;
+        }
+        if (sensitive)
+        {
+            // パスワードマネージャー等が履歴除外を指定した内容は、履歴にもストックにも入れない
+            _clipBackup = "";
             return;
         }
 

@@ -57,6 +57,10 @@
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.c3d` は `C3dReader` で読み込み |
 | Charu3 からの移行 | `AppController.LoadData/FindLegacyData`, `Storage/DataImporter.Migrate`, `Charu4.Migrate` | |
 | 他ソフト形式の移行 | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | 本体には入れない。本体で未対応形式を開くと `DataImporter.MigrateToolName` を案内 |
+| 履歴除外 (パスワードマネージャー) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | `ExcludeClipboardContentFromMonitorProcessing` 等があれば記録しない |
+| 取り込み時の確認 | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` を数えて確認 |
+| プラグインのファイル制限 | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | 絶対パス・UNC・`..` を拒否。`.csx` は名前だけで探す |
+| DuckDB の制限 | `DuckDbDataStore.Open` | 拡張機能の自動ロードと外部アクセスを無効化 |
 | 設定画面 | `Views/SettingsWindow.cs` | `Charu4Settings.Clone()` を編集し OK で差し替え、ホットキー・タイマーを再登録 |
 | Windows 起動時に起動 | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | デバッグログ | `Charu4.App/Log.cs` | UTF-8 で設定フォルダに追記 |

@@ -1,0 +1,41 @@
+# Security and privacy
+
+## Macros that run things
+
+The following macros run programs or open files and URLs when pasting.
+
+| Macro | What it can do |
+|---|---|
+| `<charuCS>` / C# plug-ins (`.csx`) | Run arbitrary C# code with Charu4's privileges (including file access and networking) |
+| `$SHELL<...>$SHELL` | Start a program |
+| `$RELATE<...>$RELATE` | Open a file or URL with the associated app |
+| `$PLUG-IN<...>$PLUG-IN` | Run a plug-in (`postMsg` can send any message to the target window) |
+
+- When you import or switch to **data received from someone else** (`.duckdb` / `.c3d`), Charu4 shows how many of these macros it contains and asks for confirmation.
+  Only use data from trusted sources, or review it after importing
+- **Passing `$SEL` / `$CLIP` to `$SHELL`** puts the selected text straight into a command line.
+  With an item like `$SHELL<cmd /c echo $SEL>$SHELL`, selecting crafted text and running it executes arbitrary commands.
+  If you pass `$SEL`, limit it to `$RELATE` (opening as a URL) or processing in a C# macro
+- C# macros time out after 5 seconds and the paste is cancelled, but code that never stops (e.g. an infinite loop) **keeps running in the background**
+  (.NET cannot forcibly abort threads). Restart Charu4 in that case
+
+## Files read by plug-ins
+
+- Only C# plug-ins (`.csx`) in the `plugins\` folders ([lookup](plugins.md#where-csx-files-are-looked-up)) are run.
+  Even if the data says `$PLUG-IN<C:\somewhere\x.csx,...>` or `\\server\share\x.csx`, the path is ignored and only the name is used
+- Dictionary files (e.g. for `repDic`) are also read only by relative paths inside the search folders. Absolute paths, `\\server\...` (UNC) and `..` are rejected
+  (reading a UNC path sends your Windows credentials to that server)
+- Files in the `plugins\` folders and the exe folder get executed, so keep them where other users cannot write
+
+## Clipboard history privacy
+
+- Copies that password managers and the like mark as "do not keep in history" (`ExcludeClipboardContentFromMonitorProcessing`,
+  `CanIncludeInClipboardHistory = 0`, `Clipboard Viewer Ignore`) are not recorded in history or stock
+- Other copies are stored **unencrypted** in `Charu4.duckdb` if you have history folders.
+  For apps you do not want recorded, set the per-app "maximum size to record in history" to `0` in [key settings](settings.md). To clear history on exit, use `ClearRec=yes` on the history folder
+- The debug log (`Debug=1`) does not contain clipboard or data contents
+
+## Data files
+
+- When opening a `.duckdb`, DuckDB extension auto-install/auto-load and external file access are disabled,
+  so opening a received `.duckdb` causes no network access or reads/writes of other files

@@ -50,16 +50,60 @@ internal sealed class ClipboardService : IDisposable
         return false;
     }
 
+    // パスワードマネージャー等が「履歴・監視アプリに渡さない」ことを示す形式
+    // https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats
+    private static readonly uint FmtExcludeMonitor = Native.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing");
+    private static readonly uint FmtCanIncludeHistory = Native.RegisterClipboardFormatW("CanIncludeInClipboardHistory");
+    private static readonly uint FmtViewerIgnore = Native.RegisterClipboardFormatW("Clipboard Viewer Ignore");
+
+    /// <summary>
+    /// 現在のクリップボードが履歴に残すべきでない内容か
+    /// (ExcludeClipboardContentFromMonitorProcessing / Clipboard Viewer Ignore がある、または CanIncludeInClipboardHistory が 0)。
+    /// クリップボードを開いた状態で呼ぶこと。
+    /// </summary>
+    private static bool IsSensitive()
+    {
+        if (Native.IsClipboardFormatAvailable(FmtExcludeMonitor) || Native.IsClipboardFormatAvailable(FmtViewerIgnore))
+        {
+            return true;
+        }
+        if (Native.IsClipboardFormatAvailable(FmtCanIncludeHistory))
+        {
+            var h = Native.GetClipboardData(FmtCanIncludeHistory);
+            var p = h == 0 ? 0 : Native.GlobalLock(h);
+            if (p != 0)
+            {
+                try
+                {
+                    return Marshal.ReadInt32(p) == 0;
+                }
+                finally
+                {
+                    Native.GlobalUnlock(h);
+                }
+            }
+        }
+        return false;
+    }
+
     /// <summary>テキストを取得。取得できなければ false (テキスト以外の形式なら空文字で true)。</summary>
     public bool TryGetText(out string text)
     {
+        return TryGetText(out text, out _);
+    }
+
+    /// <summary>テキストと「履歴に残すべきでない内容か」を取得。</summary>
+    public bool TryGetText(out string text, out bool sensitive)
+    {
         text = "";
+        sensitive = false;
         if (!Open(_owner))
         {
             return false;
         }
         try
         {
+            sensitive = IsSensitive();
             if (!Native.IsClipboardFormatAvailable(Native.CF_UNICODETEXT))
             {
                 return true;

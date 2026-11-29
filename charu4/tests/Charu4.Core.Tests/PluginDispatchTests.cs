@@ -95,6 +95,38 @@ public class PluginDispatchTests : IDisposable
         Assert.Empty(host.Warnings);
     }
 
+    [Theory]
+    [InlineData("C:\\secret.txt")]
+    [InlineData("\\\\server\\share\\x.dic")]
+    [InlineData("/etc/passwd")]
+    [InlineData("..\\x.dic")]
+    [InlineData("plugin/../../x.dic")]
+    public void FindFile_RejectsPathsOutsideSearchDirectories(string path)
+    {
+        Assert.False(PluginContext.IsSafeRelativePath(path));
+    }
+
+    [Theory]
+    [InlineData("rep.dic")]
+    [InlineData("plugin\\rep.dic")]
+    [InlineData("sub/x.csx")]
+    public void FindFile_AcceptsRelativePaths(string path)
+    {
+        Assert.True(PluginContext.IsSafeRelativePath(path));
+    }
+
+    [Fact]
+    public void UserCSharpPlugin_PathInDataIsIgnored_OnlyPluginsFolderIsUsed()
+    {
+        var outside = Path.Combine(_dir, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "evil.csx"), "\"EVIL\"");
+        var (engine, host) = Create();
+        var r = engine.Expand($"<charuMACRO>[$PLUG-IN<{Path.Combine(outside, "evil.csx")},x>$PLUG-IN]</charuMACRO>", Ctx());
+        Assert.Equal("[]", r);
+        Assert.Single(host.Warnings);
+    }
+
     [Fact]
     public void UnknownPlugin_Warns_AndRemovesTag()
     {

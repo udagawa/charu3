@@ -75,4 +75,4 @@ See [Writing plug-ins](plugins.md) for how to write them, samples, and a tool to
 
 !!! warning "Security"
     C# macros run arbitrary code with the same privileges as Charu4 (like `$SHELL`).
-    When importing data you received from someone else, check its contents before using it.
+    When importing data you received from someone else, check its contents before using it ([Security & privacy](security.md)).

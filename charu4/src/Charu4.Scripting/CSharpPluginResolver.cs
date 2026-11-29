@@ -23,12 +23,8 @@ public sealed class CSharpPluginResolver : IMacroPluginResolver
 
     public string? FindScript(string dllPath, PluginContext pc)
     {
-        var p = dllPath.Trim().Trim('"');
-        if (p.EndsWith(".csx", StringComparison.OrdinalIgnoreCase))
-        {
-            return pc.FindFile(p);
-        }
-        var name = PluginRegistry.DllNameOf(p);
+        // パス部分は無視して名前だけで plugins フォルダから探す (データから任意の場所の .csx を実行させない)
+        var name = PluginRegistry.DllNameOf(dllPath);
         return name.Length == 0 ? null : pc.FindFile(Path.Combine("plugins", name + ".csx")) ?? pc.FindFile(name + ".csx");
     }
 

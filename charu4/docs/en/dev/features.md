@@ -57,6 +57,10 @@ Paths are relative to `charu4/src/`.
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.c3d` is read with `C3dReader` |
 | Migration from Charu3 | `AppController.LoadData/FindLegacyData`, `Storage/DataImporter.Migrate`, `Charu4.Migrate` | |
 | Migration from other tools | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | Not in the app. Opening an unsupported format in the app points to `DataImporter.MigrateToolName` |
+| History exclusion (password managers) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | Not recorded if `ExcludeClipboardContentFromMonitorProcessing` etc. is present |
+| Confirmation on import | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | Counts `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` and asks |
+| Plug-in file restrictions | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | Rejects absolute, UNC and `..` paths. `.csx` is looked up by name only |
+| DuckDB restrictions | `DuckDbDataStore.Open` | Extension auto-load and external access disabled |
 | Settings window | `Views/SettingsWindow.cs` | Edits `Charu4Settings.Clone()`, swaps it in on OK, re-registers hotkeys and timers |
 | Start with Windows | `SettingsWindow.SetStartup` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Debug log | `Charu4.App/Log.cs` | Appends to the settings folder in UTF-8 |
