@@ -27,4 +27,6 @@ public enum IconKind : sbyte
     Plugin = 6,
     Key = 7,
     CSharp = 8,
+    /// <summary>画像の履歴 (I7)。</summary>
+    Image = 9,
 }

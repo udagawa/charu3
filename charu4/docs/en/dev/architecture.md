@@ -140,7 +140,7 @@ classDiagram
 
 - Charu3 managed both a `list<STRING_DATA>` (a flat list linked by parent ID) and the Win32 TreeView's `HTREEITEM`s. In Charu4, **the `DataItem` tree itself is the source of truth**, and the order is the order of `Children`
 - It is converted to parent-ID-based `FlatRecord`s only for saving and migration
-- `DataKind` uses the same bit values as Charu3 (`OneTime=1 Lock=2 Folder=4 History=8 FolderOpen=0x10`); `IconKind` uses the same values plus `CSharp=8`
+- `DataKind` uses the same bit values as Charu3 (`OneTime=1 Lock=2 Folder=4 History=8 FolderOpen=0x10`); `IconKind` uses the same values plus `CSharp=8` and `Image=9`
 
 ### DuckDB schema
 
@@ -155,7 +155,8 @@ CREATE TABLE items (
   data        VARCHAR NOT NULL,
   macro       VARCHAR NOT NULL,
   created_at  TIMESTAMP,
-  updated_at  TIMESTAMP
+  updated_at  TIMESTAMP,
+  image       BLOB                -- PNG of an image item (added in schema_version 2)
 );
 CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
 ```

@@ -113,6 +113,8 @@ public sealed class EtcSettings
     public int MultiUser { get; set; } = 1;
     /// <summary>貼り付けた文字列をクリップボードに残す。false なら貼り付け前の内容 (全形式) に戻す。</summary>
     public bool ToClipboard { get; set; }
+    /// <summary>コピーした画像も履歴に記録する (I7)。</summary>
+    public bool RecordImage { get; set; } = true;
     public bool FixToolTip { get; set; }
     public int IconClickAction { get; set; }
     public bool WordBug { get; set; }

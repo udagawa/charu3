@@ -37,7 +37,7 @@ dotnet test tests/Charu4.Core.Tests
 | Test | Covers |
 |---|---|
 | `DataTreeTests` / `TreeOperationTests` | Tree operations, history folders, tiered history, search, moves |
-| `DuckDbDataStoreTests` | DuckDB save/load round trip, export |
+| `DuckDbDataStoreTests` | DuckDB save/load round trip, export, images, old schema upgrade |
 | `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes |
 | `DataImporterTests` | Migration and merge |
 | `SettingsTests` | Reading cp932 Charu3.ini, saving as UTF-8, per-app keys |

@@ -121,7 +121,7 @@ public sealed partial class DataTree
             var item = new DataItem
             {
                 Kind = r.Kind, Icon = r.Icon < IconKind.Default ? IconKind.Default : r.Icon,
-                Title = r.Title, Data = r.Data, Macro = r.Macro,
+                Title = r.Title, Data = r.Data, Macro = r.Macro, Image = r.Image is { Length: > 0 } ? r.Image : null,
                 Created = r.Created, Updated = r.Updated < r.Created ? r.Created : r.Updated,
             };
             int id = r.Id;
@@ -187,7 +187,7 @@ public sealed partial class DataTree
             }
 
             yield return new FlatRecord(it.Id, overrideTopParent ?? it.ParentId, it.Kind, it.Icon,
-                it.Title, it.Data, it.Macro, it.Created, it.Updated);
+                it.Title, it.Data, it.Macro, it.Created, it.Updated, it.Image);
             if (forSave && DataOptions.GetInt(it.Macro, DataOptions.ClearRec) == 1)
             {
                 continue;

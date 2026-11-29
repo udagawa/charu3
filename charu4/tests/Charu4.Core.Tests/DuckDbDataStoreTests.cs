@@ -35,7 +35,7 @@ public class DuckDbDataStoreTests : IDisposable
         Assert.Equal(IconKind.Date, f.Children[0].Icon);
         Assert.Equal(T(2), f.Updated);
         Assert.Empty(loaded.Roots[1].Children); // ClearRec
-        Assert.Equal("1", store.GetMeta("schema_version"));
+        Assert.Equal(DuckDbDataStore.SchemaVersion.ToString(), store.GetMeta("schema_version"));
     }
 
     [Fact]
@@ -53,5 +53,60 @@ public class DuckDbDataStoreTests : IDisposable
         Assert.Single(t.Roots);
         Assert.Equal("B", t.Roots[0].Title);
         Assert.Equal("c", t.Roots[0].Children.Single().Title);
+    }
+
+    [Fact]
+    public void Image_RoundTrip()
+    {
+        var t = new DataTree();
+        var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "count=10\nlock=yes" });
+        int rec = 0;
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        t.AddImageToHistoryFolders(png, "[画像] 1×1", ref rec);
+        var store = new DuckDbDataStore(Path.Combine(_dir, "img.duckdb"));
+        store.Save(t);
+        var loaded = store.Load();
+        var img = Assert.Single(loaded.All(), i => i.IsImage);
+        Assert.Equal(png, img.Image);
+        Assert.Equal(IconKind.Image, img.Icon);
+        Assert.Equal("[画像] 1×1", img.Title);
+        Assert.Null(loaded.All().First(i => i.IsHistoryFolder).Image);
+    }
+
+    [Fact]
+    public void OldSchemaWithoutImageColumn_IsUpgraded()
+    {
+        var path = Path.Combine(_dir, "v1.duckdb");
+        Directory.CreateDirectory(_dir);
+        using (var con = new DuckDB.NET.Data.DuckDBConnection($"Data Source={path}"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE items (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL, sort_order INTEGER NOT NULL,
+                  kind UTINYINT NOT NULL, icon TINYINT NOT NULL, title VARCHAR NOT NULL, data VARCHAR NOT NULL,
+                  macro VARCHAR NOT NULL, created_at TIMESTAMP, updated_at TIMESTAMP);
+                """;
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "INSERT INTO items VALUES (1, -1, 0, 2, 0, 't', 'd', '', NULL, NULL);";
+            cmd.ExecuteNonQuery();
+        }
+        var store = new DuckDbDataStore(path);
+        var t = store.Load();
+        Assert.Equal("d", Assert.Single(t.All()).Data);
+        store.Save(t);
+        Assert.Single(store.Load().All());
+    }
+
+    [Fact]
+    public void History_DuplicateImageMovesToTop()
+    {
+        var t = new DataTree();
+        var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "count=10" });
+        int rec = 0;
+        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a", ref rec);
+        t.AddToHistoryFolders("text", "", ref rec);
+        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a2", ref rec);
+        Assert.Equal(new[] { "a2", "text" }, h.Children.Select(c => c.Title));
     }
 }

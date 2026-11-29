@@ -102,6 +102,16 @@ public sealed partial class DataEditWindow : Window
             int idx = Array.FindIndex(Icons, i => i.Icon == item.Icon);
             IconCombo.SelectedIndex = idx < 0 ? 0 : idx;
             _iconTouched = item.Icon != DataTree.DecideIcon(item.Data);
+            if (item.IsImage)
+            {
+                // 画像の項目 (I7): 本文・アイコン・マクロ挿入は使わない
+                IconCombo.IsEnabled = false;
+                DataBox.IsEnabled = false;
+                DataBox.PlaceholderText = "(画像のため本文は編集できません)";
+                MacroTemplateCombo.IsEnabled = false;
+                PasteFileButton.IsEnabled = false;
+                ValidateButton.IsEnabled = false;
+            }
         }
         if (item is not null)
         {
@@ -299,12 +309,16 @@ public sealed partial class DataEditWindow : Window
         {
             tree.Edit(_item, i =>
             {
-                i.Title = TitleBox.Text.Length > 0 ? TitleBox.Text : DataTree.MakeTitle(data);
+                i.Title = TitleBox.Text.Length > 0 ? TitleBox.Text : i.IsImage ? i.Title : DataTree.MakeTitle(data);
                 i.Macro = macro;
                 if (i.IsFolder)
                 {
                     var open = i.Kind & DataKind.FolderOpen;
                     i.Kind = (HistoryCheck.IsChecked == true ? DataKind.History : DataKind.Folder) | open;
+                }
+                else if (i.IsImage)
+                {
+                    i.Kind = KindCombo.SelectedIndex == 1 ? DataKind.OneTime : DataKind.Lock;
                 }
                 else
                 {

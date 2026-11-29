@@ -12,6 +12,9 @@ public sealed class DataItem
     public string Data { get; set; } = "";
     /// <summary>拡張マクロ (Count=10 などの key=value 行)。</summary>
     public string Macro { get; set; } = "";
+    /// <summary>画像の項目 (I7) なら PNG のバイト列。テキストの項目は null。</summary>
+    public byte[]? Image { get; set; }
+    public bool IsImage => Image is { Length: > 0 };
     public DateTime Created { get; set; }
     public DateTime Updated { get; set; }
 
@@ -38,7 +41,7 @@ public sealed class DataItem
     public DataItem CloneShallow() => new()
     {
         Id = Id, Kind = Kind, Icon = Icon, Title = Title, Data = Data, Macro = Macro,
-        Created = Created, Updated = Updated,
+        Created = Created, Updated = Updated, Image = Image,
     };
 
     public override string ToString() => $"{Id}:{Title}";

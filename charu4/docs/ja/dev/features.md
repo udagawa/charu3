@@ -52,6 +52,7 @@
 | アプリごとのキー設定 | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | 前面ウィンドウのタイトルで一致判定。ストックモード中はタイマー 606 で追従 |
 | 送信方法 (キー/Charu2Pro/メッセージ) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` (拡張キーフラグ有/無) / `PostMessage(WM_PASTE 等)` |
 | クリップボードを元に戻す | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayData` (`ToClipboard=false`) | 全形式 (HGLOBAL と EMF) を退避して戻す。GDI ハンドル形式と自動生成の CF_TEXT は除外。合計 64 MB 超はテキストのみ |
+| 画像の履歴 | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | テキストが無いときだけ PNG / CF_DIBV5 / CF_DIB を読み PNG で保存。貼り付けは CF_DIB + PNG |
 | クリップボード監視の再設定 | タイマー 605 → `ClipboardService.Reset` | リスナーを外して付け直す |
 | IME オフ | `AppController.PopupTree/OnPopupClosed`, `Interop/Ime` | ポップアップの IME を閉じ、閉じるときに戻す |
 | 自動保存 | `AppController.ScheduleSave` (タイマー 608), `SaveData` | 変更の 3 秒後にまとめて DuckDB へ保存 |

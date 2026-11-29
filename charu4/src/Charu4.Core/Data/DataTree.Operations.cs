@@ -271,7 +271,13 @@ public sealed partial class DataTree
     /// <param name="text">新しいクリップボード文字列</param>
     /// <param name="previousClip">直前のクリップボード文字列 (重複チェック用)</param>
     /// <param name="recNumber">付番カウンタ (旧 RecNumber)。呼び出し後に更新される。</param>
-    public void AddToHistoryFolders(string text, string previousClip, ref int recNumber)
+    /// <summary>画像を履歴フォルダに追加 (I7)。png は PNG のバイト列、title は表示名 (例 "[画像] 800×600")。</summary>
+    public void AddImageToHistoryFolders(byte[] png, string title, ref int recNumber)
+    {
+        AddToHistoryFolders("", "", ref recNumber, png, title);
+    }
+
+    public void AddToHistoryFolders(string text, string previousClip, ref int recNumber, byte[]? image = null, string? imageTitle = null)
     {
         int number = recNumber;
         int start = recNumber;
@@ -279,7 +285,7 @@ public sealed partial class DataTree
         {
             var m = folder.Macro;
             bool dupCheck = DataOptions.GetInt(m, DataOptions.DuplicationCheck) > 0;
-            if (dupCheck && previousClip == text)
+            if (dupCheck && image is null && previousClip == text)
             {
                 continue;
             }
@@ -293,12 +299,17 @@ public sealed partial class DataTree
             {
                 Kind = DataOptions.GetInt(m, DataOptions.Lock) > 0 ? DataKind.Lock : DataKind.OneTime,
                 Data = text,
+                Image = image,
+                Icon = image is null ? IconKind.Default : IconKind.Image,
             };
 
             // 同じ内容が既にあれば、それを消して先頭に追加し直す (ロック状態は引き継ぐ)
             if (DataOptions.GetInt(m, DataOptions.DuplicationMove) != 0)
             {
-                foreach (var dup in Walk(folder.Children).Where(c => c.IsData && c.Data == text).ToList())
+                var dups = image is null
+                    ? Walk(folder.Children).Where(c => c.IsData && !c.IsImage && c.Data == text)
+                    : Walk(folder.Children).Where(c => c.IsImage && c.Image.AsSpan().SequenceEqual(image));
+                foreach (var dup in dups.ToList())
                 {
                     if (!dup.IsOneTime)
                     {
@@ -322,7 +333,7 @@ public sealed partial class DataTree
             DeleteExcessChildren(folder.Children, ref remain);
 
             int titleLen = DataOptions.GetInt(m, DataOptions.TitleLen);
-            var title = titleLen > 0 && titleLen < 256 ? MakeTitle(text, titleLen) : MakeTitle(text);
+            var title = imageTitle ?? (titleLen > 0 && titleLen < 256 ? MakeTitle(text, titleLen) : MakeTitle(text));
             data.Title = title;
             if (DataOptions.GetInt(m, DataOptions.Number) > 0)
             {
@@ -468,7 +479,7 @@ public sealed partial class DataTree
     /// <summary>全項目のアイコンを自動判定し直す (旧 allIconCheck)。</summary>
     public void DecideAllIcons()
     {
-        foreach (var it in All().Where(i => i.IsData))
+        foreach (var it in All().Where(i => i.IsData && !i.IsImage))
         {
             var icon = DecideIcon(it.Data);
             if (icon != it.Icon) { it.Icon = icon; it.Updated = Clock(); }

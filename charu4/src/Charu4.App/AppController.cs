@@ -844,7 +844,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             _wordBugClipCheck = false;
             return;
         }
-        if (!_clip.TryGetText(out var text, out bool sensitive) || text.Length == 0)
+        if (!_clip.TryGetText(out var text, out bool sensitive))
         {
             return;
         }
@@ -860,6 +860,15 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         if (app is not null)
         {
             limit = app.HistoryLimit;
+        }
+        if (text.Length == 0)
+        {
+            // テキストが無いときだけ画像を見る (テキストと画像の両方がある場合はテキストを優先)
+            if (Settings.Etc.RecordImage && !StockMode)
+            {
+                RecordImageAsync(seq, limit);
+            }
+            return;
         }
         if (limit >= 0 && (long)limit * 1024 < text.Length)
         {
@@ -889,6 +898,61 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             Phase = Phase.Idle;
         }
         _clipBackup = text;
+    }
+
+    private const long MaxImageDibBytes = 64L * 1024 * 1024;
+    private const long MaxImagePngBytes = 16L * 1024 * 1024;
+
+    /// <summary>クリップボードの画像を PNG にして履歴に記録する (I7)。変換は非同期なので UI を止めない。</summary>
+    private async void RecordImageAsync(uint seq, int limitKb)
+    {
+        try
+        {
+            if (!_clip.TryGetImage(MaxImageDibBytes, out var png, out var dib))
+            {
+                return;
+            }
+            int w, h;
+            if (png is not null && await ImageCodec.PngSizeAsync(png) is { } size)
+            {
+                (w, h) = size;
+            }
+            else if (dib is not null && await ImageCodec.DibToPngAsync(dib) is { } conv)
+            {
+                (png, w, h) = conv;
+            }
+            else
+            {
+                return;
+            }
+            if (png.Length > MaxImagePngBytes || (limitKb >= 0 && (long)limitKb * 1024 < png.Length))
+            {
+                return;
+            }
+            // 変換中に別のコピーや貼り付けが起きていたら記録しない
+            if (Phase != Phase.Idle || Native.GetClipboardSequenceNumber() != seq)
+            {
+                return;
+            }
+            Phase = Phase.Lock;
+            try
+            {
+                int rec = Settings.RecNumber;
+                Tree.AddImageToHistoryFolders(png, $"[画像] {w}×{h}", ref rec);
+                Settings.RecNumber = rec;
+                ScheduleSave();
+                _popup?.RefreshIfVisible();
+            }
+            finally
+            {
+                Phase = Phase.Idle;
+            }
+            _clipBackup = "";
+        }
+        catch (Exception ex)
+        {
+            Log.Error("RecordImage", ex);
+        }
     }
 
     public void ToggleStockMode()
@@ -1300,24 +1364,38 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     /// <param name="saved">貼り付け前のクリップボード全形式 (ToClipboard=false のとき復元する)。</param>
     private async Task<bool> PlayDataAsync(DataItem item, string clip, ClipboardSnapshot saved, string sel, bool isPaste, bool isChange)
     {
-        string text;
-        try
+        string text = "";
+        byte[]? dib = null;
+        if (item.IsImage)
         {
-            var macroName = DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
-            var ctx = new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now);
-            text = NeedsBackground(item.Data)
-                ? await RunMacroAsync(() => Macro.Expand(item.Data, ctx, macroName))
-                : Macro.Expand(item.Data, ctx, macroName);
+            // 画像の項目 (I7): マクロは無し。PNG を DIB に戻してクリップボードに置く
+            dib = await ImageCodec.PngToDibAsync(item.Image!);
+            if (dib is null)
+            {
+                Warn("画像を読み込めませんでした。");
+                return false;
+            }
         }
-        catch (MacroScriptException ex)
+        else
         {
-            Warn(ex.Message);
-            return false;
-        }
-        catch (OperationCanceledException)
-        {
-            Warn("マクロの実行を中止しました。");
-            return false;
+            try
+            {
+                var macroName = DataTree.GetInheritedOption(item, DataOptions.Macro) ?? Settings.MacroPlugin;
+                var ctx = new MacroContext(sel, clip, item, _focus.ActiveTitle, DateTime.Now);
+                text = NeedsBackground(item.Data)
+                    ? await RunMacroAsync(() => Macro.Expand(item.Data, ctx, macroName))
+                    : Macro.Expand(item.Data, ctx, macroName);
+            }
+            catch (MacroScriptException ex)
+            {
+                Warn(ex.Message);
+                return false;
+            }
+            catch (OperationCanceledException)
+            {
+                Warn("マクロの実行を中止しました。");
+                return false;
+            }
         }
         if (isPaste && _focus.ActiveWindow != 0 && Native.GetForegroundWindow() != _focus.ActiveWindow)
         {
@@ -1336,10 +1414,24 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         if (!isPaste)
         {
-            _clip.SetText(text);
+            if (dib is not null)
+            {
+                _clip.SetImage(dib, item.Image!);
+            }
+            else
+            {
+                _clip.SetText(text);
+            }
             return true;
         }
-        ExecData(text, item);
+        if (dib is not null)
+        {
+            ExecImage(dib, item);
+        }
+        else
+        {
+            ExecData(text, item);
+        }
         if (!Settings.Etc.ToClipboard)
         {
             // 画像・ファイル等も含めて貼り付け前のクリップボードに戻す
@@ -1390,6 +1482,25 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
+    /// <summary>画像をクリップボード経由で貼り付ける (I7)。前後のキー (BeforKey/AfterKey) にも対応。</summary>
+    private void ExecImage(byte[] dib, DataItem item)
+    {
+        if (DataTree.GetInheritedOption(item, DataOptions.BeforeKey) is { Length: > 0 } before)
+        {
+            InputSender.ExecKeyMacro(before);
+        }
+        foreach (var key in Settings.Keys.ResolveAll(_focus.ActiveTitle, _keySet))
+        {
+            _clip.SetImage(dib, item.Image!);
+            SendPasteKey(key);
+        }
+        _clipBackup = "";
+        if (DataTree.GetInheritedOption(item, DataOptions.AfterKey) is { Length: > 0 } after)
+        {
+            InputSender.ExecKeyMacro(after);
+        }
+    }
+
     /// <summary>クリップボード経由で貼り付け (旧 pasteData)。</summary>
     private void PasteText(string text, CopyPasteKey key)
     {
@@ -1398,6 +1509,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             _clipBackup = text;
         }
         _clip.SetText(text);
+        SendPasteKey(key);
+    }
+
+    /// <summary>貼り付けキー (またはメッセージ) を送る。</summary>
+    private void SendPasteKey(CopyPasteKey key)
+    {
         switch (key.Method)
         {
             case KeySendMethod.Event:
