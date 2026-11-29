@@ -77,7 +77,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [ ] I5 保存が毎回「全削除 + 全件挿入」→ 差分保存
 
 ### 使い勝手
-- [ ] I6 `$SEL` がコピーキー送信 + 待ちで不安定 → UI Automation (TextPattern) で取得し、失敗時のみ従来方式
+- [x] I6 `$SEL` がコピーキー送信 + 待ちで不安定 → UI Automation (TextPattern) で取得し、失敗時のみ従来方式
 - [x] I7 ★ 履歴に画像も記録する (ファイル・HTML・RTF は対象外)
 - [x] I8 ★ 検索が F3 の別ダイアログ → ポップアップで打鍵するとその場で絞り込み (あいまい一致)
 - [x] I9 ★ 履歴の重複除去が「直前と同じ」だけ → 既存の同じ内容は先頭へ移動

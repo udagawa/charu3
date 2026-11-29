@@ -1529,8 +1529,22 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
-    /// <summary>貼り付け先の選択文字列をコピーして取得 (旧 getSelectString)。</summary>
+    /// <summary>
+    /// 貼り付け先の選択文字列を取得 (旧 getSelectString)。まず UI Automation で読み (I6)、
+    /// 取れなければ (非対応アプリ・選択なし) 従来どおりコピーキーを送ってクリップボードから読む。
+    /// </summary>
     private string GetSelection(CopyPasteKey key)
+    {
+        if (Settings.Etc.SelectionByUia && !IsOwnWindow(Native.GetForegroundWindow()) && UiaSelection.TryGet(UiaTimeoutMs, out var uia))
+        {
+            return uia;
+        }
+        return GetSelectionByCopy(key);
+    }
+
+    private const int UiaTimeoutMs = 1000;
+
+    private string GetSelectionByCopy(CopyPasteKey key)
     {
         _clip.SetText("");
         uint seqBefore = Native.GetClipboardSequenceNumber();

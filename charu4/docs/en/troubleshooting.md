@@ -13,6 +13,7 @@
 
 ## `$SEL` does not get the selected text
 
+- Try turning **Get selected text with UI Automation** (General settings) on or off (in some apps it may return a different range than copy)
 - Increase "Copy wait" or "Retries for getting selected text"
 - In apps where `Ctrl+C` is not copy, such as terminals, change the copy key in the per-application key settings
 

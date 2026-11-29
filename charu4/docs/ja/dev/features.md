@@ -35,7 +35,7 @@
 | ストックモード | `AppController.ToggleStockMode/FifoPaste`, `DataTree.AddStock/GetOneTimeItem` | 下の「ストックモードの流れ」 |
 | マクロ展開 | `Charu4.Core/Macro/MacroEngine.cs` | [アーキテクチャ](architecture.md#マクロエンジン) |
 | キーマクロ | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | テキストとキー操作に分割し、交互に貼り付け・`SendInput` |
-| `$SEL` | `AppController.GetSelection` | クリップボードを空にしてコピーキーを送り、シーケンス番号が変わるまで待って取得。**`$SEL` を含む項目のときだけ** 実行 |
+| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | UI Automation の TextPattern (MTA スレッド、1 秒で打ち切り) で取得。取れなければクリップボードを空にしてコピーキーを送り、シーケンス番号が変わるまで待って取得。**`$SEL` を含む項目のときだけ** 実行 |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# マクロ | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting。ハッシュでキャッシュ、5 秒タイムアウト |
 | マクロの非同期実行 | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | C#・`$SHELL`・プラグインを含む項目は `Task.Run` で展開し、完了を `DispatcherQueue` で UI に戻す。0.5 秒でトレイを実行中アイコンに、Esc (一時ホットキー) で中止。フォーカスが他アプリに移ったら貼り付け中止 |

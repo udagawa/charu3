@@ -9,6 +9,7 @@ Press **OK** to save; changes take effect immediately.
 |---|---|
 | Keep text chosen from the list on the clipboard | Off by default. When off, the clipboard is restored after pasting to its previous contents (including images, files and formatted text; up to 64 MB in total, text only beyond that). The clipboard used for `$SEL` and direct copy is always restored regardless of this setting |
 | Record copied images in history | On by default. See [Images](data.md#images) |
+| Get selected text with UI Automation | On by default. Gets `$SEL` without sending keys; falls back to the copy key when that fails |
 | When the tray icon is clicked | Show popup / Toggle stock mode |
 | Work around Word paste issue | Prevents duplicate records when pasting into Word in stock mode |
 | Do not save data | For testing |
