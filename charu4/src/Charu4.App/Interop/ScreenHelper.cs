@@ -36,33 +36,3 @@ internal static class ScreenHelper
         return (x, y);
     }
 }
-
-/// <summary>IME のオン/オフ (旧 ImmSetOpenStatus)。</summary>
-internal static class Ime
-{
-    public static bool GetOpen(nint hwnd)
-    {
-        var ime = Native.ImmGetDefaultIMEWnd(hwnd);
-        return ime != 0 && Native.SendMessage(ime, Native.WM_IME_CONTROL, Native.IMC_GETOPENSTATUS, 0) != 0;
-    }
-
-    public static void SetOpen(nint hwnd, bool open)
-    {
-        var ime = Native.ImmGetDefaultIMEWnd(hwnd);
-        if (ime != 0)
-        {
-            Native.SendMessage(ime, Native.WM_IME_CONTROL, Native.IMC_SETOPENSTATUS, open ? 1 : 0);
-        }
-    }
-}
-
-internal static class Sound
-{
-    public static void Play(string path)
-    {
-        if (!string.IsNullOrEmpty(path) && File.Exists(path))
-        {
-            Native.PlaySound(path, 0, Native.SND_ASYNC | Native.SND_FILENAME | Native.SND_NODEFAULT);
-        }
-    }
-}

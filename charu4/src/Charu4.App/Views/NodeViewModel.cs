@@ -46,19 +46,17 @@ public sealed class NodeViewModel : INotifyPropertyChanged
     private bool _isChecked;
     private bool _checkMode;
 
-    internal NodeViewModel(DataItem item, NodeViewModel? parent, PopupVisual visual, int toolTipMode)
+    internal NodeViewModel(DataItem item, NodeViewModel? parent, PopupVisual visual)
     {
         Item = item;
         Parent = parent;
         Visual = visual;
-        ToolTipMode = toolTipMode;
         _isExpanded = item.IsFolder && item.IsOpen;
     }
 
     public DataItem Item { get; }
     public NodeViewModel? Parent { get; }
     public PopupVisual Visual { get; }
-    private int ToolTipMode { get; }
     public ObservableCollection<NodeViewModel> Children { get; } = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -157,12 +155,12 @@ public sealed class NodeViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>ツールチップ (旧 changeTipString)。0:タイトル+本文+日時 1:本文 2:なし。</summary>
+    /// <summary>ツールチップ (旧 changeTipString): タイトル + 本文 + 拡張マクロ + 日時。</summary>
     public object? ToolTip
     {
         get
         {
-            if (ToolTipMode == 2 || Item.IsFolder && Item.Macro.Length == 0)
+            if (Item.IsFolder && Item.Macro.Length == 0)
             {
                 return null;
             }
@@ -171,17 +169,14 @@ public sealed class NodeViewModel : INotifyPropertyChanged
                 return ImageToolTip();
             }
             var sb = new System.Text.StringBuilder();
-            if (ToolTipMode == 0)
-            {
-                sb.Append("■ ").Append(Item.Title.Length > 1024 ? Item.Title[..1024] : Item.Title).Append("\n\n");
-            }
+            sb.Append("■ ").Append(Item.Title.Length > 1024 ? Item.Title[..1024] : Item.Title).Append("\n\n");
             var data = Item.Data.Replace("\t", "").Trim();
             sb.Append(data.Length > 512 ? data[..511] + "…" : data);
             if (Item.Macro.Length > 0)
             {
                 sb.Append("\n\n■ 拡張マクロ\n  ").Append(Item.Macro.Replace("\n", "\n  "));
             }
-            if (ToolTipMode == 0 && Item.Created != DateTime.MinValue)
+            if (Item.Created != DateTime.MinValue)
             {
                 sb.Append($"\n\n作成 {Item.Created:yyyy/MM/dd HH:mm:ss}\n更新 {Item.Updated:yyyy/MM/dd HH:mm:ss}");
             }
@@ -214,15 +209,12 @@ public sealed class NodeViewModel : INotifyPropertyChanged
             }
         };
         panel.Children.Add(image);
-        if (ToolTipMode == 0)
+        var text = Item.Title;
+        if (Item.Created != DateTime.MinValue)
         {
-            var text = Item.Title;
-            if (Item.Created != DateTime.MinValue)
-            {
-                text += $"\n作成 {Item.Created:yyyy/MM/dd HH:mm:ss}";
-            }
-            panel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = text });
+            text += $"\n作成 {Item.Created:yyyy/MM/dd HH:mm:ss}";
         }
+        panel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = text });
         return panel;
     }
 

@@ -253,7 +253,7 @@ internal sealed class SettingsWindow : Window
 
         private void Refresh()
         {
-            Text = Vk == 0 ? "" : new HotKeySpec(Mod, (int)Vk, false).ToString();
+            Text = Vk == 0 ? "" : new HotKeySpec(Mod, (int)Vk).ToString();
         }
     }
 
@@ -278,27 +278,19 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(Check("コピーした画像も履歴に記録する", () => e.RecordImage, v => e.RecordImage = v));
         p.Children.Add(Check("選択文字列を UI Automation で取得する (取得できないときはコピーキー)", () => e.SelectionByUia, v => e.SelectionByUia = v));
         p.Children.Add(Combo("トレイアイコンをクリックしたとき", new[] { "ポップアップを表示", "ストックモード切り替え" }, () => e.IconClickAction, v => e.IconClickAction = v));
-        p.Children.Add(Check("Word の貼り付け不具合に対応する", () => e.WordBug, v => e.WordBug = v));
         p.Children.Add(Check("データを保存しない (テスト用)", () => e.DontSave, v => e.DontSave = v));
         var startup = new CheckBox { Content = "Windows の起動時に Charu4 を起動する", IsChecked = IsStartupEnabled() };
         _apply.Add(() => SetStartup(startup.IsChecked == true));
         p.Children.Add(startup);
 
-        p.Children.Add(Section("タイマー・待ち時間"));
-        p.Children.Add(Row(
-            Number("クリップボード監視の再設定間隔", () => e.SelfDiagnosisTime, v => e.SelfDiagnosisTime = v, 0, 600000, "ms, 0 で無効"),
-            Number("ストックモードの貼り付け先監視間隔", () => e.ActiveTime, v => e.ActiveTime = v, 0, 60000, "ms")));
-        p.Children.Add(Row(
-            Number("選択文字列取得の再試行回数", () => e.CopyWaitCount, v => e.CopyWaitCount = v, 0, 100),
-            Number("貼り付けの再試行回数", () => e.PasteWaitCount, v => e.PasteWaitCount = v, 0, 100)));
+        p.Children.Add(Section("タイマー"));
+        p.Children.Add(Number("ストックモードの貼り付け先監視間隔", () => e.ActiveTime, v => e.ActiveTime = v, 0, 60000, "ms"));
 
         p.Children.Add(Section("データ・ログ"));
         p.Children.Add(Note($"データファイル: {_s.DataFile}\n設定ファイル: {_s.FilePath}"));
         p.Children.Add(Check("デバッグログを出力する", () => _s.Debug, v => _s.Debug = v));
         return p;
     }
-
-    private static readonly string[] DoubleTapItems = { "使わない (下のキー)", "Shift 2 度押し", "Ctrl 2 度押し", "Alt 2 度押し" };
 
     private UIElement BuildPopup()
     {
@@ -307,46 +299,16 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(Section("ホットキー"));
         p.Children.Add(Row(
             HotKey("ポップアップ", () => (pop.PopupKeyMod, pop.PopupKey), (m, v) => { pop.PopupKeyMod = m; pop.PopupKey = v; }),
-            Combo("修飾キー 2 度押し", DoubleTapItems, () => pop.PopupKeyDoubleClick, v => pop.PopupKeyDoubleClick = v),
-            Number("2 度押し判定", () => pop.DoubleClickPopupTime, v => pop.DoubleClickPopupTime = v, 50, 2000, "ms")));
-        p.Children.Add(Row(
-            HotKey("ストックモード切り替え", () => (pop.FifoKeyMod, pop.FifoKey), (m, v) => { pop.FifoKeyMod = m; pop.FifoKey = v; }),
-            Combo("修飾キー 2 度押し", DoubleTapItems, () => pop.FifoKeyDoubleClick, v => pop.FifoKeyDoubleClick = v),
-            Number("2 度押し判定", () => pop.DoubleClickFifoTime, v => pop.DoubleClickFifoTime = v, 50, 2000, "ms")));
+            HotKey("ストックモード切り替え", () => (pop.FifoKeyMod, pop.FifoKey), (m, v) => { pop.FifoKeyMod = m; pop.FifoKey = v; })));
         p.Children.Add(Note("入力欄をクリックしてキーを押すと設定されます (Back/Delete で解除)。"));
 
         p.Children.Add(Section("表示位置"));
         p.Children.Add(Combo("ポップアップの出現位置", new[] { "キャレット位置", "マウスカーソル位置", "画面左上", "画面右上", "画面中央", "画面左下", "画面右下" },
             () => (int)pop.Position, v => pop.Position = (PopupPosition)v));
-        p.Children.Add(Row(
-            Number("キャレット位置の補正 X", () => pop.CaretOffsetX, v => pop.CaretOffsetX = v, -2000, 2000, "px"),
-            Number("補正 Y", () => pop.CaretOffsetY, v => pop.CaretOffsetY = v, -2000, 2000, "px")));
-        p.Children.Add(Check("画面からはみ出さないように補正する", () => pop.ReviseOutOfDesktop, v => pop.ReviseOutOfDesktop = v));
 
         p.Children.Add(Section("ツリー"));
         p.Children.Add(Check("選択位置を保持する", () => pop.HoldSelect, v => pop.HoldSelect = v));
-        p.Children.Add(Check("フォルダの開閉状態を保持する", () => pop.HoldFolder, v => pop.HoldFolder = v));
-        p.Children.Add(Check("フォルダを開いたら他のフォルダを閉じる", () => pop.SingleExpand, v => pop.SingleExpand = v));
-        p.Children.Add(Check("ポップアップ表示中は IME をオフにする", () => pop.AutoImeOff, v => pop.AutoImeOff = v));
-
-        p.Children.Add(Section("文字を入力したとき"));
-        p.Children.Add(Check("その場で絞り込む (タイトル・本文のあいまい検索。オフにすると下のクイックアクセス)", () => pop.TypeToFilter, v => pop.TypeToFilter = v));
-        p.Children.Add(Section("クイックアクセス (タイトルの頭文字で選択)"));
-        p.Children.Add(Check("一定時間入力がなければ決定する", () => pop.QuickEnter, v => pop.QuickEnter = v));
-        p.Children.Add(Check("大文字・小文字を区別しない", () => pop.QuickIgnoreCase, v => pop.QuickIgnoreCase = v));
-        p.Children.Add(Number("確定までの時間", () => pop.QuickTime, v => pop.QuickTime = v, 50, 5000, "ms"));
-
-        p.Children.Add(Section("画面の隅にマウスを置いたらポップアップ"));
-        var corners = new[] { ("左上", 0x02), ("右上", 0x04), ("左下", 0x08), ("右下", 0x10) };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (name, bit) in corners)
-        {
-            row.Children.Add(Check(name, () => (pop.CornerPopup & bit) != 0, v => pop.CornerPopup = v ? pop.CornerPopup | bit : pop.CornerPopup & ~bit));
-        }
-        p.Children.Add(row);
-        p.Children.Add(Row(
-            Number("判定間隔", () => pop.CornerPopupTime, v => pop.CornerPopupTime = v, 50, 5000, "ms"),
-            Number("隅とみなす範囲", () => pop.CornerPopupPix, v => pop.CornerPopupPix = v, 0, 100, "px")));
+        p.Children.Add(Note("文字を入力すると、その場で絞り込みます (タイトル・本文のあいまい検索)。"));
         return p;
     }
 
@@ -355,26 +317,8 @@ internal sealed class SettingsWindow : Window
         var f = _s.Stock;
         var p = Panel();
         p.Children.Add(Note("ストックモード中はコピーした文字列がワンタイム項目として溜まり、貼り付けキーで順番に貼り付けられます。"));
-        p.Children.Add(Combo("貼り付ける順番", new[] { "順番を変えない (通常の貼り付け)", "先にコピーしたものから (FIFO)", "後にコピーしたものから (LIFO)" },
-            () => f.FifoMode, v => f.FifoMode = v));
+        p.Children.Add(Note("先にコピーしたものから順に貼り付け、すべて貼り付けるとストックモードを終了します。"));
         p.Children.Add(Check("同じ文字列を続けてコピーしたら記録しない", () => f.Duplication, v => f.Duplication = v));
-        p.Children.Add(Check("ワンタイム項目が無くなってもクリップボードを空にしない", () => f.NoClear, v => f.NoClear = v));
-        p.Children.Add(Check("ワンタイム項目が無くなったらストックモードを終了する", () => f.AllClearOff, v => f.AllClearOff = v));
-        p.Children.Add(Check("ストックモード終了時にワンタイム項目を消す", () => f.OffClear, v => f.OffClear = v));
-        p.Children.Add(Section("効果音"));
-        p.Children.Add(Check("コピー時に音を鳴らす", () => f.CopySound, v => f.CopySound = v));
-        p.Children.Add(Check("貼り付け時に音を鳴らす", () => f.PasteSound, v => f.PasteSound = v));
-        var wave = Text("WAVE ファイル", () => f.WaveFile, v => f.WaveFile = v);
-        var browse = new Button { Content = "参照...", VerticalAlignment = VerticalAlignment.Bottom };
-        browse.Click += (_, _) =>
-        {
-            var path = Win32Dialogs.OpenFile("WAVE ファイル (*.wav)|*.wav|すべてのファイル (*.*)|*.*", null, null, WindowHelper.Hwnd(this));
-            if (path is not null)
-            {
-                wave.Text = path;
-            }
-        };
-        p.Children.Add(Row(wave, browse));
         return p;
     }
 
@@ -406,9 +350,6 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(ColorRow("背景色", () => v.BackColor, x => v.BackColor = x));
         p.Children.Add(ColorRow("文字色", () => v.TextColor, x => v.TextColor = x));
         p.Children.Add(ColorRow("枠の色", () => v.BorderColor, x => v.BorderColor = x));
-
-        p.Children.Add(Section("ツールチップ"));
-        p.Children.Add(Combo("表示内容", new[] { "タイトル・内容・日時", "内容のみ", "表示しない" }, () => v.ToolTip, x => v.ToolTip = x));
         return p;
     }
 
@@ -434,7 +375,7 @@ internal sealed class SettingsWindow : Window
         return p;
     }
 
-    private static readonly string[] MethodItems = { "キー送信 (標準)", "キー送信 (Charu2Pro 互換)", "メッセージ送信" };
+    private static readonly string[] MethodItems = { "キー送信 (標準)", "メッセージ送信" };
     private static readonly string[] MatchItems = { "前方一致", "後方一致", "含む", "完全一致" };
 
     private UIElement BuildKeys()
@@ -455,7 +396,7 @@ internal sealed class SettingsWindow : Window
             list.Items.Clear();
             foreach (var a in items)
             {
-                list.Items.Add($"{a.Title}  ({MatchItems[Math.Clamp((int)a.Match, 0, 3)]})  貼り付け {new HotKeySpec(a.Key.PasteMod, (int)a.Key.PasteVk, false)}");
+                list.Items.Add($"{a.Title}  ({MatchItems[Math.Clamp((int)a.Match, 0, 3)]})  貼り付け {new HotKeySpec(a.Key.PasteMod, (int)a.Key.PasteVk)}");
             }
             list.SelectedIndex = Math.Min(select, items.Count - 1);
         }
@@ -547,7 +488,7 @@ internal sealed class SettingsWindow : Window
     private UIElement KeyEditor(CopyPasteKey key)
     {
         var p = new StackPanel { Spacing = 8 };
-        p.Children.Add(Combo("送信方法", MethodItems, () => (int)key.Method, v => key.Method = (KeySendMethod)v));
+        p.Children.Add(Combo("送信方法", MethodItems, () => key.Method == KeySendMethod.Message ? 1 : 0, v => key.Method = v == 1 ? KeySendMethod.Message : KeySendMethod.Event));
         p.Children.Add(Row(
             HotKey("コピーキー", () => (key.CopyMod, key.CopyVk), (m, v) => { key.CopyMod = m; key.CopyVk = v; }),
             HotKey("貼り付けキー", () => (key.PasteMod, key.PasteVk), (m, v) => { key.PasteMod = m; key.PasteVk = v; })));

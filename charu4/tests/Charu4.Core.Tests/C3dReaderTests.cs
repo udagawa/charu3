@@ -1,5 +1,6 @@
 using Charu4.Core.Data;
 using Charu4.Core.Storage;
+using Charu4.Migrate;
 
 namespace Charu4.Core.Tests;
 

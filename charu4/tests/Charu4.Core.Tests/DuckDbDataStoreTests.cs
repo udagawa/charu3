@@ -112,9 +112,8 @@ public class DuckDbDataStoreTests : IDisposable
     {
         var t = new DataTree();
         var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "count=10\nlock=yes" });
-        int rec = 0;
         var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
-        t.AddImageToHistoryFolders(png, "[画像] 1×1", ref rec);
+        t.AddImageToHistoryFolders(png, "[画像] 1×1");
         var store = new DuckDbDataStore(Path.Combine(_dir, "img.duckdb"));
         store.Save(t);
         var loaded = store.Load();
@@ -200,10 +199,9 @@ public class DuckDbDataStoreTests : IDisposable
     {
         var t = new DataTree();
         var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "count=10" });
-        int rec = 0;
-        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a", ref rec);
-        t.AddToHistoryFolders("text", "", ref rec);
-        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a2", ref rec);
+        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a");
+        t.AddToHistoryFolders("text");
+        t.AddImageToHistoryFolders(new byte[] { 1, 2 }, "a2");
         Assert.Equal(new[] { "a2", "text" }, h.Children.Select(c => c.Title));
     }
 }

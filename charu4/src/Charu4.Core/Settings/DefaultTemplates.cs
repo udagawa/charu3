@@ -26,17 +26,13 @@ public static class DefaultTemplates
     {
         "履歴数@R@Count=",
         "先頭に移動@F@Move=yes/no",
-        "履歴に付番する@R@Number=yes/no",
         "履歴タイプ@R@Lock=yes/no",
         "履歴を保存しない@R@ClearRec=yes/no",
         "マクロ@A@Macro=マクロ名",
         "貼り付け前キー@A@BeforKey=キー;回数;待ち",
         "貼り付け後キー@A@AfterKey=キー;回数;待ち",
         "ホットキー@A@HotKey=",
-        "階層履歴@R@ClassHistory=個数",
-        "タイトルの長さ@F@TitleLen=",
         "ダイレクトコピー@A@DirectCopyKey=",
-        "重複チェック@R@DuplicationCheck=",
         "重複を先頭へ移動しない@R@DuplicationMove=no",
     };
 }

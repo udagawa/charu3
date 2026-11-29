@@ -2,17 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Charu4.Core.Data;
 
-/// <summary>検索対象 (旧 SERCH_KIND_*)。</summary>
-public enum SearchKind { Title = 0, Text = 1, All = 2 }
-
-/// <summary>検索方法 (旧 SERCH_LOGIC_*)。</summary>
-public enum SearchLogic { And = 0, Or = 1 }
-
 /// <summary>ツリー操作 (旧 CCharu3Tree のデータ処理部分)。</summary>
 public sealed partial class DataTree
 {
     public const int DefaultTitleLength = 32;
-    public const string ClassHistoryFolderName = "階層履歴";
     public const string ImportFolderName = "インポート";
 
     // ================= 追加・削除・編集 =================
@@ -305,28 +298,8 @@ public sealed partial class DataTree
 
     // ================= ワンタイム / ストックモード =================
 
-    /// <summary>
-    /// ルート直下のワンタイム項目を取得 (旧 getOneTimeText)。
-    /// fifoMode=2 (LIFO) なら最初 (= 最新)、それ以外は最後 (= 最古)。
-    /// </summary>
-    public DataItem? GetOneTimeItem(int fifoMode)
-    {
-        DataItem? ret = null;
-        foreach (var it in Roots)
-        {
-            if (!it.IsOneTime)
-            {
-                continue;
-            }
-
-            ret = it;
-            if (fifoMode == 2)
-            {
-                break;
-            }
-        }
-        return ret;
-    }
+    /// <summary>ストックモードで次に貼り付けるワンタイム項目 (ルート直下の最後 = 最古。FIFO) (旧 getOneTimeText)。</summary>
+    public DataItem? GetOneTimeItem() => Roots.LastOrDefault(it => it.IsOneTime);
 
     /// <summary>ストックモードでコピーされたテキストをルート先頭にワンタイム項目として追加。</summary>
     public DataItem AddStock(string text) =>
@@ -334,42 +307,28 @@ public sealed partial class DataTree
 
     // ================= 履歴フォルダ =================
 
-    /// <summary>
-    /// クリップボードの内容を全履歴フォルダへ記録 (旧 addDataToRecordFolder)。
-    /// </summary>
-    /// <param name="text">新しいクリップボード文字列</param>
-    /// <param name="previousClip">直前のクリップボード文字列 (重複チェック用)</param>
-    /// <param name="recNumber">付番カウンタ (旧 RecNumber)。呼び出し後に更新される。</param>
     /// <summary>画像を履歴フォルダに追加 (I7)。png は PNG のバイト列、title は表示名 (例 "[画像] 800×600")。</summary>
-    public void AddImageToHistoryFolders(byte[] png, string title, ref int recNumber)
+    public void AddImageToHistoryFolders(byte[] png, string title)
     {
-        AddToHistoryFolders("", "", ref recNumber, png, title);
+        AddToHistoryFolders("", png, title);
     }
 
-    public void AddToHistoryFolders(string text, string previousClip, ref int recNumber, byte[]? image = null, string? imageTitle = null)
+    /// <summary>
+    /// クリップボードの内容を全履歴フォルダの先頭へ記録 (旧 addDataToRecordFolder)。
+    /// 同じ内容が既にあれば古いほうを消す (DuplicationMove=no で残す)。Count を超えた古い履歴は消す。
+    /// </summary>
+    public void AddToHistoryFolders(string text, byte[]? image = null, string? imageTitle = null)
     {
-        int number = recNumber;
-        int start = recNumber;
         foreach (var folder in All().Where(i => i.IsHistoryFolder).ToList())
         {
             var m = folder.Macro;
-            bool dupCheck = DataOptions.GetInt(m, DataOptions.DuplicationCheck) > 0;
-            if (dupCheck && image is null && previousClip == text)
-            {
-                continue;
-            }
-
-            if (start == number)
-            {
-                number++;
-            }
-
             var data = new DataItem
             {
                 Kind = DataOptions.GetInt(m, DataOptions.Lock) > 0 ? DataKind.Lock : DataKind.OneTime,
                 Data = text,
                 Image = image,
                 Icon = image is null ? IconKind.Default : IconKind.Image,
+                Title = imageTitle ?? MakeTitle(text),
             };
 
             // 同じ内容が既にあれば、それを消して先頭に追加し直す (ロック状態は引き継ぐ)
@@ -384,12 +343,7 @@ public sealed partial class DataTree
                     {
                         data.Kind = DataKind.Lock;
                     }
-                    var parent = dup.Parent;
                     Delete(dup);
-                    if (parent is not null && parent != folder && parent.Title == ClassHistoryFolderName && parent.Children.Count == 0)
-                    {
-                        Delete(parent);
-                    }
                 }
             }
             int count = DataOptions.GetInt(m, DataOptions.Count);
@@ -400,27 +354,8 @@ public sealed partial class DataTree
 
             int remain = count;
             DeleteExcessChildren(folder.Children, ref remain);
-
-            int titleLen = DataOptions.GetInt(m, DataOptions.TitleLen);
-            var title = imageTitle ?? (titleLen > 0 && titleLen < 256 ? MakeTitle(text, titleLen) : MakeTitle(text));
-            data.Title = title;
-            if (DataOptions.GetInt(m, DataOptions.Number) > 0)
-            {
-                data.Title = $"{start:00} : {title}";
-                if (number > count)
-                {
-                    number = 0;
-                }
-            }
-            int classCount = DataOptions.GetInt(m, DataOptions.ClassHistory);
-            if (classCount > 0)
-            {
-                ClassHistory(folder, classCount);
-            }
-
             Add(data, folder, asChild: true);
         }
-        recNumber = number;
     }
 
     /// <summary>
@@ -447,33 +382,6 @@ public sealed partial class DataTree
         }
     }
 
-    /// <summary>
-    /// 階層履歴 (旧 classHistoryFolder)。履歴フォルダ直下のデータが n 件以上になったら、
-    /// 最後のデータを「階層履歴」フォルダ (先頭のサブフォルダ、満杯なら新規作成) の先頭へ移す。
-    /// </summary>
-    private void ClassHistory(DataItem folder, int n)
-    {
-        int direct = folder.Children.Count(c => c.IsData);
-        if (direct < n)
-        {
-            return;
-        }
-
-        var firstFolder = folder.Children.FirstOrDefault(c => c.IsFolder);
-        if (firstFolder is null || CountData(firstFolder) >= n)
-        {
-            int idx = firstFolder is null ? folder.Children.Count : folder.Children.IndexOf(firstFolder);
-            var nf = new DataItem { Id = NewId(), Kind = DataKind.Folder, Title = ClassHistoryFolderName, Created = Clock(), Updated = Clock() };
-            Insert(nf, folder, idx);
-            firstFolder = nf;
-        }
-        var last = folder.Children.LastOrDefault(c => c.IsData);
-        if (last is not null)
-        {
-            Insert(last, firstFolder, 0);
-        }
-    }
-
     /// <summary>子孫のデータ数 (旧 getChildCount)。</summary>
     public static int CountData(DataItem folder, bool directOnly = false) =>
         directOnly ? folder.Children.Count(c => c.IsData) : Walk(folder.Children).Count(c => c.IsData);
@@ -492,7 +400,7 @@ public sealed partial class DataTree
     }
 
     private static readonly string[] DateTokens =
-        { "$Y", "$y", "$WG", "$WY", "$WH", "$WR", "$MM", "$M", "$D", "$ddd", "$dd", "$d", "$H", "$h", "$m", "$s", "$ampm", "$AMPM" };
+        { "$Y", "$y", "$WG", "$WY", "$MM", "$M", "$D", "$ddd", "$dd", "$d", "$H", "$h", "$m", "$s", "$ampm", "$AMPM" };
 
     /// <summary>本文の内容からアイコン種別を判定 (旧 decideIcon)。該当なしは Default。</summary>
     public static IconKind DecideIcon(string data)
@@ -584,81 +492,6 @@ public sealed partial class DataTree
             }
         }
         return Roots.FirstOrDefault();
-    }
-
-    /// <summary>
-    /// キーワード検索 (旧 serchItem)。start の次から一周して最初に一致した項目。
-    /// キーワードは空白 (全角含む) 区切り。本文検索には拡張マクロも含む。
-    /// </summary>
-    public DataItem? Search(SearchKind kind, SearchLogic logic, string key, DataItem? start)
-    {
-        var keys = key.Replace('　', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (keys.Length == 0)
-        {
-            keys = new[] { "" };
-        }
-
-        start ??= Roots.FirstOrDefault();
-        if (start is null)
-        {
-            return null;
-        }
-
-        bool Match(string target) => logic == SearchLogic.And
-            ? keys.All(k => target.Contains(k, StringComparison.Ordinal))
-            : keys.Any(k => target.Contains(k, StringComparison.Ordinal));
-
-        var it = TrueNext(start);
-        int guard = Count + 1;
-        while (it is not null && guard-- > 0)
-        {
-            if ((kind is SearchKind.Title or SearchKind.All) && Match(it.Title))
-            {
-                return it;
-            }
-
-            if ((kind is SearchKind.Text or SearchKind.All) && Match(it.Data + it.Macro))
-            {
-                return it;
-            }
-
-            if (it == start)
-            {
-                break;
-            }
-
-            it = TrueNext(it);
-        }
-        return null;
-    }
-
-    /// <summary>タイトル前方一致検索 (クイックアクセス, 旧 serchTitle)。</summary>
-    public DataItem? SearchTitlePrefix(DataItem? start, string prefix, bool ignoreCase)
-    {
-        start ??= Roots.FirstOrDefault();
-        if (start is null)
-        {
-            return null;
-        }
-
-        var cmp = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var it = TrueNext(start);
-        int guard = Count + 1;
-        while (it is not null && guard-- > 0)
-        {
-            if (it.Title.StartsWith(prefix, cmp))
-            {
-                return it;
-            }
-
-            if (it == start)
-            {
-                break;
-            }
-
-            it = TrueNext(it);
-        }
-        return null;
     }
 
     /// <summary>ルート直下までたどった最上位の祖先 (旧 serchMyRoots)。</summary>

@@ -65,6 +65,15 @@ public sealed class SamplePluginTests
     [InlineData("dateadd", "7", "", "2026/01/09")]
     [InlineData("dateadd", "-1,M月d日(ddd)", "", "1月1日(木)")]
     [InlineData("numbering", "", "a\r\nb\r\n", "1. a\r\n2. b")]
+    [InlineData("countText", "ab\r\nc", "", "5")]
+    [InlineData("addQuotation", "> ,a\nb", "", "> a\n> b")]
+    [InlineData("addQuotation", "noquote", "", "")]
+    [InlineData("addBR", "a\r\nb", "", "a<br>\r\nb")]
+    [InlineData("addBR", "a\nb", "", "a<br>\nb")]
+    [InlineData("seline", "2,a\r\nb\r\nc", "", "b")]
+    [InlineData("seline", "0,a\nb", "", "a")]
+    [InlineData("seline", "5,a\nb", "", "")]
+    [InlineData("seline", "x,a", "", "")]
     public void SampleResult(string name, string arg, string sel, string expected)
     {
         Assert.Equal(expected, Run(name, arg, sel));

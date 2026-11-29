@@ -321,31 +321,6 @@ internal static class Native
 
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hwnd);
-
-    // ---- フック ----
-    public const int WH_KEYBOARD_LL = 13;
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct KBDLLHOOKSTRUCT
-    {
-        public uint vkCode;
-        public uint scanCode;
-        public uint flags;
-        public uint time;
-        public nint dwExtraInfo;
-    }
-
-    public delegate nint LowLevelKeyboardProc(int nCode, nuint wParam, nint lParam);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern nint SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, nint hMod, uint dwThreadId);
-
-    [DllImport("user32.dll")]
-    public static extern bool UnhookWindowsHookEx(nint hhk);
-
-    [DllImport("user32.dll")]
-    public static extern nint CallNextHookEx(nint hhk, int nCode, nuint wParam, nint lParam);
-
     // ---- トレイ・メニュー ----
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_INFO = 0x10;
@@ -397,18 +372,6 @@ internal static class Native
 
     [DllImport("user32.dll")]
     public static extern int TrackPopupMenuEx(nint hMenu, uint uFlags, int x, int y, nint hwnd, nint lptpm);
-
-    // ---- サウンド・IME ----
-    public const uint SND_ASYNC = 0x0001, SND_FILENAME = 0x00020000, SND_NODEFAULT = 0x0002;
-
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-    public static extern bool PlaySound(string? pszSound, nint hmod, uint fdwSound);
-
-    [DllImport("imm32.dll")]
-    public static extern nint ImmGetDefaultIMEWnd(nint hWnd);
-
-    public const uint WM_IME_CONTROL = 0x0283;
-    public const nuint IMC_GETOPENSTATUS = 0x0005, IMC_SETOPENSTATUS = 0x0006;
 
     // ---- ウィンドウスタイル (ポップアップ用) ----
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;

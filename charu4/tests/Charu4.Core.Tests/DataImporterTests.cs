@@ -1,5 +1,6 @@
 using Charu4.Core.Data;
 using Charu4.Core.Storage;
+using Charu4.Migrate;
 
 namespace Charu4.Core.Tests;
 
@@ -20,14 +21,14 @@ public class DataImporterTests : IDisposable
             new FlatRecord(7, -1, DataKind.OneTime, IconKind.Default, "o", "O", "", t, t),
         }));
         var db = Path.Combine(_dir, "out.duckdb");
-        var s = DataImporter.Migrate(c3d, db, merge: false);
+        var s = DataImporter.Migrate(C3dReader.Read(c3d), db, merge: false);
         Assert.Equal(3, s.Total);
         Assert.Equal(1, s.SkippedOneTime);
 
         var tree = new DuckDbDataStore(db).Load();
         Assert.Equal(new[] { "F" }, tree.Roots.Select(r => r.Title));
 
-        DataImporter.Migrate(c3d, db, merge: true);
+        DataImporter.Migrate(C3dReader.Read(c3d), db, merge: true);
         tree = new DuckDbDataStore(db).Load();
         Assert.Equal(new[] { "F", "F" }, tree.Roots.Select(r => r.Title));
         Assert.Equal(4, tree.All().Select(i => i.Id).Distinct().Count());

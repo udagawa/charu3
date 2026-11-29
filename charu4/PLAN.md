@@ -7,9 +7,9 @@
 - ロジックは UI 非依存の `Charu4.Core` (net10.0) に分離し、Linux 上でも xUnit でテスト可能にする
 - Win32 依存 (ホットキー・クリップボード監視・キー送出・フォーカス・トレイ) は `Charu4.App` 内の `Interop` 層に集約
 - **データ保存は DuckDB** (`DuckDB.NET.Data.Full`)。既定ファイル `Charu4.duckdb`
-- 既存データ (`*.c3d` 1.0 SJIS / 1.1 UTF-16) は **移行ツール** で DuckDB へ取り込む (アプリからのインポートも可)
-- 文字コードはすべて UTF-8 (コード・DuckDB・設定 INI)。旧 cp932 の Charu3.ini は読み込み時のみ自動判別し、保存は UTF-8
-- 設定は `Charu3.ini` 互換キーの INI を継続 (既存 ini をそのまま読める)
+- 既存データ (`*.c3d` 1.0 SJIS / 1.1 UTF-16) と Charu3.ini は **移行ツール** (`charu4-migrate.exe`) だけで変換する (本体は移行処理を持たない。R21)
+- 文字コードはすべて UTF-8 (コード・DuckDB・設定 INI)。旧 cp932 の Charu3.ini は移行ツールが UTF-8 に変換する
+- 設定は `Charu3.ini` 互換キーの INI を継続 (削った設定のキーは読まない)
 - **C# マクロ**: データ本文に C# を書いてそのまま実行できる (Roslyn Scripting)。従来の `<charuMACRO>` も互換維持
 
 ## C# マクロ仕様 (案)
@@ -102,36 +102,48 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 
 ## 機能の削減案 (本体をシンプルにする)
 
-現状では不要だと思う機能の一覧。削るかどうかは項目ごとに判断する。
+現状では不要だと思う機能の一覧。R1〜R18 は削除済み、R19・R20 は残す。
 「互換」は Charu3 のデータ・設定から移行した人に影響があるもの (削る場合は移行時に置き換えるか、警告を出す)。
 
 ### 使われていない設定 (読み書きするだけで機能がない) — 削る
-- [ ] R1 `MultiUser` `FixToolTip` `Minimization` (その他)、`Transparent` `Semitransparent` (半透明)、`ResourceName` (アイコンスキン)、`ResetTree` `Scrollbar` (ビジュアル)
+- [x] R1 `MultiUser` `FixToolTip` `Minimization` (その他)、`Transparent` `Semitransparent` (半透明)、`ResourceName` (アイコンスキン)、`ResetTree` `Scrollbar` (ビジュアル)
 
 ### 他の機能と重複している — 削る
-- [ ] R2 クイックアクセス (先頭の文字で移動、`QuickEnter` `QuickIgnoreCase` `QuickTime`) → 入力で絞り込み (I8) と重複
-- [ ] R3 検索ダイアログ (F3 / Shift+F3、`SerchKind` `SerchLogic`) → 入力で絞り込みと重複
-- [ ] R4 拡張マクロ `DuplicationCheck` (直前と同じなら追加しない) → `DuplicationMove` (既定 yes) と重複
-- [ ] R5 和暦 `$WR` `$WH` → `$WG$WY` で足りる (互換: 既存データは移行時に置き換え)
-- [ ] R6 単純な組み込みプラグイン `countText` `addBR` `addQuotation` `sline`/`seline` → C# マクロ 1 行で書ける (互換: サンプル `.csx` にする)
-- [ ] R7 `convText` の使われていなさそうな変換 (16 進ダンプ・uudecode・quoted-printable・MIME ヘッダ・HTML の表変換・コメント削除など) → 改行・全角半角・カナ・タブ・Base64 程度に絞る
+- [x] R2 クイックアクセス (先頭の文字で移動、`QuickEnter` `QuickIgnoreCase` `QuickTime`) → 入力で絞り込み (I8) と重複
+- [x] R3 検索ダイアログ (F3 / Shift+F3、`SerchKind` `SerchLogic`) → 入力で絞り込みと重複
+- [x] R4 拡張マクロ `DuplicationCheck` (直前と同じなら追加しない) → `DuplicationMove` (既定 yes) と重複
+- [x] R5 和暦 `$WR` `$WH` → `$WG$WY` で足りる (互換: 既存データは移行時に置き換え)
+- [x] R6 単純な組み込みプラグイン `countText` `addBR` `addQuotation` `sline`/`seline` → C# マクロ 1 行で書ける (互換: サンプル `.csx` にする)
+- [x] R7 `convText` の使われていなさそうな変換 (16 進ダンプ・uudecode・quoted-printable・MIME ヘッダ・HTML の表変換・コメント削除など) → 改行・全角半角・カナ・タブ・Base64 程度に絞る
 
 ### 古い環境向け — 削る
-- [ ] R8 キー送信方法「Charu2Pro」(Charu2Pro 互換のキー送信)
-- [ ] R9 Word の貼り付け不具合対応 (`WordBug`)
-- [ ] R10 クリップボード監視の再設定タイマー (`SelfDiagnosisTime`) → `AddClipboardFormatListener` では監視が外れないので不要
-- [ ] R11 選択文字列取得 / 貼り付けの再試行回数 (`CopyWaitCount` `PasteWaitCount`) → UI Automation (I6) と待ち時間 (`CopyWait` `PasteWait`) で足りる
+- [x] R8 キー送信方法「Charu2Pro」(Charu2Pro 互換のキー送信)
+- [x] R9 Word の貼り付け不具合対応 (`WordBug`)
+- [x] R10 クリップボード監視の再設定タイマー (`SelfDiagnosisTime`) → `AddClipboardFormatListener` では監視が外れないので不要
+- [x] R11 選択文字列取得 / 貼り付けの再試行回数 (`CopyWaitCount` `PasteWaitCount`) → UI Automation (I6) と待ち時間 (`CopyWait` `PasteWait`) で足りる
 
-### 使う人が少なそう — 検討
-- [ ] R12 修飾キー 2 度押しでの呼び出し (`PopupKeyDoubleClick` 等) → 全キー入力を監視するキーボードフックが必要で、複雑・セキュリティ的にも重い
-- [ ] R13 デスクトップの隅で呼び出し (`CornerPopup` 等) → マウス位置をタイマーで監視している
-- [ ] R14 音 (`CopySound` `PasteSound` `WaveFile`)
-- [ ] R15 ストックモードの細かい設定 (`FifoMode` `NoClear` `AllClearOff` `OffClear`) → 動作を 1 つに決める
-- [ ] R16 拡張マクロ `ClassHistory` (階層履歴)、`Number` (通し番号)、`TitleLen`
-- [ ] R17 ツールチップの表示内容の切り替え (3 種類) → 1 種類に
-- [ ] R18 ポップアップの細かい設定 (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretOffsetX/Y` `AutoImeOff`)
-- [ ] R19 送信方法「メッセージ」(`WM_PASTE` 等の PostMessage) → キー送信で貼れないアプリ用。アプリごとのキー設定とあわせて要否を検討
-- [ ] R20 `$SHELL<>` `$RELATE<>` → C# マクロの `Shell()` `Open()` と重複 (互換: 既存データで使われている)
+### 使う人が少なそう — R12〜R18 は削った。R19・R20 は残す
+- [x] R12 修飾キー 2 度押しでの呼び出し (`PopupKeyDoubleClick` 等) → 全キー入力を監視するキーボードフックが必要で、複雑・セキュリティ的にも重い
+- [x] R13 デスクトップの隅で呼び出し (`CornerPopup` 等) → マウス位置をタイマーで監視している
+- [x] R14 音 (`CopySound` `PasteSound` `WaveFile`)
+- [x] R15 ストックモードの細かい設定 (`FifoMode` `NoClear` `AllClearOff` `OffClear`) → 動作を 1 つに決める
+- [x] R16 拡張マクロ `ClassHistory` (階層履歴)、`Number` (通し番号)、`TitleLen`
+- [x] R17 ツールチップの表示内容の切り替え (3 種類) → 1 種類に
+- [x] R18 ポップアップの細かい設定 (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretOffsetX/Y` `AutoImeOff`)
+- [ ] R19 送信方法「メッセージ」(`WM_PASTE` 等の PostMessage) → キー送信で貼れないアプリ用。**残す** (キーが届かないアプリの逃げ道)
+- [ ] R20 `$SHELL<>` `$RELATE<>` → C# マクロの `Shell()` `Open()` と重複 (互換: 既存データで使われている)。**残す** (移行したデータでよく使われている)
+
+### 削ったときに決めた動作
+- ストックモード: 先にコピーしたものから貼り付け (FIFO)。空ならクリップボードはそのまま。すべて貼り付けたら終了。終了時にワンタイム項目は消さない
+- ポップアップ: フォルダの開閉状態は保持、画面外は常に補正、キャレット位置の補正は X -20 / Y 0、文字入力は常に絞り込み、ツールチップはタイトル・本文・日時
+- 選択文字列のコピー待ちは CopyWait ごとに最大 6 回
+- convText は 111〜116・141/142・151〜156・171〜176・211・414・416 だけ残した。HtmlTextConverter は削除
+- countText / addBR / addQuotation / seline は `samples/plugins/*.csx` に (旧 DLL 名の呼び出しはそのまま .csx に解決される)
+- 和暦 `$WH` は削除、`$WR` は移行ツールで `$WY` に置き換え
+
+### 移行は移行ツールだけで行う
+- [x] R21 本体から Charu3 の移行処理を外す: 初回起動時の Charu3.ini 取り込み・.c3d の移行の提案・トレイメニューの取り込み・インポート / データファイル切り替えの .c3d 対応を削除。本体は .duckdb だけを扱う
+- [x] R22 `charu4-migrate --ini <Charu3.ini> [Charu4.ini]` で設定を変換。データ・設定とも、削った機能を使っていれば警告を出す (`src/Charu4.Migrate/Legacy.cs`)。`C3dReader` は Core から Migrate に移動
 
 ### 残す (参考)
 - 定型文・履歴・ストックモード・複数貼り付け・入力で絞り込み・画像の履歴・C# マクロ / プラグイン・項目ごとのホットキー・アプリごとのキー設定・`$SEL` `$CLIP`・キーマクロ

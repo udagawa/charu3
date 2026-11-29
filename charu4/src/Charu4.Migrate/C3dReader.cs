@@ -1,7 +1,7 @@
 using System.Text;
 using Charu4.Core.Data;
 
-namespace Charu4.Core.Storage;
+namespace Charu4.Migrate;
 
 /// <summary>
 /// 旧 Charu3 データファイル (*.c3d) の読み込み。

@@ -155,16 +155,23 @@ internal sealed class UiThread : IDisposable
     }
 }
 
-/// <summary>テスト用の Win32 EDIT コントロール (トップレベルウィンドウとして作る)。</summary>
+/// <summary>
+/// テスト用の Win32 EDIT コントロール。実際のアプリと同じく、トップレベルウィンドウの子として作る
+/// (トップレベルの EDIT は UI Automation ではウィンドウとして扱われ、TextPattern を持たない)。
+/// </summary>
 internal sealed class TestEdit : IDisposable
 {
     public UiThread Ui { get; } = new();
+    public nint Frame { get; }
     public nint Hwnd { get; }
 
     public TestEdit(bool visible)
     {
-        uint style = W.WS_OVERLAPPED | W.WS_CAPTION | W.ES_MULTILINE | W.ES_AUTOVSCROLL | (visible ? W.WS_VISIBLE : 0);
-        Hwnd = Ui.Invoke(() => W.CreateWindowExW(0, "EDIT", "", style, 100, 100, 400, 200, 0, 0, 0, 0));
+        uint frameStyle = W.WS_OVERLAPPED | W.WS_CAPTION | (visible ? W.WS_VISIBLE : 0);
+        Frame = Ui.Invoke(() => W.CreateWindowExW(0, "STATIC", "Charu4 Test", frameStyle, 100, 100, 420, 240, 0, 0, 0, 0));
+        Assert.NotEqual(0, Frame);
+        uint style = W.WS_CHILD | W.WS_VISIBLE | W.ES_MULTILINE | W.ES_AUTOVSCROLL;
+        Hwnd = Ui.Invoke(() => W.CreateWindowExW(0, "EDIT", "", style, 0, 0, 400, 200, Frame, 0, 0, 0));
         Assert.NotEqual(0, Hwnd);
     }
 
@@ -190,10 +197,11 @@ internal sealed class TestEdit : IDisposable
     {
         Ui.Invoke(() =>
         {
-            FocusInfo.ForceForeground(Hwnd);
+            FocusInfo.ForceForeground(Frame);
             W.SetFocus(Hwnd);
         });
-        Assert.True(WaitUntil(() => Native.GetForegroundWindow() == Hwnd), "テスト用ウィンドウを前面にできませんでした");
+        Assert.True(WaitUntil(() => Native.GetForegroundWindow() == Frame), "テスト用ウィンドウを前面にできませんでした");
+        Ui.Invoke(() => W.SetFocus(Hwnd));
     }
 
     /// <summary>条件が満たされるまで待つ (メッセージ処理は UI スレッドが行う)。</summary>
@@ -213,7 +221,7 @@ internal sealed class TestEdit : IDisposable
 
     public void Dispose()
     {
-        Ui.Invoke(() => W.DestroyWindow(Hwnd));
+        Ui.Invoke(() => W.DestroyWindow(Frame));
         Ui.Dispose();
     }
 }
@@ -221,7 +229,7 @@ internal sealed class TestEdit : IDisposable
 /// <summary>テストだけで使う Win32 API。</summary>
 internal static class W
 {
-    public const uint WS_OVERLAPPED = 0, WS_CAPTION = 0x00C00000, WS_VISIBLE = 0x10000000, ES_MULTILINE = 0x4, ES_AUTOVSCROLL = 0x40;
+    public const uint WS_OVERLAPPED = 0, WS_CAPTION = 0x00C00000, WS_VISIBLE = 0x10000000, WS_CHILD = 0x40000000, ES_MULTILINE = 0x4, ES_AUTOVSCROLL = 0x40;
     public const uint WM_SETTEXT = 0x000C, WM_GETTEXT = 0x000D, WM_GETTEXTLENGTH = 0x000E, WM_PASTE = 0x0302, EM_SETSEL = 0x00B1;
     public const uint PM_REMOVE = 1;
 
