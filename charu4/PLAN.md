@@ -92,6 +92,6 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [ ] I16 複数 PC での共有 (DuckDB は単一書き込み。OneDrive 共有で競合)
 
 ### 整理・配布
-- [ ] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
+- [x] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
 - [ ] I18 配布 (MSIX / インストーラー / GitHub Releases への zip 自動添付、自動更新)
 - [ ] I19 App 部分 (貼り付け・ホットキー) の自動テスト

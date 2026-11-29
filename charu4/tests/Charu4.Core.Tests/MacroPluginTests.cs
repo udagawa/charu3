@@ -58,7 +58,7 @@ public class MacroPluginTests : IDisposable
     [Fact]
     public void AllPlugins_AreDiscoveredByRegistry()
     {
-        foreach (var name in new[] { "input", "repDic", "convText", "seline", "sline", "URLencode", "countText", "addQuotation", "addBR", "test", "postMsg", "HostGet" })
+        foreach (var name in new[] { "input", "repDic", "convText", "seline", "sline", "URLencode", "countText", "addQuotation", "addBR", "postMsg" })
         {
             Assert.NotNull(PluginRegistry.FindMacro($".\\plugin\\{name}.dll"));
         }
@@ -130,7 +130,6 @@ public class MacroPluginTests : IDisposable
         Assert.Equal("", Run(new AddQuotationPlugin(), "noquote"));
         Assert.Equal("a<br>\r\nb", Run(new AddBrPlugin(), "a\r\nb"));
         Assert.Equal("a<br>\nb", Run(new AddBrPlugin(), "a\nb"));
-        Assert.Equal(TestPlugin.Result, Run(new TestPlugin(), "anything"));
     }
 
     [Fact]
@@ -144,12 +143,6 @@ public class MacroPluginTests : IDisposable
         Assert.Equal(2, host.Messages.Count);
         Assert.Equal((true, false, 0x10u, (nuint)0, (nint)(-1)), host.Messages[0]);
         Assert.Equal((false, true, 0x111u, (nuint)0x1A, (nint)0), host.Messages[1]);
-    }
-
-    [Fact]
-    public void HostGet_InvalidAddress_NotFound()
-    {
-        Assert.Equal(HostGetPlugin.NotFound, Run(new HostGetPlugin(), "not an address"));
     }
 
     [Fact]
@@ -188,18 +181,14 @@ public class MacroPluginTests : IDisposable
     }
 
     [Fact]
-    public void ConvText_KanjiCodes_RoundTrip()
+    public void ConvText_RemovedTypes_Warn()
     {
-        var jis = Conv(122, "aあｱb");
-        Assert.Equal("a\x1b$B$\"\x1b(I1\x1b(Bb", jis);
-        Assert.Equal("aあｱb", Conv(127, jis));
-        // EUC のバイト列は cp932 の文字列として保持する (旧版と同じ)。cp932 で表せるバイト並びなら往復できる
-        var euc = Conv(121, "あい");
-        Assert.Equal("､｢､､", euc);
-        Assert.Equal("あい", Conv(124, euc));
-        Assert.Equal("あい", Conv(127, Conv(125, euc)));
-        Assert.Equal("あい", Conv(124, Conv(128, Conv(122, "あい"))));
-        Assert.Equal("\a$\"\ba", Conv(123, "あa"));
+        foreach (var type in new[] { 121, 122, 128, 143, 161, 415 })
+        {
+            var host = new FakeHost();
+            Assert.Equal("", Run(new ConvTextPlugin(), $"{type},あい", host));
+            Assert.Contains("廃止", Assert.Single(host.Warnings));
+        }
     }
 
     [Fact]

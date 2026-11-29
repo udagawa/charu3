@@ -16,9 +16,7 @@ public sealed class ConvTextPlugin : IMacroPlugin
     public string Description =>
         "「変換タイプ,テキスト」の形式で指定し、テキストを変換します。変換タイプ (111〜416):\n" +
         "改行: 111=CRLF→LF 112=CRLF→CR 113=LF→CRLF 114=LF→CR 115=CR→CRLF 116=CR→LF\n" +
-        "漢字コード: 121=SJIS→EUC 122=SJIS→JIS 123=SJIS→JIS(07/08) 124=EUC→SJIS 125=EUC→JIS 126=EUC→JIS(07/08) " +
-        "127=JIS→SJIS 128=JIS→EUC 161=Windows→UNIX(SJIS→EUC,CR削除) 163=UNIX→Windows(EUC→SJIS,LF→CRLF)\n" +
-        "文字種: 141=英大文字→小文字 142=英小文字→大文字 143/144=罫線(変換なし) 151=半角→全角 152=全角→半角 " +
+        "文字種: 141=英大文字→小文字 142=英小文字→大文字 151=半角→全角 152=全角→半角 " +
         "153=半角カナ→全角カナ 154=全角カナ→半角カナ 155=ひらがな→カタカナ 156=カタカナ→ひらがな\n" +
         "タブ: 171/172/173=空白→タブ(幅2/4/8) 174/175/176=タブ→空白(幅2/4/8)\n" +
         "行・コード: 211=空行削除 212=16進文字列→テキスト 213=16進ダンプ 221=;コメント削除 231=C/C++コメント削除 232=//コメントを/* */に\n" +
@@ -26,7 +24,8 @@ public sealed class ConvTextPlugin : IMacroPlugin
         "321=HTML→テキスト 322=HTML→テキスト(<br>を改行) 325=テキスト→HTML(pre) 326=テキスト→HTML(表) " +
         "331=表→CSV 332=CSV→表 333=表→TSV 334=TSV→表 341=コメント削除 342=style属性/span/ruby/コメント削除 " +
         "351=リンク一覧HTML 352=画像一覧HTML 353=リンクURL 354=画像URL 355=リンクと画像のURL 356=画像URL(gif/jpg/png)\n" +
-        "エンコード: 411=uudecode 412=quoted-printableデコード 413=MIMEヘッダデコード 414=Base64デコード 415=SJIS→JIS 416=Base64エンコード\n" +
+        "エンコード: 411=uudecode 412=quoted-printableデコード 413=MIMEヘッダデコード 414=Base64デコード 416=Base64エンコード\n" +
+        "(漢字コード変換 121〜128・161・163・415 と罫線 143・144 は廃止しました)\n" +
         "例: $PLUG-IN<.\\plugin\\convText.dll,151,$SEL>$PLUG-IN → 選択文字列を全角に";
 
     public string Invoke(string argument, PluginContext context)
@@ -36,6 +35,11 @@ public sealed class ConvTextPlugin : IMacroPlugin
             return "";
         }
 
+        if (IsRemoved(type))
+        {
+            context.Host.Warn($"convText: 変換タイプ {type} (漢字コード・罫線) は廃止しました。");
+            return "";
+        }
         var result = Convert(type, text);
         if (result == null)
         {
@@ -77,6 +81,9 @@ public sealed class ConvTextPlugin : IMacroPlugin
         return text.Any(c => !char.IsWhiteSpace(c));
     }
 
+    /// <summary>Charu3 にあったが廃止した変換タイプ (SJIS/EUC/JIS の漢字コード変換と、何もしない罫線変換)。</summary>
+    public static bool IsRemoved(int type) => type is (>= 121 and <= 128) or 161 or 163 or 415 or 143 or 144;
+
     /// <summary>変換する。未対応の変換タイプなら null。</summary>
     public static string? Convert(int type, string text)
     {
@@ -89,25 +96,14 @@ public sealed class ConvTextPlugin : IMacroPlugin
             114 => text.Replace('\n', '\r'),
             115 => text.Replace("\r", "\r\n", StringComparison.Ordinal),
             116 => text.Replace('\r', '\n'),
-            121 => Bytes(text, JisCodeConverter.SjisToEuc),
-            122 or 415 => Bytes(text, b => JisCodeConverter.SjisToJis(b, JisCodeConverter.JisStyle.Escape)),
-            123 => Bytes(text, b => JisCodeConverter.SjisToJis(b, JisCodeConverter.JisStyle.BelBs)),
-            124 => Bytes(text, JisCodeConverter.EucToSjis),
-            125 => Bytes(text, b => JisCodeConverter.EucToJis(b, JisCodeConverter.JisStyle.Escape)),
-            126 => Bytes(text, b => JisCodeConverter.EucToJis(b, JisCodeConverter.JisStyle.BelBs)),
-            127 => Bytes(text, b => JisCodeConverter.JisToSjisOrEuc(b, false)),
-            128 => Bytes(text, b => JisCodeConverter.JisToSjisOrEuc(b, true)),
             141 => MapAscii(text, c => c is >= 'A' and <= 'Z' ? (char)(c + 0x20) : c),
             142 => MapAscii(text, c => c is >= 'a' and <= 'z' ? (char)(c - 0x20) : c),
-            143 or 144 => text,
             151 => KanaWidthConverter.ToZenkaku(text, true, true),
             152 => KanaWidthConverter.ToHankaku(text, true, true),
             153 => KanaWidthConverter.ToZenkaku(text, false, true),
             154 => KanaWidthConverter.ToHankaku(text, false, true),
             155 => KanaWidthConverter.HiraganaToKatakana(text),
             156 => KanaWidthConverter.KatakanaToHiragana(text),
-            161 => Bytes(text.Replace("\r", "", StringComparison.Ordinal), JisCodeConverter.SjisToEuc),
-            163 => Bytes(text, JisCodeConverter.EucToSjis).Replace("\n", "\r\n", StringComparison.Ordinal),
             171 => SpacesToTabs(text, 2),
             172 => SpacesToTabs(text, 4),
             173 => SpacesToTabs(text, 8),
@@ -143,12 +139,6 @@ public sealed class ConvTextPlugin : IMacroPlugin
             416 => System.Convert.ToBase64String(MacroPluginUtil.EncodeLegacy(text)),
             _ => null,
         };
-    }
-
-    /// <summary>cp932 のバイト列として変換し、結果も cp932 として文字列に戻す (旧版と同じ)。</summary>
-    private static string Bytes(string text, Func<byte[], byte[]> f)
-    {
-        return MacroPluginUtil.Ansi.GetString(f(MacroPluginUtil.Ansi.GetBytes(text)));
     }
 
     private static string MapAscii(string text, Func<char, char> f)
