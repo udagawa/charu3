@@ -195,6 +195,13 @@ public sealed class IniFile
         s?.RemoveAll(kv => kv.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     }
 
+    public void RemoveSection(string name)
+    {
+        _sections.RemoveAll(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public IEnumerable<string> SectionNames => _sections.Select(s => s.Name).ToList();
+
     public IEnumerable<KeyValuePair<string, string>> Section(string name) =>
         FindSection(name) ?? Enumerable.Empty<KeyValuePair<string, string>>();
 

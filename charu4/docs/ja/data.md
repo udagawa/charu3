@@ -62,7 +62,7 @@ Charu3 の `Number=` `TitleLen=` `ClassHistory=` (階層履歴) `DuplicationChec
 
 ワンタイム項目と、`ClearRec=yes` の履歴フォルダの中身は保存されません。
 
-使っているデータファイルの場所は `Charu4.ini` の `[Environment]` → `DataFile` に書かれます。`Charu4.ini` と同じフォルダ (またはその下) にあれば
+使っているデータファイルの場所は `Charu4.ini` の `[Data]` → `DataFile` に書かれます。`Charu4.ini` と同じフォルダ (またはその下) にあれば
 相対パスで書くので、フォルダごと移動・コピーしてもそのまま使えます。設定は `Charu4.ini` (UTF-8 のテキスト) のままなので、エディタで直接編集できます。
 
 ## インポート・エクスポート・バックアップ

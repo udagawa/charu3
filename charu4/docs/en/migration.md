@@ -19,6 +19,7 @@ charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
 Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.ini` (UTF-8). The output defaults to `Charu4.ini` in the same folder as the input;
 `--force` (`-y`) overwrites it without confirmation.
 
+- `Charu4.ini` uses Charu4's own format ([editing the settings file directly](settings.md#editing-the-settings-file-directly)). Charu4 reads only `Charu4.ini`, never `Charu3.ini`
 - If `DataFile` points to a `.c3d`, it is set to `Charu4.duckdb` in the folder of `Charu4.ini`, and a hint to convert the data is printed
 - Put `Charu4.ini` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\` ([where settings are stored](getting-started.md#where-settings-and-data-are-stored))
 

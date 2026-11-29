@@ -1,18 +1,18 @@
+using Charu4.Core.Macro;
 using Charu4.Core.Storage;
 
 namespace Charu4.Core.Settings;
 
 /// <summary>
-/// 全設定 (旧 CInit)。セクション/キー名は Charu3.ini と互換。
+/// 全設定 (旧 CInit)。Charu4.ini (UTF-8) に保存する。書式は Charu4 独自で、Charu3.ini は移行ツールで変換する。
 /// </summary>
 public sealed class Charu4Settings
 {
     public const string IniFileName = "Charu4.ini";
     public const string BuiltinMacroName = "Charu3Data1.0";
 
-    const string SecEnv = "Environment", SecWindow = "Windows",
-        SecEtc = "EtcSetting", SecPopup = "PouupSetting", SecFifo = "FifoSetting",
-        SecVisual = "VisualSetting", SecKey = "KeySetting", SecMacro = "MacroTemplate";
+    const string SecGeneral = "General", SecData = "Data", SecPopup = "Popup", SecStock = "Stock",
+        SecVisual = "Visual", SecKeys = "Keys", SecTemplates = "Templates";
 
     public string? FilePath { get; set; }
 
@@ -54,53 +54,16 @@ public sealed class Charu4Settings
         bool B(string sec, string key, bool def) => ini.GetInt(sec, key, def ? 1 : 0) != 0;
 
         var e = s.Etc;
-        e.ToClipboard = B(SecEtc, "ToClipBord", e.ToClipboard);
-        e.RecordImage = B(SecEtc, "RecordImage", e.RecordImage);
-        e.SelectionByUia = B(SecEtc, "SelectionByUIA", e.SelectionByUia);
-        e.IconClickAction = ini.GetInt(SecEtc, "IconClickAct", e.IconClickAction);
-        e.ActiveTime = ini.GetInt(SecEtc, "ActiveTime", e.ActiveTime);
-        e.DontSave = B(SecEtc, "DontSave", e.DontSave);
+        e.ToClipboard = B(SecGeneral, "ToClipboard", e.ToClipboard);
+        e.RecordImage = B(SecGeneral, "RecordImage", e.RecordImage);
+        e.SelectionByUia = B(SecGeneral, "SelectionByUIA", e.SelectionByUia);
+        e.IconClickAction = ini.GetInt(SecGeneral, "TrayClick", e.IconClickAction);
+        e.ActiveTime = ini.GetInt(SecGeneral, "StockWatchMs", e.ActiveTime);
+        e.DontSave = B(SecGeneral, "DontSave", e.DontSave);
+        s.Debug = B(SecGeneral, "Debug", s.Debug);
+        s.LogFileName = ini.GetString(SecGeneral, "LogFile", s.LogFileName);
 
-        var p = s.Popup;
-        p.HoldSelect = B(SecPopup, "HoldSelect", p.HoldSelect);
-        p.PopupKey = (uint)ini.GetInt(SecPopup, "PopupKey", (int)p.PopupKey);
-        p.PopupKeyMod = (HotKeyModifiers)ini.GetInt(SecPopup, "PopupKeyM", (int)p.PopupKeyMod);
-        p.FifoKey = (uint)ini.GetInt(SecPopup, "FifoKey", (int)p.FifoKey);
-        p.FifoKeyMod = (HotKeyModifiers)ini.GetInt(SecPopup, "FifoKeyM", (int)p.FifoKeyMod);
-        p.Position = (PopupPosition)ini.GetInt(SecPopup, "PopupPos", (int)p.Position);
-
-        var f = s.Stock;
-        f.Duplication = B(SecFifo, "Duplication", f.Duplication);
-
-        var v = s.Visual;
-        v.FontName = ini.GetString(SecVisual, "FontName", v.FontName);
-        if (v.FontName == "ＭＳ Ｐゴシック")
-        {
-            v.FontName = "Yu Gothic UI"; // 旧既定値は新既定へ
-        }
-
-        v.FontSize = ini.GetInt(SecVisual, "FontSize", v.FontSize);
-        v.BorderColor = ini.GetInt(SecVisual, "BorderColor", v.BorderColor);
-        v.BackColor = ini.GetInt(SecVisual, "BackColor", v.BackColor);
-        v.TextColor = ini.GetInt(SecVisual, "TextColor", v.TextColor);
-
-        var k = s.Keys;
-        k.Default = ReadKey(ini, "", k.Default, isDefault: true);
-        k.HistoryLimit = ini.GetInt(SecKey, "HistoryLimit", k.HistoryLimit);
-        int n = ini.GetInt(SecKey, "KeySetCount", 0);
-        for (int i = 0; i < n; i++)
-        {
-            var a = new AppKeySetting
-            {
-                Title = ini.GetString(SecKey, $"KeySetTitle_{i}", ""),
-                Match = (TitleMatch)ini.GetInt(SecKey, $"KeySetMatch_{i}", 0),
-                HistoryLimit = ini.GetInt(SecKey, $"HistoryLimit_{i}", -1),
-            };
-            a.Key = ReadKey(ini, $"_{i}", a.Key, isDefault: false);
-            k.AppKeys.Add(a);
-        }
-
-        s.DataFile = ini.GetString(SecEnv, "DataFile", "");
+        s.DataFile = ini.GetString(SecData, "DataFile", "");
         if (s.DataFile.Length == 0)
         {
             s.DataFile = Path.Combine(defaultDataDir, DuckDbDataStore.DefaultFileName);
@@ -110,52 +73,104 @@ public sealed class Charu4Settings
             // 相対パスは ini のフォルダ基準 (I15)
             s.DataFile = Path.GetFullPath(Path.Combine(defaultDataDir, s.DataFile));
         }
-        s.MacroPlugin = ini.GetString(SecEnv, "MacroPlugin", s.MacroPlugin);
-        s.SelectId = ini.GetInt(SecEnv, "SelectID", s.SelectId);
-        s.TreeId = ini.GetInt(SecEnv, "TreeID", s.TreeId);
-        s.ToolTipDelay = ini.GetInt(SecEnv, "ToolTipDelay", s.ToolTipDelay);
-        s.Debug = B(SecEnv, "Debug", s.Debug);
-        s.LogFileName = ini.GetString(SecEnv, "LogfileName", s.LogFileName);
+        s.MacroPlugin = ini.GetString(SecData, "Macro", s.MacroPlugin);
+        s.SelectId = ini.GetInt(SecData, "SelectId", s.SelectId);
+        s.TreeId = ini.GetInt(SecData, "TreeId", s.TreeId);
 
-        s.PopupWidth = ini.GetInt(SecWindow, "PopupSizeX", s.PopupWidth);
-        s.PopupHeight = ini.GetInt(SecWindow, "PopupSizeY", s.PopupHeight);
+        var p = s.Popup;
+        (p.PopupKeyMod, p.PopupKey) = ReadHotKey(ini, SecPopup, "HotKey", p.PopupKeyMod, p.PopupKey);
+        (p.FifoKeyMod, p.FifoKey) = ReadHotKey(ini, SecPopup, "StockKey", p.FifoKeyMod, p.FifoKey);
+        p.Position = (PopupPosition)ini.GetInt(SecPopup, "Position", (int)p.Position);
+        p.HoldSelect = B(SecPopup, "HoldSelect", p.HoldSelect);
+        s.PopupWidth = ini.GetInt(SecPopup, "Width", s.PopupWidth);
+        s.PopupHeight = ini.GetInt(SecPopup, "Height", s.PopupHeight);
+        s.ToolTipDelay = ini.GetInt(SecPopup, "ToolTipDelay", s.ToolTipDelay);
 
+        s.Stock.Duplication = B(SecStock, "SkipDuplicate", s.Stock.Duplication);
 
-        s.MacroTemplates = ReadTemplates(ini, "Macro_", DefaultTemplates.Macro);
-        s.DataMacroTemplates = ReadTemplates(ini, "DataMacro_", DefaultTemplates.DataMacro);
+        var v = s.Visual;
+        v.FontName = ini.GetString(SecVisual, "Font", v.FontName);
+        v.FontSize = ini.GetInt(SecVisual, "FontSize", v.FontSize);
+        v.BorderColor = ReadColor(ini, "BorderColor", v.BorderColor);
+        v.BackColor = ReadColor(ini, "BackColor", v.BackColor);
+        v.TextColor = ReadColor(ini, "TextColor", v.TextColor);
+
+        var k = s.Keys;
+        k.Default = ReadKey(ini, SecKeys, k.Default);
+        k.HistoryLimit = ini.GetInt(SecKeys, "HistoryLimit", k.HistoryLimit);
+        for (int i = 1; ini.SectionNames.Any(n => n.Equals(AppSection(i), StringComparison.OrdinalIgnoreCase)); i++)
+        {
+            var sec = AppSection(i);
+            var a = new AppKeySetting
+            {
+                Title = ini.GetString(sec, "Title", ""),
+                Match = ParseMatch(ini.GetString(sec, "Match", "")),
+                HistoryLimit = ini.GetInt(sec, "HistoryLimit", -1),
+            };
+            a.Key = ReadKey(ini, sec, a.Key);
+            k.AppKeys.Add(a);
+        }
+
+        s.MacroTemplates = ReadTemplates(ini, "Macro", DefaultTemplates.Macro);
+        s.DataMacroTemplates = ReadTemplates(ini, "DataMacro", DefaultTemplates.DataMacro);
         return s;
     }
 
-    private static CopyPasteKey ReadKey(IniFile ini, string suffix, CopyPasteKey def, bool isDefault)
+    private static string AppSection(int i) => $"App{i}";
+
+    private static readonly string[] MatchNames = { "Forward", "Backward", "Include", "Phrase" };
+
+    private static TitleMatch ParseMatch(string s)
+    {
+        int i = Array.FindIndex(MatchNames, n => n.Equals(s.Trim(), StringComparison.OrdinalIgnoreCase));
+        return i >= 0 ? (TitleMatch)i : TitleMatch.Include;
+    }
+
+    /// <summary>ホットキーは "Ctrl+Shift+F1" のような文字列で書く。空ならなし。</summary>
+    private static (HotKeyModifiers, uint) ReadHotKey(IniFile ini, string sec, string key, HotKeyModifiers defMod, uint defVk)
+    {
+        var text = ini.Get(sec, key);
+        if (text is null)
+        {
+            return (defMod, defVk);
+        }
+        var spec = HotKeySpec.Parse(text);
+        return (spec.Modifiers, (uint)spec.Vk);
+    }
+
+    private static string HotKeyText(HotKeyModifiers mod, uint vk) => vk == 0 ? "" : new HotKeySpec(mod, (int)vk).ToString();
+
+    /// <summary>色は "#RRGGBB"。</summary>
+    private static int ReadColor(IniFile ini, string key, int def)
+    {
+        var t = ini.GetString(SecVisual, key, "").Trim().TrimStart('#');
+        return t.Length == 6 && int.TryParse(t, System.Globalization.NumberStyles.HexNumber, null, out var c) ? c : def;
+    }
+
+    private static string ColorText(int c) => $"#{c & 0xffffff:X6}";
+
+    private static CopyPasteKey ReadKey(IniFile ini, string sec, CopyPasteKey def)
     {
         var k = def.Clone();
-        if (isDefault)
-        {
-            k.Method = ToMethod(ini.GetInt(SecKey, "isMessage", (int)k.Method));
-            k.PasteMod = (HotKeyModifiers)ini.GetInt(SecKey, "ModPaste", (int)k.PasteMod);
-            k.PasteVk = (uint)ini.GetInt(SecKey, "VKPaste", (int)k.PasteVk);
-            k.CopyMod = (HotKeyModifiers)ini.GetInt(SecKey, "ModCopy", (int)k.CopyMod);
-            k.CopyVk = (uint)ini.GetInt(SecKey, "VkCopy", (int)k.CopyVk);
-            k.CopyWait = ini.GetInt(SecKey, "CopyWait", k.CopyWait);
-            k.PasteWait = ini.GetInt(SecKey, "PasteWait", k.PasteWait);
-        }
-        else
-        {
-            var codes = ini.GetString(SecKey, $"KeySetCode{suffix}", "").Split(',');
-            if (codes.Length == 4 && codes.All(c => uint.TryParse(c.Trim(), out _)))
-            {
-                k.CopyMod = (HotKeyModifiers)uint.Parse(codes[0]);
-                k.CopyVk = uint.Parse(codes[1]);
-                k.PasteMod = (HotKeyModifiers)uint.Parse(codes[2]);
-                k.PasteVk = uint.Parse(codes[3]);
-            }
-            k.CopyWait = ini.GetInt(SecKey, $"KeyCopyWait{suffix}", k.CopyWait);
-            k.PasteWait = ini.GetInt(SecKey, $"KeyPasteWait{suffix}", k.PasteWait);
-            k.Method = ToMethod(ini.GetInt(SecKey, $"KeyMessage{suffix}", (int)k.Method));
-        }
-        k.CopyMessage = WindowsMessage.Parse(ini.GetString(SecKey, $"CopyMessage{suffix}", "301,0,0"), k.CopyMessage);
-        k.PasteMessage = WindowsMessage.Parse(ini.GetString(SecKey, $"PasteMessage{suffix}", "302,0,0"), k.PasteMessage);
+        k.Method = ini.GetString(sec, "Method", "").Trim().Equals("Message", StringComparison.OrdinalIgnoreCase) ? KeySendMethod.Message : KeySendMethod.Event;
+        (k.CopyMod, k.CopyVk) = ReadHotKey(ini, sec, "Copy", k.CopyMod, k.CopyVk);
+        (k.PasteMod, k.PasteVk) = ReadHotKey(ini, sec, "Paste", k.PasteMod, k.PasteVk);
+        k.CopyWait = ini.GetInt(sec, "CopyWait", k.CopyWait);
+        k.PasteWait = ini.GetInt(sec, "PasteWait", k.PasteWait);
+        k.CopyMessage = WindowsMessage.Parse(ini.GetString(sec, "CopyMessage", ""), k.CopyMessage);
+        k.PasteMessage = WindowsMessage.Parse(ini.GetString(sec, "PasteMessage", ""), k.PasteMessage);
         return k;
+    }
+
+    private static void WriteKey(IniFile ini, string sec, CopyPasteKey k)
+    {
+        ini.Set(sec, "Method", k.Method == KeySendMethod.Message ? "Message" : "Key");
+        ini.Set(sec, "Copy", HotKeyText(k.CopyMod, k.CopyVk));
+        ini.Set(sec, "Paste", HotKeyText(k.PasteMod, k.PasteVk));
+        ini.Set(sec, "CopyWait", k.CopyWait);
+        ini.Set(sec, "PasteWait", k.PasteWait);
+        ini.Set(sec, "CopyMessage", k.CopyMessage.ToString());
+        ini.Set(sec, "PasteMessage", k.PasteMessage.ToString());
     }
 
     private static List<MacroTemplate> ReadTemplates(IniFile ini, string prefix, IReadOnlyList<string> defaults)
@@ -163,7 +178,7 @@ public sealed class Charu4Settings
         var list = new List<MacroTemplate>();
         for (int i = 1; i <= 99; i++)
         {
-            var raw = ini.Get(SecMacro, $"{prefix}{i:00}");
+            var raw = ini.Get(SecTemplates, $"{prefix}{i:00}");
             if (string.IsNullOrEmpty(raw))
             {
                 if (i <= defaults.Count)
@@ -182,9 +197,6 @@ public sealed class Charu4Settings
         }
         return list;
     }
-
-    /// <summary>送信方法。廃止した Charu2Pro 互換 (1) はキー送信として扱う。</summary>
-    private static KeySendMethod ToMethod(int v) => v == (int)KeySendMethod.Message ? KeySendMethod.Message : KeySendMethod.Event;
 
     /// <summary>設定画面の編集用に複製する (キャンセル時に元へ影響しないように)。</summary>
     public Charu4Settings Clone()
@@ -211,97 +223,69 @@ public sealed class Charu4Settings
     {
         static int I(bool b) => b ? 1 : 0;
         var e = Etc;
-        ini.Set(SecEtc, "ToClipBord", I(e.ToClipboard));
-        ini.Set(SecEtc, "RecordImage", I(e.RecordImage));
-        ini.Set(SecEtc, "SelectionByUIA", I(e.SelectionByUia));
-        ini.Set(SecEtc, "IconClickAct", e.IconClickAction);
-        ini.Set(SecEtc, "ActiveTime", e.ActiveTime);
-        ini.Set(SecEtc, "DontSave", I(e.DontSave));
+        ini.Set(SecGeneral, "ToClipboard", I(e.ToClipboard));
+        ini.Set(SecGeneral, "RecordImage", I(e.RecordImage));
+        ini.Set(SecGeneral, "SelectionByUIA", I(e.SelectionByUia));
+        ini.Set(SecGeneral, "TrayClick", e.IconClickAction);
+        ini.Set(SecGeneral, "StockWatchMs", e.ActiveTime);
+        ini.Set(SecGeneral, "DontSave", I(e.DontSave));
 
         var p = Popup;
+        ini.Set(SecPopup, "HotKey", HotKeyText(p.PopupKeyMod, p.PopupKey));
+        ini.Set(SecPopup, "StockKey", HotKeyText(p.FifoKeyMod, p.FifoKey));
+        ini.Set(SecPopup, "Position", (int)p.Position);
         ini.Set(SecPopup, "HoldSelect", I(p.HoldSelect));
-        ini.Set(SecPopup, "PopupKey", (int)p.PopupKey);
-        ini.Set(SecPopup, "PopupKeyM", (int)p.PopupKeyMod);
-        ini.Set(SecPopup, "FifoKey", (int)p.FifoKey);
-        ini.Set(SecPopup, "FifoKeyM", (int)p.FifoKeyMod);
-        ini.Set(SecPopup, "PopupPos", (int)p.Position);
 
-        var f = Stock;
-        ini.Set(SecFifo, "Duplication", I(f.Duplication));
+        ini.Set(SecStock, "SkipDuplicate", I(Stock.Duplication));
 
         var v = Visual;
-        ini.Set(SecVisual, "FontName", v.FontName);
+        ini.Set(SecVisual, "Font", v.FontName);
         ini.Set(SecVisual, "FontSize", v.FontSize);
-        ini.Set(SecVisual, "BorderColor", v.BorderColor);
-        ini.Set(SecVisual, "BackColor", v.BackColor);
-        ini.Set(SecVisual, "TextColor", v.TextColor);
+        ini.Set(SecVisual, "BorderColor", ColorText(v.BorderColor));
+        ini.Set(SecVisual, "BackColor", ColorText(v.BackColor));
+        ini.Set(SecVisual, "TextColor", ColorText(v.TextColor));
 
-        var k = Keys;
-        var d = k.Default;
-        ini.Set(SecKey, "isMessage", (int)d.Method);
-        ini.Set(SecKey, "ModPaste", (int)d.PasteMod);
-        ini.Set(SecKey, "VKPaste", (int)d.PasteVk);
-        ini.Set(SecKey, "ModCopy", (int)d.CopyMod);
-        ini.Set(SecKey, "VkCopy", (int)d.CopyVk);
-        ini.Set(SecKey, "CopyWait", d.CopyWait);
-        ini.Set(SecKey, "PasteWait", d.PasteWait);
-        ini.Set(SecKey, "CopyMessage", d.CopyMessage.ToString());
-        ini.Set(SecKey, "PasteMessage", d.PasteMessage.ToString());
-        ini.Set(SecKey, "HistoryLimit", k.HistoryLimit);
-        int old = ini.GetInt(SecKey, "KeySetCount", 0);
-        for (int i = k.AppKeys.Count; i < old; i++)
+        WriteKey(ini, SecKeys, Keys.Default);
+        ini.Set(SecKeys, "HistoryLimit", Keys.HistoryLimit);
+        foreach (var name in ini.SectionNames.Where(n => n.StartsWith("App", StringComparison.OrdinalIgnoreCase) && int.TryParse(n[3..], out _)))
         {
-            foreach (var name in new[] { "KeySetTitle_", "KeySetMatch_", "KeySetCode_", "KeyCopyWait_", "KeyPasteWait_", "KeyMessage_", "CopyMessage_", "PasteMessage_", "HistoryLimit_" })
-            {
-                ini.RemoveKey(SecKey, name + i);
-            }
+            ini.RemoveSection(name);
         }
-
-        ini.Set(SecKey, "KeySetCount", k.AppKeys.Count);
-        for (int i = 0; i < k.AppKeys.Count; i++)
+        for (int i = 0; i < Keys.AppKeys.Count; i++)
         {
-            var a = k.AppKeys[i];
-            ini.Set(SecKey, $"KeySetTitle_{i}", a.Title);
-            ini.Set(SecKey, $"KeySetMatch_{i}", (int)a.Match);
-            ini.Set(SecKey, $"KeySetCode_{i}", $"{(uint)a.Key.CopyMod},{a.Key.CopyVk},{(uint)a.Key.PasteMod},{a.Key.PasteVk}");
-            ini.Set(SecKey, $"KeyCopyWait_{i}", a.Key.CopyWait);
-            ini.Set(SecKey, $"KeyPasteWait_{i}", a.Key.PasteWait);
-            ini.Set(SecKey, $"KeyMessage_{i}", (int)a.Key.Method);
-            ini.Set(SecKey, $"CopyMessage_{i}", a.Key.CopyMessage.ToString());
-            ini.Set(SecKey, $"PasteMessage_{i}", a.Key.PasteMessage.ToString());
-            ini.Set(SecKey, $"HistoryLimit_{i}", a.HistoryLimit);
+            var a = Keys.AppKeys[i];
+            var sec = AppSection(i + 1);
+            ini.Set(sec, "Title", a.Title);
+            ini.Set(sec, "Match", MatchNames[Math.Clamp((int)a.Match, 0, MatchNames.Length - 1)]);
+            WriteKey(ini, sec, a.Key);
+            ini.Set(sec, "HistoryLimit", a.HistoryLimit);
         }
 
         WriteEnv(ini);
 
-        for (int i = 0; i < 99; i++)
-        {
-            ini.RemoveKey(SecMacro, $"Macro_{i + 1:00}");
-            ini.RemoveKey(SecMacro, $"DataMacro_{i + 1:00}");
-        }
+        ini.RemoveSection(SecTemplates);
         for (int i = 0; i < MacroTemplates.Count; i++)
         {
-            ini.Set(SecMacro, $"Macro_{i + 1:00}", MacroTemplates[i].ToString());
+            ini.Set(SecTemplates, $"Macro{i + 1:00}", MacroTemplates[i].ToString());
         }
-
         for (int i = 0; i < DataMacroTemplates.Count; i++)
         {
-            ini.Set(SecMacro, $"DataMacro_{i + 1:00}", DataMacroTemplates[i].ToString());
+            ini.Set(SecTemplates, $"DataMacro{i + 1:00}", DataMacroTemplates[i].ToString());
         }
     }
 
-    /// <summary>環境情報 (データファイル・選択位置・ウィンドウサイズ・検索) のみ書き込み。</summary>
+    /// <summary>実行中に変わる情報 (データファイル・選択位置・ポップアップの大きさなど) のみ書き込み。</summary>
     public void WriteEnv(IniFile ini)
     {
-        ini.Set(SecEnv, "DataFile", ToIniPath(DataFile));
-        ini.Set(SecEnv, "MacroPlugin", MacroPlugin);
-        ini.Set(SecEnv, "SelectID", SelectId);
-        ini.Set(SecEnv, "TreeID", TreeId);
-        ini.Set(SecEnv, "ToolTipDelay", ToolTipDelay);
-        ini.Set(SecEnv, "Debug", Debug ? 1 : 0);
-        ini.Set(SecEnv, "LogfileName", LogFileName);
-        ini.Set(SecWindow, "PopupSizeX", PopupWidth);
-        ini.Set(SecWindow, "PopupSizeY", PopupHeight);
+        ini.Set(SecGeneral, "Debug", Debug ? 1 : 0);
+        ini.Set(SecGeneral, "LogFile", LogFileName);
+        ini.Set(SecData, "DataFile", ToIniPath(DataFile));
+        ini.Set(SecData, "Macro", MacroPlugin);
+        ini.Set(SecData, "SelectId", SelectId);
+        ini.Set(SecData, "TreeId", TreeId);
+        ini.Set(SecPopup, "Width", PopupWidth);
+        ini.Set(SecPopup, "Height", PopupHeight);
+        ini.Set(SecPopup, "ToolTipDelay", ToolTipDelay);
     }
 
     /// <summary>絶対パスか (テストを Windows 以外でも通すため、ドライブレター・UNC も絶対とみなす)。</summary>

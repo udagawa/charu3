@@ -115,7 +115,17 @@ public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk)
         var vkName = s[(plus + 1)..].Trim();
         var head = s[..plus];
         // "ctrl++" のように '+' キー自体を指定した場合
-        if (vkName.Length == 0 && head.EndsWith('+')) { vkName = "NUM+"; head = head[..^1]; }
+        if (vkName.Length == 0 && head.EndsWith('+'))
+        {
+            vkName = "NUM+";
+            head = head[..^1];
+        }
+        else if (vkName.Length == 0 && head.EndsWith("NUM", StringComparison.Ordinal))
+        {
+            // "Ctrl+NUM+" (テンキーの +)
+            vkName = "NUM+";
+            head = head[..^3];
+        }
         var m = HotKeyModifiers.None;
         if (head.Contains("SHIFT"))
         {

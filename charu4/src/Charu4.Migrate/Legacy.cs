@@ -100,7 +100,7 @@ public static class Legacy
         var warnings = new List<string>();
         var ini = IniFile.Load(charu3Ini);
         var dir = Path.GetDirectoryName(Path.GetFullPath(charu4Ini)) ?? ".";
-        var s = Charu4Settings.FromIni(ini, dir);
+        var s = Charu3Ini.Read(ini, dir);
         s.FilePath = Path.GetFullPath(charu4Ini);
         if (!s.DataFile.EndsWith(".duckdb", StringComparison.OrdinalIgnoreCase))
         {
