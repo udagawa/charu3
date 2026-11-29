@@ -80,7 +80,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [ ] I6 `$SEL` がコピーキー送信 + 待ちで不安定 → UI Automation (TextPattern) で取得し、失敗時のみ従来方式
 - [ ] I7 履歴がテキストのみ (画像・ファイル・HTML/RTF は記録しない)
 - [x] I8 ★ 検索が F3 の別ダイアログ → ポップアップで打鍵するとその場で絞り込み (あいまい一致)
-- [ ] I9 ★ 履歴の重複除去が「直前と同じ」だけ → 既存の同じ内容は先頭へ移動
+- [x] I9 ★ 履歴の重複除去が「直前と同じ」だけ → 既存の同じ内容は先頭へ移動
 - [ ] I10 既定ホットキー (`Alt+X` は Word と衝突、`Ctrl+無変換` は JIS キーボード前提) の見直し
 - [ ] I11 ツリーの削除を元に戻せない → Ctrl+Z
 - [ ] I12 UI が日本語のみ

@@ -54,6 +54,48 @@ public class TreeOperationTests
     }
 
     [Fact]
+    public void HistoryFolder_DuplicateMovesToTop_KeepsLock()
+    {
+        var t = NewTree();
+        var h = Hist(t, "count=10");
+        int rec = 0;
+        foreach (var s in new[] { "a", "b", "c" })
+        {
+            t.AddToHistoryFolders(s, "", ref rec);
+        }
+        h.Children.Single(c => c.Data == "a").Kind = DataKind.Lock;
+        t.AddToHistoryFolders("a", "c", ref rec);
+        Assert.Equal(new[] { "a", "c", "b" }, h.Children.Select(c => c.Data));
+        Assert.True(h.Children[0].IsLock);
+    }
+
+    [Fact]
+    public void HistoryFolder_DuplicationMoveNo_KeepsDuplicates()
+    {
+        var t = NewTree();
+        var h = Hist(t, "count=10\nduplicationmove=no");
+        int rec = 0;
+        t.AddToHistoryFolders("a", "", ref rec);
+        t.AddToHistoryFolders("b", "a", ref rec);
+        t.AddToHistoryFolders("a", "b", ref rec);
+        Assert.Equal(new[] { "a", "b", "a" }, h.Children.Select(c => c.Data));
+    }
+
+    [Fact]
+    public void HistoryFolder_DuplicateInClassFolder_RemovesEmptyFolder()
+    {
+        var t = NewTree();
+        var h = Hist(t, "count=100\nclasshistory=1");
+        int rec = 0;
+        t.AddToHistoryFolders("x", "", ref rec);
+        t.AddToHistoryFolders("y", "x", ref rec);   // x は階層フォルダへ
+        Assert.Single(h.Children, c => c.IsFolder);
+        t.AddToHistoryFolders("x", "y", ref rec);   // 階層フォルダの x を消して先頭へ
+        Assert.Equal("x", h.Children.First(c => c.IsData).Data);
+        Assert.Equal(1, DataTree.Walk(h.Children).Count(c => c.Data == "x"));
+    }
+
+    [Fact]
     public void HistoryFolder_ClassHistory()
     {
         var t = NewTree();
