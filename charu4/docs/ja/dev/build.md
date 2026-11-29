@@ -43,6 +43,9 @@ dotnet test tests/Charu4.Core.Tests
 | `SettingsTests` | cp932 の Charu3.ini 読み込み、UTF-8 保存、アプリ別キー |
 | `MacroEngineTests` | 日付マクロ・エスケープ・`$SHELL`/`$RELATE`・キーマクロ分割・ホットキー解析 |
 | `CSharpMacroTests` | C# マクロの実行・コンパイルエラー・タイムアウト |
+| `PluginDispatchTests` | `$PLUG-IN<>` の解決 (DLL 名・`.csx`・未知のプラグイン) |
+| `MacroPluginTests` | 組み込みプラグイン (旧 DLL の移植) |
+| `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 
 App (WinUI / Win32) 部分は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。

@@ -43,6 +43,9 @@ dotnet test tests/Charu4.Core.Tests
 | `SettingsTests` | Reading cp932 Charu3.ini, saving as UTF-8, per-app keys |
 | `MacroEngineTests` | Date macros, escaping, `$SHELL`/`$RELATE`, key macro splitting, hotkey parsing |
 | `CSharpMacroTests` | C# macro execution, compile errors, timeout |
+| `PluginDispatchTests` | Resolving `$PLUG-IN<>` (DLL names, `.csx`, unknown plug-ins) |
+| `MacroPluginTests` | Built-in plug-ins (ports of the old DLLs) |
+| `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 
 The App (WinUI / Win32) part has no automated tests. After changes, check the following on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.

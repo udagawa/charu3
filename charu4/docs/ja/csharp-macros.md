@@ -2,7 +2,7 @@
 
 定型文の中に `<charuCS>` 〜 `</charuCS>` で C# のコードを書くと、貼り付けるときにその場で実行し、
 **結果 (最後の式の値、または `return` した値)** で置き換えます。
-Charu3 の DLL プラグインの代わりに、ちょっとした文字列加工を自由に書けます。
+ちょっとした文字列加工を自由に書けます。自作の DLL プラグインも [C# プラグイン](#c-プラグイン-csx) として書き直せます。
 
 ## 例
 
@@ -44,6 +44,7 @@ return $"合計: {total:N0}";
 
 | 名前 | 型 | 内容 |
 |---|---|---|
+| `Arg` | string | C# プラグインの引数 (`<charuCS>` では空) |
 | `Sel` | string | 貼り付け先で選択されていた文字列 |
 | `Clip` | string | 実行前のクリップボードの内容 |
 | `Title` | string | この項目のタイトル |
@@ -56,6 +57,25 @@ return $"合計: {total:N0}";
 
 既定で `System` `System.IO` `System.Linq` `System.Text` `System.Text.RegularExpressions`
 `System.Collections.Generic` `System.Net.Http` `System.Globalization` `System.Threading.Tasks` が使えます。
+
+## C# プラグイン (.csx)
+
+C# のコードを `plugins\<名前>.csx` に保存すると、`$PLUG-IN<名前,引数>$PLUG-IN` で呼び出せます。
+引数は `Arg` で受け取り、`<charuCS>` と同じく最後の式 (または `return`) が結果になります。
+
+```csharp
+// plugins\shout.csx
+Arg.ToUpper() + "!"
+```
+
+```
+<charuMACRO>$PLUG-IN<shout,hello>$PLUG-IN</charuMACRO>   → HELLO!
+```
+
+- 探す場所: 設定フォルダ → `%APPDATA%\Charu4` → exe のフォルダの `plugins\`
+- 同じ名前の組み込みプラグインより優先されます。Charu3 のデータで `$PLUG-IN<.\plugin\自作.dll,...>` と書いていた場合は `plugins\自作.csx` を置けば置き換わります
+- 結果に含まれるマクロ (`<charuMACRO>` など) は展開されません
+- 編集ダイアログの「マクロテンプレート」に **C# プラグイン: 名前** として並びます
 
 ## 動作の詳細
 

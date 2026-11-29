@@ -49,6 +49,23 @@ public sealed partial class DataEditWindow : Window
         {
             MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t });
         }
+        // 組み込みプラグイン (旧 DLL プラグインの C# 移植版) と plugins\*.csx
+        foreach (var p in Core.Plugins.PluginRegistry.MacroPlugins)
+        {
+            var t = new MacroTemplate($"プラグイン: {p.Name}", MacroTemplateTarget.Data, $"<charuMACRO>$PLUG-IN<{p.DllNames[0]},>$PLUG-IN</charuMACRO>");
+            var entry = new ComboBoxItem { Content = t.Name, Tag = t };
+            ToolTipService.SetToolTip(entry, p.Description);
+            MacroTemplateCombo.Items.Add(entry);
+        }
+        foreach (var dir in app.PluginSearchDirectories().Select(d => Path.Combine(d, "plugins")).Where(Directory.Exists))
+        {
+            foreach (var csx in Directory.EnumerateFiles(dir, "*.csx").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileNameWithoutExtension(csx);
+                var t = new MacroTemplate($"C# プラグイン: {name}", MacroTemplateTarget.Data, $"<charuMACRO>$PLUG-IN<{name}.csx,>$PLUG-IN</charuMACRO>");
+                MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t });
+            }
+        }
         foreach (var (name, _) in Icons)
         {
             IconCombo.Items.Add(name);

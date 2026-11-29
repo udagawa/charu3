@@ -19,6 +19,15 @@ public interface ICSharpMacroRunner
     string Run(string code, MacroContext context);
 }
 
+/// <summary>
+/// $PLUG-IN&lt;DLL名,引数&gt; の実行 (組み込みプラグインやユーザーの C# プラグイン)。
+/// 該当プラグインが無ければ null を返す。
+/// </summary>
+public interface IMacroPluginResolver
+{
+    string? Invoke(string dllPath, string argument, MacroContext context);
+}
+
 /// <summary>マクロ展開時の入力。</summary>
 public sealed record MacroContext(
     string Selection, string Clipboard, DataItem? Item, string WindowTitle, DateTime Now);
@@ -44,6 +53,7 @@ public sealed class MacroEngine
 
     private readonly IMacroHost _host;
     public ICSharpMacroRunner? CSharpRunner { get; set; }
+    public IMacroPluginResolver? Plugins { get; set; }
 
     public MacroEngine(IMacroHost host) => _host = host;
 
@@ -57,7 +67,6 @@ public sealed class MacroEngine
         {
             return data;
         }
-
         var sel = ctx.Selection;
         var clip = ctx.Clipboard;
         if (data.Contains("$SEL"))
@@ -93,7 +102,7 @@ public sealed class MacroEngine
 
             var tag = src[start..end];
             var body = tag.Replace(MacroStart, "").Replace(MacroEnd, "");
-            body = ExpandBody(body, sel, clip, ctx.Now);
+            body = ExpandBody(body, sel, clip, ctx);
             src = src[..start] + body + src[end..];
             end = start + body.Length;
         }
@@ -110,8 +119,9 @@ public sealed class MacroEngine
         return src;
     }
 
-    private string ExpandBody(string b, string sel, string clip, DateTime t)
+    private string ExpandBody(string b, string sel, string clip, MacroContext ctx)
     {
+        var t = ctx.Now;
         static string R(string s, string token, Func<string> value) => s.Contains(token, StringComparison.Ordinal) ? s.Replace(token, value()) : s;
 
         b = R(b, "$Y", () => $"{t.Year:0000}");
@@ -135,8 +145,7 @@ public sealed class MacroEngine
 
         if (b.Contains(PlugStart))
         {
-            _host.Warn("$PLUG-IN マクロ (DLL プラグイン) は Charu4 では未対応です。<charuCS> (C# マクロ) をご利用ください。");
-            b = RemoveTagged(b, PlugStart, PlugEnd, _ => { });
+            b = ExpandPlugins(b, ctx);
         }
         if (b.Contains(RelateStart))
         {
@@ -149,6 +158,64 @@ public sealed class MacroEngine
         }
 
         return b;
+    }
+
+    /// <summary>
+    /// $PLUG-IN&lt;DLL,引数&gt;$PLUG-IN をプラグインの結果で置き換える (旧 convertMacro のプラグイン部分)。
+    /// 結果に含まれるマクロタグは再解釈されないよう退避する。
+    /// </summary>
+    private string ExpandPlugins(string b, MacroContext ctx)
+    {
+        int ts = b.IndexOf(PlugStart, StringComparison.Ordinal);
+        int te = b.IndexOf(PlugEnd, StringComparison.Ordinal);
+        if (te < ts)
+        {
+            return b.Remove(ts, PlugStart.Length);
+        }
+        var sb = new System.Text.StringBuilder();
+        int pos = 0;
+        while (true)
+        {
+            int ms = b.IndexOf(PlugStart, pos, StringComparison.Ordinal);
+            if (ms < 0)
+            {
+                sb.Append(b, pos, b.Length - pos);
+                break;
+            }
+            sb.Append(b, pos, ms - pos);
+            int cs = ms + PlugStart.Length;
+            int ce = b.IndexOf(PlugEnd, cs, StringComparison.Ordinal);
+            var content = ce < 0 ? b[cs..] : b[cs..ce];
+            int comma = content.IndexOf(',');
+            var dll = comma >= 0 ? content[..comma] : "";
+            var arg = comma >= 0 ? content[(comma + 1)..] : content;
+            if (arg.Contains("@c3m"))
+            {
+                arg = arg.Replace("@c3mO@", "O").Replace("@c3m$@", "$");
+            }
+            string? result = null;
+            try
+            {
+                result = Plugins?.Invoke(dll, arg, ctx);
+            }
+            catch (MacroScriptException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _host.Warn($"プラグイン {dll} の実行中にエラー: {ex.Message}");
+                result = "";
+            }
+            if (result is null)
+            {
+                _host.Warn($"プラグイン「{dll}」が見つかりません。");
+                result = "";
+            }
+            sb.Append(result.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3).Replace(PlugEnd, Esc4));
+            pos = ce < 0 ? b.Length : ce + PlugEnd.Length;
+        }
+        return sb.ToString();
     }
 
     /// <summary>

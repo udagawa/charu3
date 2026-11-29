@@ -61,6 +61,34 @@ Charu3 と同じ書式がそのまま使えます。編集ダイアログの **�
 ```
 → 選択文字列を Google で検索 (何も貼り付けない)
 
+### プラグイン
+
+`$PLUG-IN<DLL名,引数>$PLUG-IN` で、Charu3 に同梱されていた DLL プラグインの C# 移植版を呼び出します。
+DLL 名のフォルダや拡張子は無視するので、Charu3 のデータ (`$PLUG-IN<.\plugin\input.dll,...>`) がそのまま動きます。
+編集ダイアログの「マクロテンプレート」に **プラグイン: …** として並んでいます (ツールチップに説明)。
+
+| DLL 名 | 引数 | 結果 |
+|---|---|---|
+| `input` | `タイトル` | 入力ダイアログで入力した文字列 (キャンセルで空) |
+| `repDic` | `辞書ファイル,テキスト` | 辞書 (1 行に `置換前<TAB>置換後`、上から順に適用) で置換。同梱 `plugin\rep.dic` |
+| `convText` | `変換タイプ,テキスト` | 改行・漢字コード (SJIS/EUC/JIS)・全角半角・カナ・タブ・HTML・Base64 などの変換 (111〜416。一覧はツールチップ) |
+| `seline` / `sline` | `行番号,テキスト` | 指定した行 |
+| `URLencode` | `テキスト` | URL エンコード (Shift_JIS)。`charset=utf-8,テキスト` で文字コード指定も可 |
+| `countText` | `テキスト` | 文字数 |
+| `addQuotation` | `引用符,テキスト` | 各行の先頭に引用符を付ける |
+| `addBR` | `テキスト` | 各行末に `<br>` |
+| `postMsg` | `s\|p,c\|a,メッセージ,wParam,lParam` (16 進) | 貼り付け先ウィンドウに SendMessage / PostMessage (c=フォーカス、それ以外=アクティブ) |
+| `HostGet` | `IP アドレス` | ホスト名 (逆引き) |
+| `test` | | テスト用の固定文字列 |
+
+```
+<charuMACRO>$PLUG-IN<repDic,rep.dic,$SEL>$PLUG-IN</charuMACRO>
+<charuMACRO>> $PLUG-IN<input,宛名>$PLUG-IN 様</charuMACRO>
+```
+
+辞書などのファイルは、設定フォルダ → `%APPDATA%\Charu4` → exe のフォルダ (それぞれ直下・`plugin\`・`plugins\`) の順に探します。
+自作の DLL プラグインは C# で書き直せます ([C# プラグイン](csharp-macros.md#c-プラグイン-csx))。
+
 ## キーマクロ `<charuMACRO_KEY>`
 
 貼り付けの途中でキーを押します。書式は `キー,キー,...;回数;待ち時間(ms)` です。

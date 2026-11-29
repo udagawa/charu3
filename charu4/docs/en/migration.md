@@ -25,10 +25,14 @@ When Charu4 starts without a data file (`Charu4.duckdb`), it offers to migrate i
 - Popup context menu **Item → Import** — Create an "Import" folder at the selected position and add to it
 - Choose a `.c3d` with **Switch data file** in the tray menu — Convert to a `.duckdb` with the same name and switch to it
 
-### Command line
+### Command line (charu4-migrate.exe)
+
+The migration tool is a separate exe from the app (`Charu4.exe`). It is rarely needed, so it is not bundled with the app.
+Build it with `dotnet build src/Charu4.Migrate -c Release` to get `src/Charu4.Migrate/bin/<OS>/Release/net10.0/charu4-migrate.exe`
+(or run it with `dotnet run --project src/Charu4.Migrate -- <args>`).
 
 ```
-charu4-migrate <Charu3.c3d> [output.duckdb] [--merge] [--force]
+charu4-migrate <Charu3.c3d> [output.duckdb] [--merge] [--force] [--format NAME]
 ```
 
 | Option | Description |
@@ -36,6 +40,28 @@ charu4-migrate <Charu3.c3d> [output.duckdb] [--merge] [--force]
 | output.duckdb | Defaults to `Charu4.duckdb` in the same folder as the input |
 | `--merge` | Keep the existing DB and add to its root |
 | `--force`, `-y` | Overwrite the existing DB without confirmation |
+| `--format NAME` | Input format of another tool (`Charu2` `CLCL` `hotclip` `QTClip` `Quui` `ToClip`). Detected from the extension if omitted |
+
+### Data from other tools (migration tool only)
+
+The formats handled by Charu3's data-compatibility plug-ins (`RW_*.dll`) can be converted to DuckDB with `charu4-migrate`
+(they are not built into the app). Files are read as Shift_JIS (cp932).
+
+```
+charu4-migrate <file> [output.duckdb] --format <name>
+```
+
+| `--format` | File | Notes |
+|---|---|---|
+| `Charu2` | `*.dat` / `*.cdt` | |
+| `CLCL` | `history.dat` / `regist.dat` | Give either one; both in the same folder are read |
+| `hotclip` | Phrase `*.txt` | `HotClip.hch` in the same folder is read as a history folder |
+| `QTClip` | `*.txt` | |
+| `Quui` | `*.qui` | Split into folders of 20 items |
+| `ToClip` | `*.dat` | Reads `clphistry.dat` / `tctitle.dat` / `tctext.dat` in the same folder |
+
+Without `--format` the format is detected from the extension (for `.dat` / `.txt`, the first format that reads the file wins).
+HotClip / QTClip date macros (`\Y` etc.) are not converted; rewrite them with Charu macros such as `$Y` if needed.
 
 ## Compatibility
 
@@ -45,6 +71,6 @@ charu4-migrate <Charu3.c3d> [output.duckdb] [--merge] [--force]
 | One-time items | Not migrated (not saved by Charu3 either) |
 | Extended macros (`Count=` `HotKey=` etc.) | Work as-is |
 | `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (Reiwa `$WR` added) |
-| `$PLUG-IN<...>` (DLL plug-ins) | Not supported. Ignored with a notification at run time. Replace with [C# macros](csharp-macros.md) |
-| Data-compatible plug-ins (CLCL, QTClip, etc.) | Not supported |
+| `$PLUG-IN<...>` (DLL plug-ins) | The bundled plug-ins work as-is via C# ports ([list](macros.md#plug-ins)). Replace your own DLLs with `plugins\<name>.csx` ([C# macros](csharp-macros.md#c-plug-ins-csx)) |
+| Data-compatible plug-ins (CLCL, QTClip, etc.) | [Convert with the migration tool](#data-from-other-tools-migration-tool-only) |
 | Icon skins (BMP) / translucency | Not supported |

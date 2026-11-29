@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Charu4.Core.Data;
 using Charu4.Core.Macro;
+using Charu4.Core.Plugins;
 using Charu4.Core.Settings;
 using Charu4.Core.Storage;
 using Charu4.Interop;
@@ -27,7 +28,7 @@ internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<Da
 /// アプリ本体 (旧 CCharu3App)。常駐・ホットキー・履歴記録・ストックモード・貼り付けを担当する。
 /// すべて UI スレッドで動作する。
 /// </summary>
-internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
+internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, IDisposable
 {
     public const string AppName = "Charu4";
     public static string Version => typeof(AppController).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -82,6 +83,20 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
         Macro = new MacroEngine(this);
         CSharp = new CSharpMacroRunner(this);
         Macro.CSharpRunner = CSharp;
+        Macro.Plugins = new CSharpPluginResolver(CSharp, () => new PluginContext(null, "", "", _focus.ActiveTitle, this, PluginSearchDirectories()));
+    }
+
+    /// <summary>プラグインの辞書ファイルや plugins\*.csx を探すフォルダ (設定フォルダ → exe フォルダ)。</summary>
+    public IReadOnlyList<string> PluginSearchDirectories()
+    {
+        var list = new List<string>();
+        if (Settings?.FilePath is { } ini && Path.GetDirectoryName(ini) is { Length: > 0 } d)
+        {
+            list.Add(d);
+        }
+        list.Add(AppDataDir);
+        list.Add(ExeDir);
+        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     // =====================================================================
@@ -1144,6 +1159,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
             Warn(ex.Message);
             return false;
         }
+        if (isPaste && _focus.ActiveWindow != 0 && Native.GetForegroundWindow() != _focus.ActiveWindow)
+        {
+            // 入力プラグインなどでフォーカスが移った場合は貼り付け先に戻す
+            _focus.Restore();
+            Thread.Sleep(30);
+        }
         if (!isPaste)
         {
             _clip.SetText(text);
@@ -1390,6 +1411,28 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
     {
         Log.Info("[WARN] " + message);
         _tray.Notify(AppName, message, error: true);
+    }
+
+    string? IPluginHost.InputBox(string title, string defaultText)
+    {
+        return Interop.InputBox.Show(title, defaultText);
+    }
+
+    void IPluginHost.SendMessageToTarget(bool post, bool toFocus, uint msg, nuint wParam, nint lParam)
+    {
+        var hwnd = toFocus ? _focus.FocusWindow : _focus.ActiveWindow;
+        if (hwnd == 0)
+        {
+            return;
+        }
+        if (post)
+        {
+            Native.PostMessage(hwnd, msg, wParam, lParam);
+        }
+        else
+        {
+            Native.SendMessage(hwnd, msg, wParam, lParam);
+        }
     }
 
     void IScriptActions.SendKeys(string keyMacro)

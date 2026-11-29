@@ -9,7 +9,7 @@ graph LR
     App["Charu4.App<br/>(WinUI 3, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
     App --> Scripting["Charu4.Scripting<br/>(Roslyn)"]
     Scripting --> Core
-    Migrate["Charu4.Migrate<br/>(CLI)"] --> Core
+    Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
     Tests["Charu4.Core.Tests<br/>(xUnit)"] --> Core
     Tests --> Scripting
     Core --> DuckDB[("DuckDB.NET")]
@@ -20,8 +20,8 @@ graph LR
 | `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・`.c3d` 読み込み・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET |
 | `Charu4.Scripting` | C# マクロ (`<charuCS>`) の実行 | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | Windows App SDK 1.8 |
-| `Charu4.Migrate` | `.c3d` → DuckDB 移行 CLI | Core |
-| `Charu4.Core.Tests` | Core / Scripting の単体テスト (Linux でも実行可能) | xUnit |
+| `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB 移行 CLI (`charu4-migrate.exe`)。他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植) は **本体に入れずここだけ** に置く | Core |
+| `Charu4.Core.Tests` | Core / Scripting / Migrate の単体テスト (Linux でも実行可能) | xUnit |
 
 Core が OS に依存しないため、ロジックのテストは WSL/Linux 上の `dotnet test` だけで回せます。
 
@@ -200,6 +200,22 @@ flowchart LR
 - 外部操作 (`$SHELL` `$RELATE` 警告通知) は `IMacroHost` インターフェース経由で App に委譲し、Core はテスト可能なまま
 - `<charuCS>` は通常マクロ展開の後に `ICSharpMacroRunner` で実行します。結果は再展開しません
 
+### プラグイン (`$PLUG-IN<>`)
+
+```mermaid
+flowchart LR
+    T["$PLUG-IN&lt;dll,引数&gt;"] --> E["MacroEngine.ExpandPlugins"]
+    E --> R["IMacroPluginResolver<br/>(CSharpPluginResolver)"]
+    R -- "plugins\名前.csx がある" --> CSX["CSharpMacroRunner.RunFile<br/>(Arg = 引数)"]
+    R -- 無い --> B["PluginRegistry.FindMacro<br/>(IMacroPlugin 組み込み)"]
+```
+
+- Charu3 の DLL プラグインは `Charu4.Core/Plugins/Macro/*Plugin.cs` に C# で移植 (`IMacroPlugin`)。`PluginRegistry` がリフレクションで列挙
+- DLL 指定はパスと拡張子を除いた名前で照合 (`PluginRegistry.DllNameOf`) するので、Charu3 のデータがそのまま動く
+- 外部操作 (入力ダイアログ・SendMessage・警告) は `IPluginHost` (AppController が実装) 経由。ファイルは `PluginContext.FindFile` が検索フォルダから探す
+- `ExpandPlugins` は引数の `@c3m` エスケープを戻してから呼び、結果はエスケープして再展開されないようにする。見つからないプラグインは警告してタグを削除
+- `CSharpPluginResolver` は Scripting 側にあり、ユーザーの `.csx` を組み込みより優先する
+
 ### C# マクロ (`CSharpMacroRunner`)
 
 - `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` でコンパイルし、`CreateDelegate()` したものを **コードの SHA-256 をキーにキャッシュ**
@@ -220,6 +236,7 @@ flowchart LR
 | `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | マルチモニター対応の位置補正 |
 | `Ime` | `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL` | ポップアップ表示中の IME オフ |
 | `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | 確認・ファイル選択 |
+| `InputBox` | `DialogBoxIndirectParam` (メモリ上のテンプレート) | 入力プラグイン用の同期モーダル入力ダイアログ |
 
 ### 自分のクリップボード操作を履歴に記録しない仕組み
 

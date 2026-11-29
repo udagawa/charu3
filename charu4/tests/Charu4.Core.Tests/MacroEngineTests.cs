@@ -38,7 +38,7 @@ public class MacroEngineTests
     public void Shell_Relate_Plugin()
     {
         var h = new Host();
-        var r = X("<charuMACRO>A$SHELL<notepad.exe x>$SHELLB$RELATE<C:\\a.txt>$RELATEC$PLUG-IN<x.dll,y>$PLUG-IND</charuMACRO>", host: h);
+        var r = X("<charuMACRO>A$SHELL<notepad.exe x>$SHELLB$RELATE<C:\\a.txt>$RELATEC$PLUG-IN<nothing.dll,y>$PLUG-IND</charuMACRO>", host: h);
         Assert.Equal("ABCD", r);
         Assert.Equal(new[] { "warn", "open:C:\\a.txt", "run:notepad.exe x" }, h.Log);
     }
