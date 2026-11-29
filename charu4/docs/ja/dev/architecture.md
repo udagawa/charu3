@@ -161,7 +161,7 @@ CREATE TABLE items (
 CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
 ```
 
-- 保存は **トランザクション内で全件 DELETE → Appender で一括 INSERT** (Charu3 の「毎回全体を書き出す」仕様に合わせた単純な方式)。数千件程度なら一瞬です
+- 保存は **前回読み込み/保存した内容との差分だけ** をトランザクション内で書きます (削除は `DELETE`、追加・変更は `INSERT OR REPLACE`、並び順だけの変化は `sort_order` の `UPDATE`)。変化が無ければ DB を開きません。読み込んでいない DB への最初の保存 (エクスポートなど) だけ全件 DELETE → Appender で一括 INSERT
 - 読み込みは `ORDER BY sort_order` → `DataTree.FromRecords` で親子を組み立てます。重複 ID は採番し直し、親が見つからない項目はルートに置きます
 - ワンタイム項目と `ClearRec=yes` フォルダの子は `ToRecords(forSave: true)` で除外されます
 

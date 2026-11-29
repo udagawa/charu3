@@ -5,7 +5,7 @@ namespace Charu4.Core.Storage;
 
 /// <summary>
 /// DuckDB にデータツリーを保存/読み込みする。
-/// 保存はトランザクション内で全件置換 (旧版の「毎回全体を書き出す」仕様に合わせる)。
+/// 保存は前回読み込み/保存した内容との差分だけを書く (I5)。最初の保存 (読み込んでいない場合) だけ全件置換。
 /// </summary>
 public sealed class DuckDbDataStore
 {
@@ -15,6 +15,9 @@ public sealed class DuckDbDataStore
     public string FilePath { get; }
 
     public DuckDbDataStore(string filePath) => FilePath = filePath;
+
+    /// <summary>DB に入っている内容 (id → レコードと表示順)。null なら不明 (次の保存は全件置換)。</summary>
+    private Dictionary<int, (FlatRecord Rec, int Order)>? _saved;
 
     public bool Exists => File.Exists(FilePath);
 
@@ -89,6 +92,7 @@ public sealed class DuckDbDataStore
                 r.IsDBNull(8) ? DateTime.MinValue : r.GetDateTime(8),
                 r.IsDBNull(9) ? null : ReadBlob(r, 9)));
         }
+        _saved = Snapshot(list);
         return list;
     }
 
@@ -112,6 +116,106 @@ public sealed class DuckDbDataStore
     public void SaveRecords(IEnumerable<FlatRecord> records)
     {
         var list = records.ToList();
+        if (_saved is not null && list.Select(x => x.Id).Distinct().Count() == list.Count)
+        {
+            SaveDiff(list, _saved);
+        }
+        else
+        {
+            SaveAll(list);
+        }
+        _saved = Snapshot(list);
+    }
+
+    private static Dictionary<int, (FlatRecord, int)>? Snapshot(List<FlatRecord> list)
+    {
+        var d = new Dictionary<int, (FlatRecord, int)>(list.Count);
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (!d.TryAdd(list[i].Id, (list[i], i)))
+            {
+                return null; // ID が重複している (読み込み時は採番し直されるので、次回は全件置換にする)
+            }
+        }
+        return d;
+    }
+
+    /// <summary>表示順以外の内容が同じか。画像は同じ配列なら比較しない。</summary>
+    public static bool SameContent(FlatRecord a, FlatRecord b)
+    {
+        return a.ParentId == b.ParentId && a.Kind == b.Kind && a.Icon == b.Icon
+            && a.Title == b.Title && a.Data == b.Data && a.Macro == b.Macro
+            && a.Created == b.Created && a.Updated == b.Updated
+            && (ReferenceEquals(a.Image, b.Image) || a.Image is not null && b.Image is not null && a.Image.AsSpan().SequenceEqual(b.Image));
+    }
+
+    /// <summary>前回の内容との差分 (削除・追加/変更・並び順) だけを書く。変化が無ければ DB を開かない。</summary>
+    private void SaveDiff(List<FlatRecord> list, Dictionary<int, (FlatRecord Rec, int Order)> saved)
+    {
+        var ids = new HashSet<int>(list.Select(x => x.Id));
+        var deleted = saved.Keys.Where(id => !ids.Contains(id)).ToList();
+        var upserts = new List<(FlatRecord Rec, int Order)>();
+        var reorders = new List<(int Id, int Order)>();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var x = list[i];
+            if (!saved.TryGetValue(x.Id, out var old) || !SameContent(old.Rec, x))
+            {
+                upserts.Add((x, i));
+            }
+            else if (old.Order != i)
+            {
+                reorders.Add((x.Id, i));
+            }
+        }
+        if (deleted.Count == 0 && upserts.Count == 0 && reorders.Count == 0)
+        {
+            return;
+        }
+
+        using var con = Open();
+        using var tx = con.BeginTransaction();
+        // ID・表示順は整数なので SQL に直接埋め込む (文字列値はパラメーターで渡す)
+        foreach (var chunk in deleted.Chunk(1000))
+        {
+            Exec(con, $"DELETE FROM items WHERE id IN ({string.Join(',', chunk)});");
+        }
+        foreach (var chunk in reorders.Chunk(1000))
+        {
+            Exec(con, "UPDATE items SET sort_order = v.o FROM (VALUES " + string.Join(',', chunk.Select(r => $"({r.Id},{r.Order})")) +
+                ") AS v(id, o) WHERE items.id = v.id;");
+        }
+        if (upserts.Count > 0)
+        {
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                INSERT OR REPLACE INTO items (id, parent_id, sort_order, kind, icon, title, data, macro, created_at, updated_at, image)
+                VALUES ($id, $parent, $order, $kind, $icon, $title, $data, $macro, $created, $updated, $image)
+                """;
+            foreach (var (x, order) in upserts)
+            {
+                cmd.Parameters.Clear();
+                cmd.Parameters.Add(new DuckDBParameter("id", x.Id));
+                cmd.Parameters.Add(new DuckDBParameter("parent", x.ParentId));
+                cmd.Parameters.Add(new DuckDBParameter("order", order));
+                cmd.Parameters.Add(new DuckDBParameter("kind", (byte)x.Kind));
+                cmd.Parameters.Add(new DuckDBParameter("icon", (sbyte)x.Icon));
+                cmd.Parameters.Add(new DuckDBParameter("title", x.Title ?? ""));
+                cmd.Parameters.Add(new DuckDBParameter("data", x.Data ?? ""));
+                cmd.Parameters.Add(new DuckDBParameter("macro", x.Macro ?? ""));
+                cmd.Parameters.Add(new DuckDBParameter("created", x.Created == DateTime.MinValue ? (object)DBNull.Value : x.Created));
+                cmd.Parameters.Add(new DuckDBParameter("updated", x.Updated == DateTime.MinValue ? (object)DBNull.Value : x.Updated));
+                cmd.Parameters.Add(new DuckDBParameter("image", x.Image is null ? (object)DBNull.Value : x.Image));
+                cmd.ExecuteNonQuery();
+            }
+        }
+        Exec(con, $"INSERT OR REPLACE INTO meta VALUES ('saved_at', '{DateTime.Now:O}');");
+        tx.Commit();
+    }
+
+    /// <summary>全件置換。</summary>
+    private void SaveAll(List<FlatRecord> list)
+    {
         using var con = Open();
         using var tx = con.BeginTransaction();
         Exec(con, "DELETE FROM items;");

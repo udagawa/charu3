@@ -161,7 +161,7 @@ CREATE TABLE items (
 CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
 ```
 
-- Saving **DELETEs all rows and bulk-INSERTs with the Appender inside a transaction** (a simple approach matching Charu3's "write everything every time"). A few thousand items take an instant
+- Saving writes **only the difference from what was last loaded/saved** in a transaction (`DELETE` for removed rows, `INSERT OR REPLACE` for new/changed rows, `UPDATE` of `sort_order` for order-only changes). Nothing is opened when nothing changed. Only the first save to a database that was not loaded (export, etc.) DELETEs all rows and bulk-INSERTs with the Appender
 - Loading uses `ORDER BY sort_order` → `DataTree.FromRecords` to build the parent-child structure. Duplicate IDs are renumbered, and items whose parent is not found are placed at the root
 - One-time items and children of `ClearRec=yes` folders are excluded by `ToRecords(forSave: true)`
 
