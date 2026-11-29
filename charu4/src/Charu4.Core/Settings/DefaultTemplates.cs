@@ -6,7 +6,7 @@ public static class DefaultTemplates
     public static readonly IReadOnlyList<string> Macro = new[]
     {
         "西暦4桁@D@<charuMACRO>$Y/$M/$D</charuMACRO>",
-        "和暦(令和)@D@<charuMACRO>令和$WR年$M月$D日</charuMACRO>",
+        "和暦@D@<charuMACRO>$WG$WY年$M月$D日</charuMACRO>",
         "曜日@D@<charuMACRO>$d曜日</charuMACRO>",
         "曜日(英語)@D@<charuMACRO>$ddd</charuMACRO>",
         "時間(23:59:59)@D@<charuMACRO>$H:$m:$s</charuMACRO>",

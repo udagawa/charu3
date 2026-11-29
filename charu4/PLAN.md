@@ -73,7 +73,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] I1 ★ 貼り付けでクリップボードの画像・ファイル等が消える (テキストしか退避/復元しない) → 全形式を退避・復元
 - [x] I2 ★ C# マクロ (最大 5 秒)・`$SHELL` (WaitForInputIdle 最大 10 秒) の間 UI スレッドが固まる → 非同期化
 - [x] I3 ★ `URLencode` の既定が Shift_JIS → 既定を UTF-8 に
-- [ ] I4 和暦 (`$WH` `$WR`) が固定計算で改元に追従しない → `JapaneseCalendar` で現元号マクロ
+- [x] I4 和暦 (`$WH` `$WR`) が固定計算で改元に追従しない → `JapaneseCalendar` で現元号マクロ
 - [ ] I5 保存が毎回「全削除 + 全件挿入」→ 差分保存
 
 ### 使い勝手

@@ -89,7 +89,7 @@ public class SettingsTests : IDisposable
         Assert.Equal(@"C:\Charu3\user\Charu3.c3d", s.LegacyDataFile);
         Assert.EndsWith("Charu4.duckdb", s.DataFile);
         Assert.Equal("テスト", s.MacroTemplates[0].Name);
-        Assert.Equal("和暦(令和)", s.MacroTemplates[1].Name); // 2 番目以降は既定で補完
+        Assert.Equal("和暦", s.MacroTemplates[1].Name); // 2 番目以降は既定で補完
 
         s.Save();
         var bytes = File.ReadAllBytes(Path.Combine(_dir, "appdata", "Charu4.ini"));
