@@ -31,12 +31,8 @@ public static class DataOptionValidator
     {
         [DataOptions.Count] = (ValueKind.PositiveInt, true, "Count"),
         [DataOptions.Lock] = (ValueKind.Bool, true, "Lock"),
-        [DataOptions.Number] = (ValueKind.Bool, true, "Number"),
-        [DataOptions.ClassHistory] = (ValueKind.PositiveInt, true, "ClassHistory"),
-        [DataOptions.DuplicationCheck] = (ValueKind.Bool, true, "DuplicationCheck"),
         [DataOptions.DuplicationMove] = (ValueKind.Bool, true, "DuplicationMove"),
         [DataOptions.ClearRec] = (ValueKind.Bool, true, "ClearRec"),
-        [DataOptions.TitleLen] = (ValueKind.PositiveInt, false, "TitleLen"),
         [DataOptions.Move] = (ValueKind.Bool, false, "Move"),
         [DataOptions.Macro] = (ValueKind.Text, false, "Macro"),
         [DataOptions.BeforeKey] = (ValueKind.KeyMacro, false, "BeforKey"),
@@ -44,6 +40,12 @@ public static class DataOptionValidator
         [DataOptions.AfterKey] = (ValueKind.KeyMacro, false, "AfterKey"),
         [DataOptions.HotKey] = (ValueKind.HotKey, false, "HotKey"),
         [DataOptions.DirectCopyKey] = (ValueKind.HotKey, false, "DirectCopyKey"),
+    };
+
+    /// <summary>Charu4 で廃止したキー (Charu3 から移行したデータに残っていることがある)。</summary>
+    private static readonly HashSet<string> Removed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Number", "TitleLen", "ClassHistory", "DuplicationCheck",
     };
 
     /// <summary>警告の一覧 (「n 行目: …」)。問題なければ空。</summary>
@@ -66,6 +68,11 @@ public static class DataOptionValidator
             }
             var key = line[..eq].Trim();
             var value = line[(eq + 1)..].Trim();
+            if (Removed.Contains(key))
+            {
+                warnings.Add($"{i + 1} 行目: {key} は廃止しました (無視されます)");
+                continue;
+            }
             if (!Keys.TryGetValue(key, out var def))
             {
                 var guess = Suggest(key);
@@ -106,7 +113,11 @@ public static class DataOptionValidator
                     : bad.Count > 0 ? $"不明なキー名: {string.Join(", ", bad)}" : null;
             case ValueKind.HotKey:
                 var spec = HotKeySpec.Parse(value);
-                return spec.IsDoubleTap || spec.Vk != 0 ? null : "ホットキーとして解釈できません (例: ctrl+shift+F1, ALT*2)";
+                if (value.Contains("*2", StringComparison.Ordinal))
+                {
+                    return "修飾キー 2 度押し (ALT*2 など) は廃止しました";
+                }
+                return spec.Vk != 0 ? null : "ホットキーとして解釈できません (例: ctrl+shift+F1)";
             default:
                 return null;
         }

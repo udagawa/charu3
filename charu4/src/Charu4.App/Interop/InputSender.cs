@@ -72,21 +72,21 @@ internal static class InputSender
     }
 
     /// <summary>修飾キー付きでキーを押す/離す (イベント方式)。</summary>
-    public static void KeyUpDown(HotKeyModifiers mod, int vk, Phase phase, bool charu2Mode = false)
+    public static void KeyUpDown(HotKeyModifiers mod, int vk, Phase phase)
     {
         var list = new List<Native.INPUT>();
-        bool ext = !charu2Mode;
+        bool ext = IsExtendedKey(vk);
         if (phase.HasFlag(Phase.Down))
         {
             foreach (var m in ModVks(mod))
             {
                 list.Add(Key(m, false, false));
             }
-            list.Add(Key(vk, false, ext && IsExtendedKey(vk)));
+            list.Add(Key(vk, false, ext));
         }
         if (phase.HasFlag(Phase.Up))
         {
-            list.Add(Key(vk, true, ext && IsExtendedKey(vk)));
+            list.Add(Key(vk, true, ext));
             foreach (var m in ModVks(mod).Reverse())
             {
                 list.Add(Key(m, true, false));

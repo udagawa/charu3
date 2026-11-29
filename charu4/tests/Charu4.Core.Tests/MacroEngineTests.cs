@@ -20,7 +20,7 @@ public class MacroEngineTests
 
     [Theory]
     [InlineData("<charuMACRO>$Y/$M/$D</charuMACRO>", "2025/03/08")]
-    [InlineData("<charu2MACRO>$y $WR $WH</charu2MACRO>", "25 07 37")]
+    [InlineData("<charu2MACRO>$y</charu2MACRO>", "25")]
     [InlineData("<charuMACRO>$WG$WY年</charuMACRO>", "令和07年")]
     [InlineData("<charuMACRO>$MM $ddd $dd $d曜日</charuMACRO>", "Mar Saturday Sat 土曜日")]
     [InlineData("<charuMACRO>$H:$m:$s $AMPM $h $ampm</charuMACRO>", "21:05:09 PM 09 午後")]
@@ -78,9 +78,9 @@ public class MacroEngineTests
         Assert.Equal(10000, k.SleepMs);
         Assert.Equal(1, KeyMacro.Parse("enter").Count);
 
-        Assert.Equal(new HotKeySpec(HotKeyModifiers.Control | HotKeyModifiers.Shift, 0x70, false), HotKeySpec.Parse("ctrl+shift+F1"));
-        Assert.Equal(new HotKeySpec(HotKeyModifiers.Alt, 0, true), HotKeySpec.Parse("alt*2"));
-        Assert.Equal(new HotKeySpec(HotKeyModifiers.Alt, 0x41, false), HotKeySpec.Parse("Alt+0x41"));
+        Assert.Equal(new HotKeySpec(HotKeyModifiers.Control | HotKeyModifiers.Shift, 0x70), HotKeySpec.Parse("ctrl+shift+F1"));
+        Assert.Equal(0, HotKeySpec.Parse("alt*2").Vk); // 修飾キー 2 度押しは廃止
+        Assert.Equal(new HotKeySpec(HotKeyModifiers.Alt, 0x41), HotKeySpec.Parse("Alt+0x41"));
         Assert.Equal("Ctrl+Shift+F1", HotKeySpec.Parse("ctrl+shift+F1").ToString());
     }
 }

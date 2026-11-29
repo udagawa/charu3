@@ -27,12 +27,6 @@ internal static class Dialogs
         _ = new DataEditWindow(app, item, null, false, r => done?.Invoke(r is not null));
     }
 
-    /// <summary>検索ダイアログ。</summary>
-    public static void ShowSearch(AppController app, DataItem? start, Action<DataItem?> done)
-    {
-        _ = new SearchWindow(app, start, done);
-    }
-
     /// <summary>設定画面。OK なら編集後の設定、キャンセルなら null を返す。</summary>
     public static void ShowSettings(AppController app, Action<Core.Settings.Charu4Settings?> done)
     {

@@ -58,13 +58,18 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void LegacyCp932Ini_IsReadAndSavedAsUtf8()
+    public void LegacyCp932Ini_IsConvertedByMigrateTool_WithWarnings()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var legacy = """
             [PouupSetting]
             PopupKey=67
             PopupKeyM=6
+            PopupKeyDC=3
+            CaretHoseiX=-20
+            [FifoSetting]
+            CopySound=1
+            NoClear=1
             [KeySetting]
             KeySetCount=1
             KeySetTitle_0=秀丸
@@ -77,7 +82,21 @@ public class SettingsTests : IDisposable
             [MacroTemplate]
             Macro_01=テスト@D@abc
             """;
-        File.WriteAllBytes(Path.Combine(_dir, "Charu3.ini"), Encoding.GetEncoding(932).GetBytes(legacy));
+        var src = Path.Combine(_dir, "Charu3.ini");
+        File.WriteAllBytes(src, Encoding.GetEncoding(932).GetBytes(legacy));
+        var dst = Path.Combine(_dir, "appdata", "Charu4.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+
+        var warnings = Charu4.Migrate.Legacy.ConvertIni(src, dst);
+        Assert.Contains(warnings, w => w.Contains("PopupKeyDC"));
+        Assert.Contains(warnings, w => w.Contains("CopySound"));
+        Assert.Contains(warnings, w => w.Contains("Charu2Pro") && w.Contains("秀丸"));
+        Assert.Contains(warnings, w => w.Contains("Charu3.c3d"));
+        Assert.DoesNotContain(warnings, w => w.Contains("CaretHoseiX") || w.Contains("NoClear"));
+
+        var text = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(dst)); // UTF-8 として正しいこと
+        Assert.Contains("KeySetTitle_0=秀丸", text);
+
         var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
         Assert.Equal(67u, s.Popup.PopupKey);
         Assert.Equal(HotKeyModifiers.Control | HotKeyModifiers.Shift, s.Popup.PopupKeyMod);
@@ -85,20 +104,19 @@ public class SettingsTests : IDisposable
         Assert.Equal("秀丸", a.Title);
         Assert.Equal(45u, a.Key.CopyVk);
         Assert.Equal(HotKeyModifiers.Shift, a.Key.PasteMod);
-        Assert.Equal(KeySendMethod.Charu2Pro, a.Key.Method);
-        Assert.Equal(@"C:\Charu3\user\Charu3.c3d", s.LegacyDataFile);
-        Assert.EndsWith("Charu4.duckdb", s.DataFile);
+        Assert.Equal(KeySendMethod.Event, a.Key.Method);
+        Assert.Equal(new WindowsMessage(0x302, 0, 0), a.Key.PasteMessage);
+        Assert.Equal(Path.Combine(_dir, "appdata", "Charu4.duckdb"), s.DataFile);
         Assert.Equal("テスト", s.MacroTemplates[0].Name);
         Assert.Equal("和暦", s.MacroTemplates[1].Name); // 2 番目以降は既定で補完
+    }
 
-        s.Save();
-        var bytes = File.ReadAllBytes(Path.Combine(_dir, "appdata", "Charu4.ini"));
-        var text = new UTF8Encoding(false, true).GetString(bytes); // UTF-8 として正しいこと
-        Assert.Contains("KeySetTitle_0=秀丸", text);
-
-        var re = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
-        Assert.Equal("秀丸", re.Keys.AppKeys[0].Title);
-        Assert.Equal(new WindowsMessage(0x302, 0, 0), re.Keys.AppKeys[0].Key.PasteMessage);
+    [Fact]
+    public void Charu3Ini_IsNotImportedByApp()
+    {
+        File.WriteAllText(Path.Combine(_dir, "Charu3.ini"), "[PouupSetting]\nPopupKey=67\n");
+        var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
+        Assert.NotEqual(67u, s.Popup.PopupKey);
     }
 
     [Fact]

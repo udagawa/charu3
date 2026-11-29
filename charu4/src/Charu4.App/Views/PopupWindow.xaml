@@ -36,7 +36,6 @@
             AllowDrop="True"
             Padding="0,2,0,2"
             DragItemsCompleted="Tree_DragItemsCompleted"
-            Expanding="Tree_Expanding"
             PreviewKeyDown="Tree_PreviewKeyDown"
             KeyUp="Tree_KeyUp"
             CharacterReceived="Tree_CharacterReceived"

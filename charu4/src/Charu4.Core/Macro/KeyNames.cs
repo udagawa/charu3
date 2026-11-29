@@ -100,8 +100,8 @@ public static class KeyNames
     }
 }
 
-/// <summary>ホットキー文字列 ("ctrl+shift+F1", "ALT*2" 等) の解析結果。</summary>
-public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk, bool IsDoubleTap)
+/// <summary>ホットキー文字列 ("ctrl+shift+F1" 等) の解析結果。修飾キー 2 度押し ("ALT*2") は廃止。</summary>
+public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk)
 {
     /// <summary>旧 convHotKeyConf。</summary>
     public static HotKeySpec Parse(string text)
@@ -110,20 +110,7 @@ public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk, bool
         int plus = s.LastIndexOf('+');
         if (plus < 0)
         {
-            var t = s.Trim();
-            var mod = t switch
-            {
-                "SHIFT*2" => HotKeyModifiers.Shift,
-                "CTRL*2" => HotKeyModifiers.Control,
-                "ALT*2" => HotKeyModifiers.Alt,
-                _ => HotKeyModifiers.None,
-            };
-            if (mod != HotKeyModifiers.None)
-            {
-                return new(mod, 0, true);
-            }
-
-            return new(HotKeyModifiers.None, KeyNames.ToVk(t), false);
+            return new(HotKeyModifiers.None, KeyNames.ToVk(s.Trim()));
         }
         var vkName = s[(plus + 1)..].Trim();
         var head = s[..plus];
@@ -150,7 +137,7 @@ public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk, bool
             m |= HotKeyModifiers.Win;
         }
 
-        return new(m, KeyNames.ToVk(vkName), false);
+        return new(m, KeyNames.ToVk(vkName));
     }
 
     public override string ToString()
@@ -174,11 +161,6 @@ public readonly record struct HotKeySpec(HotKeyModifiers Modifiers, int Vk, bool
         if (Modifiers.HasFlag(HotKeyModifiers.Win))
         {
             parts.Add("Win");
-        }
-
-        if (IsDoubleTap)
-        {
-            return $"{parts.FirstOrDefault()}*2";
         }
 
         parts.Add(Vk == 0 ? "(なし)" : KeyNames.ToName(Vk));

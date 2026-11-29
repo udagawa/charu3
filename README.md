@@ -16,9 +16,11 @@
 - 履歴フォルダ (画像も記録) / ストックモード (コピーを溜めて順番に貼り付け) / 複数貼り付け / 入力しながら絞り込み
 - Charu3 互換マクロ (`<charuMACRO>` `$Y/$M/$D` `$SEL` `$CLIP` `$SHELL<>` `$RELATE<>`、`<charuMACRO_KEY>`)
 - **C# マクロ** `<charuCS>…</charuCS>` (Roslyn Scripting でその場で実行)
-- `$PLUG-IN<>`: Charu3 同梱の DLL プラグイン (input, repDic, convText など 9 種) を C# に移植。自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`charu4/samples/plugins`)
-- データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール / アプリから取り込み可能
-- 設定は `Charu4.ini` (UTF-8, Charu3.ini と同じキー名)
+- `$PLUG-IN<>`: Charu3 同梱の DLL プラグインのうち input, repDic, convText, URLencode, postMsg を C# に移植。
+  countText などの単純なものと自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`charu4/samples/plugins`)
+- データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール (`charu4-migrate.exe`) で変換
+- 設定は `Charu4.ini` (UTF-8, Charu3.ini と同じキー名)。Charu3.ini も移行ツールで変換
+- 本体はシンプルに保つため、使われていなさそうな機能は削っています ([`charu4/PLAN.md`](charu4/PLAN.md) の「機能の削減案」)
 
 ## リポジトリの構成
 
@@ -33,10 +35,11 @@ charu4/
   src/Charu4.Core       UI 非依存のロジック (データモデル・DuckDB・.c3d 読み込み・設定・マクロ)
   src/Charu4.Scripting  C# マクロ実行 (Roslyn Scripting)
   src/Charu4.App        WinUI 3 アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
-  src/Charu4.Migrate    .c3d / 他ソフト形式 → DuckDB 移行 CLI (charu4-migrate.exe)
+  src/Charu4.Migrate    Charu3 (.c3d / Charu3.ini) と他ソフト形式の移行 CLI (charu4-migrate.exe)
   samples/plugins       C# プラグイン (.csx) のサンプル
   samples/Charu4.PluginRunner  .csx をアプリなしで実行・検証する CLI (charu4-plugin-run)
   tests/Charu4.Core.Tests
+  tests/Charu4.App.Tests   Win32 Interop (クリップボード・キー送信など) のテスト。Windows のみ
   docs/                 ユーザーマニュアル・開発者ガイド (MkDocs、日本語 / English)
   PLAN.md               移植 TODO・改善項目
 ```
@@ -108,28 +111,22 @@ dotnet test tests/Charu4.Core.Tests
 - exe と同じフォルダに `Charu4.ini` があればそこ (ポータブル運用)
 - 無ければ `%APPDATA%\Charu4\` (`Charu4.ini`, `Charu4.duckdb`)
 
-初回起動時、新しい場所に設定が無く exe と同じフォルダに `Charu3.ini` があれば、その内容を初期値として取り込みます (cp932 の ini も自動判別)。
-
 ## Charu3 からの移行
 
-### アプリで移行
-
-- 初回起動時に `Charu3.c3d` が見つかると移行を提案します (元ファイルは変更しません)
-- トレイメニュー「Charu3 データ (.c3d) を取り込む」でルートに追加
-- ポップアップの右クリック「項目処理 → インポート」で選択位置にフォルダとして追加
-
-### コマンドラインで移行
+移行は本体ではなく、別の exe の移行ツール `charu4-migrate.exe` で行います (本体を軽くするため)。
 
 ```bash
 cd charu4
-dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge] [--force]
+dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge] [--force]   # データ
+dotnet run --project src/Charu4.Migrate -- --ini <Charu3.ini> [Charu4.ini] [--force]           # 設定
 ```
 
-- `Charu3Data1.0` (Shift_JIS) / `Charu3Data1.1` (UTF-16) の両方に対応 (time_t 32/64bit 自動判定)
-- 他ソフトのデータ (旧データ互換プラグインの Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) も `--format <形式名>` で変換可能。
-  本体には組み込まず、別 exe の `charu4-migrate.exe` だけで扱う
+- `Charu3Data1.0` (Shift_JIS) / `Charu3Data1.1` (UTF-16) の両方に対応 (time_t 32/64bit 自動判定)。Charu3.ini は cp932 → UTF-8 に変換
+- 他ソフトのデータ (旧データ互換プラグインの Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) も `--format <形式名>` で変換可能
+- Charu4 で削った機能 (和暦 `$WH`・修飾キー 2 度押し・効果音・convText の一部の変換など) を使っていれば **警告** を出します。和暦 `$WR` は `$WY` に置き換えます
 - ワンタイム項目は移行されません (Charu3 でも保存対象外)
-- Charu3 の DLL プラグインはそのままでは動きません。同梱されていたものは Charu4 に組み込み済みです
+- Charu3 の DLL プラグインはそのままでは動きません。主なものは Charu4 に組み込み済み、countText / addBR / addQuotation / seline は `samples/plugins` の `.csx` を使います
+- 本体のインポート・データファイル切り替えは Charu4 のデータ (`.duckdb`) だけを扱います
 
 ## ドキュメント
 
@@ -137,6 +134,7 @@ dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge
   - プレビュー: `cd charu4 && pip install -r docs-requirements.txt && mkdocs serve`
   - 公開: `.github/workflows/charu4-docs.yml` (リポジトリ設定 → Pages → Source を **GitHub Actions** に)
 - セキュリティチェック: `.github/workflows/charu4-security.yml` (CodeQL・NuGet / Python パッケージの脆弱性・gitleaks)
+- テスト: `.github/workflows/charu4-test.yml` (Core は Linux、App は Windows のランナーで実行)
 
 ## 未対応 (Charu3 との差分)
 
@@ -144,6 +142,8 @@ dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge
 - 他ソフト形式の本体からの直接読み書き・独自マクロ書式 (移行ツールで変換のみ)
 - ビットマップのアイコンスキン・ビジュアル設定ファイル、言語 DLL、C3Simple
 - 半透明表示
+- 削った機能 (クイックアクセス・検索ダイアログ・修飾キー 2 度押し・画面の隅でのポップアップ・効果音・Charu2Pro 互換のキー送信・
+  ストックモードの細かい設定・階層履歴など)。一覧は `charu4/PLAN.md` の「機能の削減案」
 
 ## コード規約
 

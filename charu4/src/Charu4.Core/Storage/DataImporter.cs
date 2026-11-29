@@ -2,7 +2,7 @@ using Charu4.Core.Data;
 
 namespace Charu4.Core.Storage;
 
-/// <summary>旧 .c3d / .duckdb からのデータ取り込み (移行ツールとアプリのインポートで共用)。</summary>
+/// <summary>.duckdb からのデータ取り込み (移行ツールとアプリのインポートで共用)。</summary>
 public static class DataImporter
 {
     /// <summary>他ソフト形式 (CLCL, HotClip など) を変換する移行ツール (本体とは別の exe)。</summary>
@@ -10,20 +10,15 @@ public static class DataImporter
 
     public sealed record Summary(int Total, int Folders, int HistoryFolders, int Items, int SkippedOneTime);
 
-    /// <summary>ファイル形式 (.c3d / .duckdb) を判別してレコードを読み込む。</summary>
+    /// <summary>Charu4 のデータ (.duckdb) を読み込む。Charu3 の .c3d や他ソフトの形式は移行ツールで変換する。</summary>
     public static List<FlatRecord> ReadRecords(string path)
     {
-        if (C3dReader.IsC3d(path))
-        {
-            return C3dReader.Read(path);
-        }
-
         if (Path.GetExtension(path).Equals(".duckdb", StringComparison.OrdinalIgnoreCase))
         {
             return new DuckDbDataStore(path).LoadRecords();
         }
 
-        throw new NotSupportedException($"未対応の形式です: {path}\n他のソフトのデータは {MigrateToolName} で Charu4 のデータ (.duckdb) に変換してください。");
+        throw new NotSupportedException($"未対応の形式です: {path}\nCharu3 (.c3d) や他のソフトのデータは {MigrateToolName} で Charu4 のデータ (.duckdb) に変換してください。");
     }
 
     public static Summary Summarize(IReadOnlyCollection<FlatRecord> recs) => new(
@@ -34,14 +29,9 @@ public static class DataImporter
         recs.Count(r => (r.Kind & DataKind.OneTime) != 0));
 
     /// <summary>
-    /// 旧データを DuckDB に移行。merge=true なら既存 DB の末尾 (ルート) に追加、false なら置換。
+    /// 読み込み済みのレコードを DuckDB に移行 (.c3d・他ソフト形式は移行ツール側で読む)。
+    /// merge=true なら既存 DB の末尾 (ルート) に追加、false なら置換。
     /// </summary>
-    public static Summary Migrate(string inputPath, string outputDb, bool merge)
-    {
-        return Migrate(ReadRecords(inputPath), outputDb, merge);
-    }
-
-    /// <summary>読み込み済みのレコードを DuckDB に移行 (他ソフト形式は移行ツール側で読む)。</summary>
     public static Summary Migrate(IReadOnlyList<FlatRecord> recs, string outputDb, bool merge)
     {
         var store = new DuckDbDataStore(outputDb);

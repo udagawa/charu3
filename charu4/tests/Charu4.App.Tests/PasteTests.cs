@@ -35,17 +35,6 @@ public class PasteTests
         Assert.True(TestEdit.WaitUntil(() => edit.Text == "Ctrl+V で貼り付け"), $"実際: {edit.Text}");
     }
 
-    /// <summary>Charu2Pro 互換の送信方法。</summary>
-    [UiFact]
-    public void Paste_ByCharu2ProMode()
-    {
-        using var edit = new TestEdit(visible: true);
-        edit.Activate();
-        Assert.True(_clip.SetText("Charu2Pro"));
-        InputSender.KeyUpDown(HotKeyModifiers.Control, 'V', InputSender.Phase.Both, charu2Mode: true);
-        Assert.True(TestEdit.WaitUntil(() => edit.Text == "Charu2Pro"), $"実際: {edit.Text}");
-    }
-
     /// <summary>キーマクロ (BeforKey 等で使う書式) で行を選択してから貼り付ける。</summary>
     [UiFact]
     public void KeyMacro_SelectLineThenPaste()

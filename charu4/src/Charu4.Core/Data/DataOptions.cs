@@ -8,10 +8,6 @@ public static class DataOptions
 {
     public const string Count = "count";
     public const string Lock = "lock";
-    public const string Number = "number";
-    public const string TitleLen = "titlelen";
-    public const string ClassHistory = "classhistory";
-    public const string DuplicationCheck = "duplicationcheck";
     /// <summary>履歴フォルダ: 同じ内容が既にあれば削除して先頭に追加 (I9)。未設定は yes。</summary>
     public const string DuplicationMove = "duplicationmove";
     public const string ClearRec = "clearrec";

@@ -58,9 +58,14 @@ public class MacroPluginTests : IDisposable
     [Fact]
     public void AllPlugins_AreDiscoveredByRegistry()
     {
-        foreach (var name in new[] { "input", "repDic", "convText", "seline", "sline", "URLencode", "countText", "addQuotation", "addBR", "postMsg" })
+        foreach (var name in new[] { "input", "repDic", "convText", "URLencode", "postMsg" })
         {
             Assert.NotNull(PluginRegistry.FindMacro($".\\plugin\\{name}.dll"));
+        }
+        // 単純なものは組み込みから外し、サンプルの .csx にした
+        foreach (var name in new[] { "seline", "sline", "countText", "addQuotation", "addBR" })
+        {
+            Assert.Null(PluginRegistry.FindMacro($".\\plugin\\{name}.dll"));
         }
     }
 
@@ -103,16 +108,6 @@ public class MacroPluginTests : IDisposable
     }
 
     [Fact]
-    public void Seline_PicksLine()
-    {
-        var p = new SelinePlugin();
-        Assert.Equal("b", Run(p, "2,a\r\nb\r\nc"));
-        Assert.Equal("a", Run(p, "0,a\nb"));
-        Assert.Equal("", Run(p, "5,a\nb"));
-        Assert.Equal("", Run(p, "x,a"));
-    }
-
-    [Fact]
     public void UrlEncode_AllBytesLowerHex_WithCharset()
     {
         var p = new UrlEncodePlugin();
@@ -120,16 +115,6 @@ public class MacroPluginTests : IDisposable
         Assert.Equal("%41%20%82%a0", Run(p, "charset=shift_jis,A あ"));
         Assert.Equal("%a4%a2", Run(p, "charset=euc-jp,あ"));
         Assert.Equal("%e3%81%82", Run(p, "charset=utf-8,あ"));
-    }
-
-    [Fact]
-    public void SimplePlugins()
-    {
-        Assert.Equal("5", Run(new CountTextPlugin(), "ab\r\nc"));
-        Assert.Equal("> a\n> b", Run(new AddQuotationPlugin(), "> ,a\nb"));
-        Assert.Equal("", Run(new AddQuotationPlugin(), "noquote"));
-        Assert.Equal("a<br>\r\nb", Run(new AddBrPlugin(), "a\r\nb"));
-        Assert.Equal("a<br>\nb", Run(new AddBrPlugin(), "a\nb"));
     }
 
     [Fact]
@@ -183,7 +168,7 @@ public class MacroPluginTests : IDisposable
     [Fact]
     public void ConvText_RemovedTypes_Warn()
     {
-        foreach (var type in new[] { 121, 122, 128, 143, 161, 415 })
+        foreach (var type in new[] { 121, 122, 128, 143, 161, 415, 212, 213, 221, 231, 232, 311, 321, 326, 331, 341, 351, 356, 411, 412, 413 })
         {
             var host = new FakeHost();
             Assert.Equal("", Run(new ConvTextPlugin(), $"{type},あい", host));
@@ -201,34 +186,9 @@ public class MacroPluginTests : IDisposable
     }
 
     [Fact]
-    public void ConvText_LinesAndCode()
+    public void ConvText_RemoveBlankLines()
     {
         Assert.Equal("a\r\nb", Conv(211, "a\r\n  \t\r\n\r\nb"));
-        Assert.Equal("Aあ", Conv(212, "41 82 a0"));
-        Assert.Equal("00000000* 41 42" + new string(' ', 18) + " -" + new string(' ', 24) + " *AB" + new string(' ', 14) + "*\n", Conv(213, "AB"));
-        Assert.Equal("mov a \nb\n", Conv(221, "mov a ;c\n ; only\n\nb"));
-        Assert.Equal("a \nb\n \"/*x*/\"", Conv(231, "a // c\nb/* x\n*/ \"/*x*/\""));
-        Assert.Equal("x /* c*/\r\n", Conv(232, "x // c\r\n"));
-    }
-
-    [Fact]
-    public void ConvText_Html()
-    {
-        Assert.Equal("<A HREF=\"x.html\">a</A><!-- b -->", Conv(311, "<a href=\"x.html\">a</a><!-- b -->"));
-        Assert.Equal("<p class=Q>", Conv(312, "<P CLASS=Q>"));
-        Assert.Equal("&lt;a&gt; &amp; \"", Conv(313, "<a> & \""));
-        Assert.Equal("&lt;a&nbsp;b=&quot;c&quot;&gt;", Conv(315, "<a b=\"c\">"));
-        Assert.Equal("a<b\r\n", Conv(321, "<p>a&lt;b</p>\r\n<p></p>\r\n"));
-        Assert.Equal("a\r\nb", Conv(322, "a<br>b"));
-        Assert.Contains("<pre>\r\n&lt;x&gt;\r\n</pre>", Conv(325, "<x>\r\n"));
-        Assert.Contains("<tr><td>a<td>b</tr>\r\n", Conv(332, "a,b\r\n"));
-        Assert.Equal("a,b\r\nc,d\r\n", Conv(331, "<table><tr><td>a</td><td>b</td></tr>\n<tr><td>c</td><td>d</td></tr></table>"));
-        Assert.Equal("a\tb\r\n", Conv(333, "<table><tr><th>a<th>b</table>"));
-        Assert.Equal("ab", Conv(341, "a<!-- x -->b"));
-        Assert.Equal("<p>ab</p>", Conv(342, "<p style=\"color:red\">a<span>x</span><ruby>b</ruby></p>"));
-        Assert.Equal("x.html\r\ny.png\r\n", Conv(355, "<a href=\"x.html\">t</a><img src='y.png'>"));
-        Assert.Equal("y.png\r\n", Conv(356, "<img src=z.cgi><img src=y.png>"));
-        Assert.Contains("<tr><td><a href=\"x\">x</a>\r\n", Conv(351, "<A HREF=x>t</A>"));
     }
 
     [Fact]
@@ -237,8 +197,5 @@ public class MacroPluginTests : IDisposable
         Assert.Equal("gqA=", Conv(416, "あ"));
         Assert.Equal("あ", Conv(414, "gqA="));
         Assert.Equal("8J+YgA==", Conv(416, "😀"));
-        Assert.Equal("Subject: テスト", Conv(413, "Subject: =?ISO-2022-JP?B?GyRCJUYlOSVIGyhC?="));
-        Assert.Equal("a=b\r\nc", Conv(412, "a=3Db=\r\n\r\nc"));
-        Assert.Equal("Cat", Conv(411, "begin 644 cat.txt\n#0V%T\n`\nend\n"));
     }
 }

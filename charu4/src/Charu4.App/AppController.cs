@@ -33,7 +33,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     public const string AppName = "Charu4";
     public static string Version => typeof(AppController).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    private const nuint TimerSelfDiagnosis = 605, TimerActive = 606, TimerMouse = 607, TimerSave = 608;
+    private const nuint TimerActive = 606, TimerSave = 608;
 
     public static AppController Current { get; private set; } = null!;
 
@@ -51,7 +51,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     private MessageWindow _msg = null!;
     private ClipboardService _clip = null!;
     private HotKeyManager _hotKeys = null!;
-    private readonly KeyboardHook _hook = new();
     private TrayIcon _tray = null!;
     private readonly FocusInfo _focus = new();
     private PopupWindow? _popup;
@@ -59,19 +58,14 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     private string _clipBackup = "";
     private CopyPasteKey _keySet = new();
     private nint _activeKeyWnd;
-    private bool _wordBugClipCheck;
-    private bool _cornerArmed;
-    private long _lastPopupTap, _lastFifoTap;
     private uint _ignoreClipSeqUpTo;
     private DataItem? _selectBackup;
-    private bool _imeWasOpen;
 
     private sealed class HotItem
     {
         public required DataItem Item { get; init; }
         public required string OptionKey { get; init; }
         public required HotKeySpec Spec { get; init; }
-        public long LastTap { get; set; }
     }
 
     private readonly List<HotItem> _hotItems = new();
@@ -127,7 +121,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _hotKeys = new HotKeyManager(_msg.Handle);
         _tray = new TrayIcon(_msg.Handle);
         _tray.Show(IconPath(false), TrayTip());
-        _hook.ModifierTapped += OnModifierTapped;
 
         LoadData();
         Settings.Save();
@@ -142,27 +135,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Phase = Phase.Idle;
     }
 
-    /// <summary>データの読み込み。DB が無く旧データがあれば移行を提案する。</summary>
+    /// <summary>データの読み込み。Charu3 のデータ・設定の移行は別の移行ツール (charu4-migrate.exe) で行う。</summary>
     private void LoadData()
     {
         Store = new DuckDbDataStore(Settings.DataFile);
-        if (!Store.Exists)
-        {
-            var legacy = FindLegacyData();
-            if (legacy is not null && Win32Dialogs.Confirm(
-                $"Charu3 のデータファイルが見つかりました。\n\n{legacy}\n\nCharu4 (DuckDB) に移行しますか?\n(元のファイルは変更しません)"))
-            {
-                try
-                {
-                    var s = DataImporter.Migrate(legacy, Store.FilePath, merge: false);
-                    Win32Dialogs.Show($"移行しました: フォルダ {s.Folders} 件 / データ {s.Items} 件\n{Store.FilePath}");
-                }
-                catch (Exception ex)
-                {
-                    Win32Dialogs.Error($"移行に失敗しました。\n{ex.Message}");
-                }
-            }
-        }
         try
         {
             Tree = Store.Exists ? Store.Load(Settings.TreeId) : CreateInitialTree();
@@ -178,17 +154,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             SaveData();
         }
-    }
-
-    private string? FindLegacyData()
-    {
-        var cands = new List<string?>
-        {
-            Settings.LegacyDataFile,
-            Path.Combine(ExeDir, Environment.UserName, "Charu3.c3d"),
-            Path.Combine(ExeDir, "Charu3.c3d"),
-        };
-        return cands.FirstOrDefault(p => p is not null && File.Exists(p) && C3dReader.IsC3d(p));
     }
 
     private static DataTree CreateInitialTree()
@@ -240,7 +205,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     public void Dispose()
     {
-        _hook.Dispose();
         _hotKeys?.Dispose();
         _clip?.Dispose();
         _tray?.Dispose();
@@ -250,22 +214,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     private void StartTimers()
     {
-        if (Settings.Etc.SelfDiagnosisTime > 0)
-        {
-            _msg.SetTimer(TimerSelfDiagnosis, Settings.Etc.SelfDiagnosisTime);
-        }
-        else
-        {
-            _msg.KillTimer(TimerSelfDiagnosis);
-        }
-        if ((Settings.Popup.CornerPopup & 0x1e) != 0)
-        {
-            _msg.SetTimer(TimerMouse, Settings.Popup.CornerPopupTime);
-        }
-        else
-        {
-            _msg.KillTimer(TimerMouse);
-        }
         if (StockMode && Settings.Etc.ActiveTime > 0)
         {
             _msg.SetTimer(TimerActive, Settings.Etc.ActiveTime);
@@ -286,52 +234,15 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     // ホットキー
     // =====================================================================
 
-    private static HotKeyModifiers DoubleTapMod(int setting)
-    {
-        return setting switch
-        {
-            1 => HotKeyModifiers.Shift,
-            2 => HotKeyModifiers.Control,
-            3 => HotKeyModifiers.Alt,
-            _ => HotKeyModifiers.None,
-        };
-    }
-
-    private static int ModToVk(HotKeyModifiers mod)
-    {
-        return mod switch
-        {
-            HotKeyModifiers.Shift => Native.VK_SHIFT,
-            HotKeyModifiers.Control => Native.VK_CONTROL,
-            HotKeyModifiers.Alt => Native.VK_MENU,
-            _ => 0,
-        };
-    }
-
     /// <summary>ポップアップキー・ストックモードキーを登録 (旧 registerHotkey)。</summary>
     public void RegisterHotKeys()
     {
         var p = Settings.Popup;
-        if (p.PopupKeyDoubleClick == 0)
+        if (!_hotKeys.Register(HotKeyManager.Popup, p.PopupKeyMod, p.PopupKey))
         {
-            if (!_hotKeys.Register(HotKeyManager.Popup, p.PopupKeyMod, p.PopupKey))
-            {
-                _tray.Notify(AppName, $"ポップアップキー ({new HotKeySpec(p.PopupKeyMod, (int)p.PopupKey, false)}) を登録できませんでした。", true);
-            }
+            _tray.Notify(AppName, $"ポップアップキー ({new HotKeySpec(p.PopupKeyMod, (int)p.PopupKey)}) を登録できませんでした。", true);
         }
-        else
-        {
-            _hotKeys.Unregister(HotKeyManager.Popup);
-        }
-        if (p.FifoKeyDoubleClick == 0)
-        {
-            _hotKeys.Register(HotKeyManager.Fifo, p.FifoKeyMod, p.FifoKey);
-        }
-        else
-        {
-            _hotKeys.Unregister(HotKeyManager.Fifo);
-        }
-        UpdateHookState();
+        _hotKeys.Register(HotKeyManager.Fifo, p.FifoKeyMod, p.FifoKey);
     }
 
     public void StopHotKeys()
@@ -352,12 +263,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             var spec = HotKeySpec.Parse(text);
             _hotItems.Add(new HotItem { Item = item, OptionKey = key, Spec = spec });
-            if (!spec.IsDoubleTap)
-            {
-                _hotKeys.Register(HotKeyManager.ItemBase + _hotItems.Count - 1, spec.Modifiers, (uint)spec.Vk);
-            }
+            _hotKeys.Register(HotKeyManager.ItemBase + _hotItems.Count - 1, spec.Modifiers, (uint)spec.Vk);
         }
-        UpdateHookState();
     }
 
     public void StopAppendHotKeys()
@@ -365,70 +272,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _hotKeys.Unregister(HotKeyManager.Paste);
         _hotKeys.UnregisterItems();
         _hotItems.Clear();
-    }
-
-    private void UpdateHookState()
-    {
-        bool need = Settings.Popup.PopupKeyDoubleClick != 0 || Settings.Popup.FifoKeyDoubleClick != 0
-            || _hotItems.Any(h => h.Spec.IsDoubleTap);
-        if (need)
-        {
-            _hook.Install();
-        }
-        else
-        {
-            _hook.Uninstall();
-        }
-    }
-
-    private static bool IsSecondTap(ref long last, int intervalMs)
-    {
-        long now = Environment.TickCount64;
-        if (now - last > intervalMs)
-        {
-            last = now;
-            return false;
-        }
-        last = 0;
-        return true;
-    }
-
-    /// <summary>修飾キー単独押し (2 度押し判定) (旧 WM_KEY_HOOK)。</summary>
-    private void OnModifierTapped(int vk)
-    {
-        var p = Settings.Popup;
-        if (p.PopupKeyDoubleClick != 0 && ModToVk(DoubleTapMod(p.PopupKeyDoubleClick)) == vk)
-        {
-            if (IsSecondTap(ref _lastPopupTap, p.DoubleClickPopupTime))
-            {
-                _dispatcher.TryEnqueue(() => OnHotKey(HotKeyManager.Popup));
-            }
-            return;
-        }
-        if (p.FifoKeyDoubleClick != 0 && ModToVk(DoubleTapMod(p.FifoKeyDoubleClick)) == vk)
-        {
-            if (IsSecondTap(ref _lastFifoTap, p.DoubleClickFifoTime))
-            {
-                _dispatcher.TryEnqueue(() => OnHotKey(HotKeyManager.Fifo));
-            }
-            return;
-        }
-        for (int i = 0; i < _hotItems.Count; i++)
-        {
-            var h = _hotItems[i];
-            if (h.Spec.IsDoubleTap && ModToVk(h.Spec.Modifiers) == vk)
-            {
-                long last = h.LastTap;
-                bool second = IsSecondTap(ref last, p.DoubleClickPopupTime);
-                h.LastTap = last;
-                if (second)
-                {
-                    int id = HotKeyManager.ItemBase + i;
-                    _dispatcher.TryEnqueue(() => OnHotKey(id));
-                }
-                return;
-            }
-        }
     }
 
     private void OnHotKey(int id)
@@ -455,10 +298,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                     CancelMacro();
                     break;
                 case HotKeyManager.Paste:
-                    if (Settings.Etc.WordBug && !Settings.Stock.Duplication)
-                    {
-                        _wordBugClipCheck = true;
-                    }
                     FifoPaste();
                     break;
                 default:
@@ -506,18 +345,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
             }
         }
-        else if (id == TimerSelfDiagnosis)
-        {
-            _clip.Reset();
-        }
-        else if (id == TimerMouse)
-        {
-            CornerPopup();
-        }
     }
 
     private const int MenuHelp = 1, MenuAbout = 2, MenuOption = 3, MenuAddData = 10, MenuClearOneTime = 11, MenuLockAll = 12,
-        MenuDecideIcon = 13, MenuStock = 20, MenuExport = 30, MenuSwitchData = 31, MenuMigrate = 32,
+        MenuDecideIcon = 13, MenuStock = 20, MenuExport = 30, MenuSwitchData = 31,
         MenuMacroCharu = 40, MenuMacroNone = 41, MenuOpenFolder = 50, MenuExit = 99;
 
     private void OnTrayEvent(uint mouseMsg)
@@ -584,7 +415,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
              .Separator()
              .Item(MenuExport, "データを別名で保存(&S)...")
              .Item(MenuSwitchData, "データファイル切り替え(&F)...")
-             .Item(MenuMigrate, "Charu3 データ (.c3d) を取り込む(&I)...")
              .Item(MenuOpenFolder, "設定フォルダを開く(&P)")
              .Sub("マクロ(&M)", s => s
                 .Item(MenuMacroCharu, "Charu 互換マクロ + C#", true, builtin)
@@ -633,9 +463,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             case MenuSwitchData:
                 SwitchDataFile();
                 break;
-            case MenuMigrate:
-                ImportFile(null, asRoot: true);
-                break;
             case MenuOpenFolder:
                 ShellOpen(Path.GetDirectoryName(Settings.FilePath) ?? AppDataDir);
                 break;
@@ -658,7 +485,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     // =====================================================================
 
     private const string DbFilter = "Charu4 データ (*.duckdb)|*.duckdb|すべてのファイル (*.*)|*.*";
-    private const string ImportFilter = "Charu データ (*.duckdb;*.c3d)|*.duckdb;*.c3d|すべてのファイル (*.*)|*.*";
+    private const string ImportFilter = "Charu4 データ (*.duckdb)|*.duckdb|すべてのファイル (*.*)|*.*";
 
     private void ExportAll()
     {
@@ -703,7 +530,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
-    /// <summary>.duckdb / .c3d を取り込む (旧 OnImport)。</summary>
+    /// <summary>.duckdb を取り込む (旧 OnImport)。</summary>
     public DataItem? ImportFile(DataItem? anchor, bool asRoot)
     {
         var path = Win32Dialogs.OpenFile(ImportFilter, Path.GetDirectoryName(Store.FilePath), "取り込むデータファイル");
@@ -756,20 +583,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         try
         {
-            if (C3dReader.IsC3d(path))
-            {
-                var db = Path.ChangeExtension(path, ".duckdb");
-                if (File.Exists(db) && !Win32Dialogs.Confirm($"{db}\nは既に存在します。上書きして移行しますか?"))
-                {
-                    return;
-                }
-                if (File.Exists(db))
-                {
-                    File.Delete(db);
-                }
-                DataImporter.Migrate(path, db, merge: false);
-                path = db;
-            }
             SaveData();
             var store = new DuckDbDataStore(path);
             var tree = store.Load(Settings.TreeId);
@@ -839,11 +652,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             return;
         }
-        if (_wordBugClipCheck)
-        {
-            _wordBugClipCheck = false;
-            return;
-        }
         if (!_clip.TryGetText(out var text, out bool sensitive))
         {
             return;
@@ -881,15 +689,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             if (StockMode && (!Settings.Stock.Duplication || text != _clipBackup))
             {
-                if (Settings.Stock.CopySound)
-                {
-                    Sound.Play(ResolvePath(Settings.Stock.WaveFile));
-                }
                 Tree.AddStock(text);
             }
-            int rec = Settings.RecNumber;
-            Tree.AddToHistoryFolders(text, _clipBackup, ref rec);
-            Settings.RecNumber = rec;
+            Tree.AddToHistoryFolders(text);
             ScheduleSave();
             _popup?.RefreshIfVisible();
         }
@@ -937,9 +739,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             Phase = Phase.Lock;
             try
             {
-                int rec = Settings.RecNumber;
-                Tree.AddImageToHistoryFolders(png, $"[画像] {w}×{h}", ref rec);
-                Settings.RecNumber = rec;
+                Tree.AddImageToHistoryFolders(png, $"[画像] {w}×{h}");
                 ScheduleSave();
                 _popup?.RefreshIfVisible();
             }
@@ -962,10 +762,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             StockMode = false;
             _msg.KillTimer(TimerActive);
             _hotKeys.Unregister(HotKeyManager.Paste);
-            if (Settings.Stock.OffClear)
-            {
-                Tree.ClearOneTime();
-            }
         }
         else
         {
@@ -993,41 +789,26 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Phase = Phase.Lock;
         try
         {
-            if (Settings.Stock.FifoMode != 0)
+            // 古いものから順に貼り付ける。ストックが空ならクリップボードはそのまま
+            if (Tree.GetOneTimeItem() is { } item)
             {
-                var item = Tree.GetOneTimeItem(Settings.Stock.FifoMode);
-                var data = "";
-                if (item is not null)
+                var data = item.Data;
+                Tree.Delete(item);
+                if (data.Length > 0 && _clip.SetText(data))
                 {
-                    data = item.Data;
-                    Tree.Delete(item);
-                }
-                if (data.Length > 0 || !Settings.Stock.NoClear)
-                {
-                    for (int i = 0; i <= Settings.Etc.PasteWaitCount; i++)
-                    {
-                        if (_clip.SetText(data))
-                        {
-                            break;
-                        }
-                        Thread.Sleep(50);
-                    }
                     _clipBackup = data;
                 }
             }
-            if (Settings.Stock.PasteSound)
-            {
-                Sound.Play(ResolvePath(Settings.Stock.WaveFile));
-            }
             // ユーザーが押している修飾キーはそのまま、貼り付けキーを送る
-            InputSender.KeyUpDown(_keySet.PasteMod, (int)_keySet.PasteVk, InputSender.Phase.Both, _keySet.Method == KeySendMethod.Charu2Pro);
+            InputSender.KeyUpDown(_keySet.PasteMod, (int)_keySet.PasteVk, InputSender.Phase.Both);
             Thread.Sleep(Math.Max(_keySet.PasteWait, 30));
             MarkOwnClipboardChanges();
         }
         finally
         {
             _hotKeys.Register(HotKeyManager.Paste, _keySet.PasteMod, _keySet.PasteVk, noRepeat: false);
-            if (Settings.Stock.AllClearOff && Tree.GetOneTimeItem(Settings.Stock.FifoMode) is null)
+            // すべて貼り付けたらストックモードを終える
+            if (Tree.GetOneTimeItem() is null)
             {
                 ToggleStockMode();
             }
@@ -1041,6 +822,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     // =====================================================================
 
     /// <summary>設定に応じたポップアップ位置 (物理ピクセル) (旧 getPopupPos)。</summary>
+    private const int CaretOffsetX = -20;
+
     private Native.POINT GetPopupPos(PopupPosition type)
     {
         var caret = _focus.Capture();
@@ -1055,14 +838,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             PopupPosition.Center => new Native.POINT { X = (wa.Left + wa.Right - w) / 2, Y = (wa.Top + wa.Bottom - h) / 2 },
             PopupPosition.LeftBottom => new Native.POINT { X = wa.Left, Y = wa.Bottom - h },
             PopupPosition.RightBottom => new Native.POINT { X = wa.Right - w, Y = wa.Bottom - h },
-            _ => caret is { } c
-                ? new Native.POINT { X = c.X + Settings.Popup.CaretOffsetX, Y = c.Y + Settings.Popup.CaretOffsetY }
-                : cursor,
+            _ => caret is { } c ? new Native.POINT { X = c.X + CaretOffsetX, Y = c.Y } : cursor,
         };
-        if (Settings.Popup.ReviseOutOfDesktop)
-        {
-            (p.X, p.Y) = ScreenHelper.Revise(p.X, p.Y, w, h);
-        }
+        (p.X, p.Y) = ScreenHelper.Revise(p.X, p.Y, w, h);
         return p;
     }
 
@@ -1080,52 +858,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         var (w, h) = PopupSizePx(pos);
         pos.X -= w;
         pos.Y -= h;
-        if (Settings.Popup.ReviseOutOfDesktop)
-        {
-            (pos.X, pos.Y) = ScreenHelper.Revise(pos.X, pos.Y, w, h);
-        }
+        (pos.X, pos.Y) = ScreenHelper.Revise(pos.X, pos.Y, w, h);
         PopupTree(pos, Settings.Popup.HoldSelect);
-    }
-
-    /// <summary>画面の隅にマウスが触れたらポップアップ (旧 cornerPopup)。2 回連続で隅にいたら表示。</summary>
-    private void CornerPopup()
-    {
-        Native.GetCursorPos(out var pos);
-        var wa = ScreenHelper.WorkAreaAt(pos.X, pos.Y);
-        var mon = wa; // 作業領域で判定 (タスクバー上は除外)
-        int px = Settings.Popup.CornerPopupPix;
-        int c = Settings.Popup.CornerPopup;
-        PopupPosition? type = null;
-        bool left = pos.X <= mon.Left + px, right = pos.X >= mon.Right - 1 - px;
-        bool top = pos.Y <= mon.Top + px, bottom = pos.Y >= mon.Bottom - 1 - px;
-        if ((c & 0x02) != 0 && left && top)
-        {
-            type = PopupPosition.LeftTop;
-        }
-        if ((c & 0x04) != 0 && right && top)
-        {
-            type = PopupPosition.RightTop;
-        }
-        if ((c & 0x08) != 0 && left && bottom)
-        {
-            type = PopupPosition.LeftBottom;
-        }
-        if ((c & 0x10) != 0 && right && bottom)
-        {
-            type = PopupPosition.RightBottom;
-        }
-        if (type is null)
-        {
-            _cornerArmed = false;
-            return;
-        }
-        if (!_cornerArmed)
-        {
-            _cornerArmed = true;
-            return;
-        }
-        _cornerArmed = false;
-        PopupTree(GetPopupPos(type.Value), Settings.Popup.HoldSelect);
     }
 
     /// <summary>ポップアップを表示 (旧 popupTreeWindow)。</summary>
@@ -1144,14 +878,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _msg.KillTimer(TimerActive);
         var (w, h) = PopupSizePx(pos);
         _popup.ShowPopup(pos.X, pos.Y, w, h, keepSelection, openItem);
-        if (Settings.Popup.AutoImeOff)
-        {
-            _imeWasOpen = Ime.GetOpen(_popup.Hwnd);
-            if (_imeWasOpen)
-            {
-                Ime.SetOpen(_popup.Hwnd, false);
-            }
-        }
     }
 
     /// <summary>ポップアップが閉じられた (旧 closeTreeWindow)。</summary>
@@ -1165,10 +891,6 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         bool isPaste = !Native.IsKeyDown(Native.VK_SHIFT);
         try
         {
-            if (Settings.Popup.AutoImeOff && _imeWasOpen && _popup is not null)
-            {
-                Ime.SetOpen(_popup.Hwnd, true);
-            }
             InputSender.WaitKeysReleased();
             if (result.Ok && (result.Checked.Count > 0 || result.Selected is not null))
             {
@@ -1201,7 +923,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 _focus.Restore();
             }
             MarkOwnClipboardChanges();
-            if (Settings.Stock.AllClearOff && StockMode && Tree.GetOneTimeItem(Settings.Stock.FifoMode) is null)
+            if (StockMode && Tree.GetOneTimeItem() is null)
             {
                 ToggleStockMode();
             }
@@ -1519,8 +1241,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         switch (key.Method)
         {
             case KeySendMethod.Event:
-            case KeySendMethod.Charu2Pro:
-                InputSender.KeyUpDown(key.PasteMod, (int)key.PasteVk, InputSender.Phase.Both, key.Method == KeySendMethod.Charu2Pro);
+                InputSender.KeyUpDown(key.PasteMod, (int)key.PasteVk, InputSender.Phase.Both);
                 Thread.Sleep(Math.Max(key.PasteWait, 0));
                 break;
             case KeySendMethod.Message:
@@ -1544,6 +1265,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     }
 
     private const int UiaTimeoutMs = 1000;
+    private const int CopyPolls = 6;
 
     private string GetSelectionByCopy(CopyPasteKey key)
     {
@@ -1554,15 +1276,15 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             switch (k.Method)
             {
                 case KeySendMethod.Event:
-                case KeySendMethod.Charu2Pro:
-                    InputSender.KeyUpDown(k.CopyMod, (int)k.CopyVk, InputSender.Phase.Both, k.Method == KeySendMethod.Charu2Pro);
+                    InputSender.KeyUpDown(k.CopyMod, (int)k.CopyVk, InputSender.Phase.Both);
                     break;
                 case KeySendMethod.Message:
                     Native.PostMessage(_focus.FocusWindow, k.CopyMessage.Msg, k.CopyMessage.WParam, k.CopyMessage.LParam);
                     break;
             }
         }
-        for (int i = 0; i <= Settings.Etc.CopyWaitCount; i++)
+        // CopyWait ごとにクリップボードを見る (最大 CopyPolls 回)
+        for (int i = 0; i < CopyPolls; i++)
         {
             Thread.Sleep(Math.Max(key.CopyWait, 10));
             if (Native.GetClipboardSequenceNumber() != seqBefore && _clip.TryGetText(out var s) && s.Length > 0)
@@ -1611,12 +1333,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                     var sel = GetSelection(_keySet);
                     if (sel.Length > 0)
                     {
-                        int len = DataOptions.GetInt(item.Macro, DataOptions.TitleLen);
-                        if (len < 1 || len > 256)
-                        {
-                            len = DataTree.DefaultTitleLength;
-                        }
-                        Tree.Add(new DataItem { Kind = DataKind.Lock, Data = sel, Title = DataTree.MakeTitle(sel, len) }, item, asChild: true);
+                        Tree.Add(new DataItem { Kind = DataKind.Lock, Data = sel, Title = DataTree.MakeTitle(sel) }, item, asChild: true);
                         ScheduleSave();
                     }
                     _clip.Restore(saved);

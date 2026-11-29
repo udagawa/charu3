@@ -28,12 +28,8 @@ public sealed partial class PopupWindow : Window
     private bool _destroying;
     private DataItem? _copySource;
 
-    // クイックアクセス
-    private string _quickKey = "";
+    // 絞り込み
     private string _filter = "";
-    private long _quickLast;
-    private NodeViewModel? _quickItem;
-    private readonly DispatcherQueueTimer _quickTimer;
 
     public nint Hwnd { get; }
 
@@ -63,9 +59,6 @@ public sealed partial class PopupWindow : Window
         AppWindow.Changed += AppWindow_Changed;
         Activated += PopupWindow_Activated;
 
-        _quickTimer = DispatcherQueue.CreateTimer();
-        _quickTimer.IsRepeating = false;
-        _quickTimer.Tick += (_, _) => QuickTimerElapsed();
         ApplyVisual();
     }
 
@@ -106,10 +99,6 @@ public sealed partial class PopupWindow : Window
 
     internal void ShowPopup(int x, int y, int w, int h, bool keepSelection, DataItem? openItem)
     {
-        if (!Settings.Popup.HoldFolder)
-        {
-            DataTree.CloseAll(DataTree.Roots);
-        }
         DataItem? select = null;
         if (openItem is not null)
         {
@@ -133,7 +122,6 @@ public sealed partial class PopupWindow : Window
         select ??= DataTree.Roots.FirstOrDefault();
 
         SetCheckMode(false);
-        _quickKey = "";
         ResetFilter();
         Rebuild(select);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, Math.Max(w, 120), Math.Max(h, 80)));
@@ -187,7 +175,6 @@ public sealed partial class PopupWindow : Window
             return;
         }
         _visible = false;
-        _quickTimer.Stop();
         bool filtered = _filter.Length > 0;
         var selected = enter ?? Selected;
         var checkedItems = _checkMode
@@ -258,7 +245,7 @@ public sealed partial class PopupWindow : Window
 
     private NodeViewModel Build(DataItem item, NodeViewModel? parent)
     {
-        var vm = new NodeViewModel(item, parent, _visual, Settings.Visual.ToolTip) { CheckMode = _checkMode };
+        var vm = new NodeViewModel(item, parent, _visual) { CheckMode = _checkMode };
         _map[item] = vm;
         foreach (var c in item.Children)
         {
@@ -307,14 +294,14 @@ public sealed partial class PopupWindow : Window
     }
 
     /// <summary>展開状態に従った表示順のノード。</summary>
-    private static IEnumerable<NodeViewModel> Visible(IEnumerable<NodeViewModel> nodes)
+    private static IEnumerable<NodeViewModel> VisibleNodes(IEnumerable<NodeViewModel> nodes)
     {
         foreach (var n in nodes)
         {
             yield return n;
             if (n.IsExpanded)
             {
-                foreach (var c in Visible(n.Children))
+                foreach (var c in VisibleNodes(n.Children))
                 {
                     yield return c;
                 }
@@ -397,7 +384,6 @@ public sealed partial class PopupWindow : Window
         if ((sender as FrameworkElement)?.DataContext is NodeViewModel vm && vm.Item.IsData)
         {
             e.Handled = true;
-            _quickTimer.Stop();
             Close(true, vm);
         }
     }
@@ -410,21 +396,6 @@ public sealed partial class PopupWindow : Window
             DataTree.SetKind(vm.Item, DataKind.Lock);
             vm.Refresh();
             _app.NotifyTreeEdited();
-        }
-    }
-
-    private void Tree_Expanding(TreeView sender, TreeViewExpandingEventArgs args)
-    {
-        if (Settings.Popup.SingleExpand && args.Item is NodeViewModel vm)
-        {
-            var siblings = vm.Parent?.Children ?? _nodes;
-            foreach (var s in siblings)
-            {
-                if (s != vm && s.IsExpanded)
-                {
-                    s.IsExpanded = false;
-                }
-            }
         }
     }
 
@@ -446,7 +417,7 @@ public sealed partial class PopupWindow : Window
         _altDown = e.Key == VirtualKey.Menu;
         bool shift = Down(VirtualKey.Shift), ctrl = Down(VirtualKey.Control);
         var cur = Selected;
-        var visible = Visible(_nodes).ToList();
+        var visible = VisibleNodes(_nodes).ToList();
         int idx = cur is null ? -1 : visible.IndexOf(cur);
 
         switch (e.Key)
@@ -464,7 +435,6 @@ public sealed partial class PopupWindow : Window
                 return;
             case VirtualKey.Enter:
                 e.Handled = true;
-                _quickTimer.Stop();
                 if (cur is not null)
                 {
                     Enter(cur);
@@ -472,7 +442,6 @@ public sealed partial class PopupWindow : Window
                 return;
             case VirtualKey.Space:
                 e.Handled = true;
-                _quickTimer.Stop();
                 if (visible.Count == 0)
                 {
                     return;
@@ -497,12 +466,10 @@ public sealed partial class PopupWindow : Window
                 return;
             case VirtualKey.Delete:
                 e.Handled = true;
-                _quickTimer.Stop();
                 DeleteSelected();
                 return;
             case VirtualKey.Z when ctrl:
                 e.Handled = true;
-                _quickTimer.Stop();
                 UndoDelete();
                 return;
             case VirtualKey.F1:
@@ -511,19 +478,7 @@ public sealed partial class PopupWindow : Window
                 return;
             case VirtualKey.F2:
                 e.Handled = true;
-                _quickTimer.Stop();
                 Rename(cur);
-                return;
-            case VirtualKey.F3:
-                e.Handled = true;
-                if (shift)
-                {
-                    OpenSearch();
-                }
-                else
-                {
-                    SearchNext();
-                }
                 return;
             case VirtualKey.Application:
                 e.Handled = true;
@@ -531,7 +486,6 @@ public sealed partial class PopupWindow : Window
                 return;
             case VirtualKey.Up:
             case VirtualKey.Down:
-                _quickTimer.Stop();
                 if (shift && cur is not null)
                 {
                     // Shift+↑↓: 次の (子を持つ) フォルダへ
@@ -548,7 +502,6 @@ public sealed partial class PopupWindow : Window
                 }
                 return;
             case VirtualKey.Left:
-                _quickTimer.Stop();
                 if (shift && cur is not null)
                 {
                     e.Handled = true;
@@ -574,40 +527,15 @@ public sealed partial class PopupWindow : Window
         }
     }
 
-    /// <summary>クイックアクセス (旧 quickAccess): タイトルの先頭文字で項目にジャンプ。</summary>
+    /// <summary>文字を入力したら絞り込みを始める (I8)。</summary>
     private void Tree_CharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
     {
         if (_modal || !_visible || char.IsControl(args.Character) || args.Character == ' ' || Down(VirtualKey.Control) || Down(VirtualKey.Menu))
         {
             return;
         }
-        if (Settings.Popup.TypeToFilter)
-        {
-            args.Handled = true;
-            StartFilter(args.Character.ToString());
-            return;
-        }
-        long now = Environment.TickCount64;
-        if (now - _quickLast > Settings.Popup.QuickTime)
-        {
-            _quickKey = "";
-        }
-        _quickLast = now;
-        var ch = args.Character.ToString();
-        _quickKey += Settings.Popup.QuickIgnoreCase ? ch.ToLowerInvariant() : ch;
-        var start = Selected?.Item ?? DataTree.Roots.FirstOrDefault();
-        var found = DataTree.SearchTitlePrefix(start, _quickKey, Settings.Popup.QuickIgnoreCase);
-        if (found is not null && _map.TryGetValue(found, out var vm))
-        {
-            args.Handled = true;
-            _quickItem = vm;
-            Select(vm);
-            if (Settings.Popup.QuickEnter)
-            {
-                _quickTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(Settings.Popup.QuickTime, 50));
-                _quickTimer.Start();
-            }
-        }
+        args.Handled = true;
+        StartFilter(args.Character.ToString());
     }
 
     // =====================================================================
@@ -705,25 +633,6 @@ public sealed partial class PopupWindow : Window
         }
     }
 
-    /// <summary>クイックアクセス確定 (一定時間入力が無ければ決定)。</summary>
-    private void QuickTimerElapsed()
-    {
-        var vm = _quickItem;
-        _quickItem = null;
-        if (vm is null || !_visible || _modal)
-        {
-            return;
-        }
-        if (vm.Item.IsData)
-        {
-            Close(true, vm);
-        }
-        else
-        {
-            vm.IsExpanded = true;
-        }
-    }
-
     // =====================================================================
     // ドラッグ＆ドロップ
     // =====================================================================
@@ -799,8 +708,6 @@ public sealed partial class PopupWindow : Window
         var sub = new MenuFlyoutSubItem { Text = "項目処理(S)" };
         Add(sub.Items, "ロックする(L)", () => ChangeKind(vm, DataKind.Lock), item?.IsOneTime == true);
         Add(sub.Items, "ワンタイム項目にする(N)", () => ChangeKind(vm, DataKind.OneTime), item?.IsLock == true);
-        sub.Items.Add(new MenuFlyoutSeparator());
-        Add(sub.Items, "検索(F)", OpenSearch, true, "Shift+F3");
         sub.Items.Add(new MenuFlyoutSeparator());
         Add(sub.Items, "インポート(I)...", () => Import(vm));
         Add(sub.Items, "エクスポート(X)...", () => RunModal(() => _app.ExportItem(item!)), item is not null);
@@ -966,7 +873,7 @@ public sealed partial class PopupWindow : Window
         {
             return;
         }
-        var visible = Visible(_nodes).ToList();
+        var visible = VisibleNodes(_nodes).ToList();
         int idx = visible.IndexOf(vm);
         var next = visible.Skip(idx + 1).FirstOrDefault(n => !DataTree.IsAncestorOrSelf(vm.Item, n.Item))
             ?? (idx > 0 ? visible[idx - 1] : null);
@@ -1043,26 +950,6 @@ public sealed partial class PopupWindow : Window
             _modal = false;
             Reactivate();
         });
-    }
-
-    private void OpenSearch()
-    {
-        BeginModal();
-        Dialogs.ShowSearch(_app, Selected?.Item, found => EndModal(found ?? Selected?.Item));
-    }
-
-    private void SearchNext()
-    {
-        if (Settings.SearchKey.Length == 0)
-        {
-            OpenSearch();
-            return;
-        }
-        var found = DataTree.Search((SearchKind)Settings.SearchKind, (SearchLogic)Settings.SearchLogic, Settings.SearchKey, Selected?.Item);
-        if (found is not null)
-        {
-            Select(found);
-        }
     }
 
     /// <summary>F2: 名前の変更 (インライン)。</summary>
