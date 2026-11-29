@@ -1,0 +1,106 @@
+# Charu4
+
+Charu3 (MFC/C++ 製のクリップボード拡張・定型文ツール) を **C# + WinUI 3** に移植したものです。
+
+- 定型文・履歴をツリーで管理し、ホットキーで呼び出してアクティブなアプリに貼り付け
+- 履歴フォルダ / ストックモード (コピーを溜めて順番に貼り付け) / 複数貼り付け
+- Charu3 互換マクロ (`<charuMACRO>` `$Y/$M/$D` `$SEL` `$CLIP` `$SHELL<>` `$RELATE<>`、`<charuMACRO_KEY>`)
+- **C# マクロ** `<charuCS>…</charuCS>` (Roslyn Scripting でその場で実行)
+- データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール / アプリから取り込み可能
+- 設定は `Charu4.ini` (UTF-8, Charu3.ini と同じキー名)
+
+## 必要環境
+
+- Windows 10 1809 以降 / Windows 11 (x64)
+- .NET 10 ランタイム (Windows Desktop)
+- ビルドには .NET 10 SDK
+
+Windows App SDK は自己完結 (`WindowsAppSDKSelfContained`) なので別途インストール不要です。
+
+## ビルド
+
+### Windows (PowerShell)
+
+```powershell
+cd charu4
+.\build.ps1            # Debug
+.\build.ps1 Release    # Release
+```
+
+出力: `src\Charu4.App\bin\Windows_NT\x64\<構成>\net10.0-windows10.0.19041.0\Charu4.exe`
+
+Visual Studio 2022/2026 で `Charu4.slnx` を開いてもビルドできます (スタートアッププロジェクトは `Charu4.App`、プラットフォーム x64)。
+
+### WSL から
+
+```bash
+./build-from-wsl.sh          # Windows 側の dotnet.exe で UNC パスのままビルド
+```
+
+### テスト (Linux / Windows どちらでも)
+
+```bash
+dotnet test tests/Charu4.Core.Tests
+```
+
+`bin/` `obj/` は OS ごとに分かれる (`bin/Unix`, `bin/Windows_NT`) ので、WSL と Windows で同じツリーを交互にビルドできます。
+
+## 起動
+
+`Charu4.exe` を実行するとタスクトレイに常駐します。
+
+| 操作 | 既定 |
+|---|---|
+| ポップアップ表示 | `Alt+X` |
+| ストックモード切り替え | `Ctrl+無変換` |
+| トレイ左クリック | ポップアップ |
+| トレイ右クリック | メニュー (設定・データ処理・終了など) |
+
+設定ファイルとデータの場所:
+
+- exe と同じフォルダに `Charu4.ini` があればそこ (ポータブル運用)
+- 無ければ `%APPDATA%\Charu4\` (`Charu4.ini`, `Charu4.duckdb`)
+
+初回起動時、新しい場所に設定が無く exe と同じフォルダに `Charu3.ini` があれば、その内容を初期値として取り込みます (cp932 の ini も自動判別)。
+
+## Charu3 からの移行
+
+### アプリで移行
+
+- 初回起動時に `Charu3.c3d` が見つかると移行を提案します (元ファイルは変更しません)
+- トレイメニュー「Charu3 データ (.c3d) を取り込む」でルートに追加
+- ポップアップの右クリック「項目処理 → インポート」で選択位置にフォルダとして追加
+
+### コマンドラインで移行
+
+```bash
+dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge] [--force]
+```
+
+- `Charu3Data1.0` (Shift_JIS) / `Charu3Data1.1` (UTF-16) の両方に対応 (time_t 32/64bit 自動判定)
+- ワンタイム項目は移行されません (Charu3 でも保存対象外)
+
+## 構成
+
+```
+charu4/
+  src/Charu4.Core       UI 非依存のロジック (データモデル・DuckDB・.c3d 読み込み・設定・マクロ)
+  src/Charu4.Scripting  C# マクロ実行 (Roslyn Scripting)
+  src/Charu4.App        WinUI 3 アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
+  src/Charu4.Migrate    .c3d → DuckDB 移行 CLI
+  tests/Charu4.Core.Tests
+  PLAN.md               移植 TODO
+```
+
+詳細は開発者ガイド (TODO 15) を参照。
+
+## 未対応 (Charu3 との差分)
+
+- ネイティブ DLL プラグイン (`RW_*` データ形式変換、`$PLUG-IN<>` マクロ) — C# マクロで代替
+- ビットマップのアイコンスキン・ビジュアル設定ファイル、言語 DLL、C3Simple
+- 半透明表示
+
+## コード規約
+
+- `if` / `for` / `while` 等の `{}` は省略しない (`.editorconfig` + `EnforceCodeStyleInBuild` でビルドエラーになります)
+- ソース・データ・設定はすべて UTF-8
