@@ -1,0 +1,76 @@
+# Charu4 (charu4/ 配下) のセキュリティチェック
+#   - codeql:       C# の静的解析 (CodeQL, security-extended)。結果は Security → Code scanning に出る
+#   - dependencies: NuGet パッケージの既知の脆弱性 (間接参照も含む)。見つかったら失敗
+#   - secrets:      パスワード・トークンなどの書き込み (gitleaks)。見つかったら失敗
+# 新しい脆弱性は後から公開されるので、コードを変えていなくても週 1 回実行する。
+name: charu4-security
+
+on:
+  push:
+    branches: [charu4, master, main]
+    paths:
+      - "charu4/**"
+      - ".github/workflows/charu4-security.yml"
+  pull_request:
+    paths:
+      - "charu4/**"
+      - ".github/workflows/charu4-security.yml"
+  schedule:
+    - cron: "0 21 * * 0" # 毎週月曜 6:00 (JST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charu4-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          # WinUI のアプリは Linux でビルドできないので、ビルドせずにソースを解析する
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths:
+              - charu4
+            paths-ignore:
+              - "**/bin/**"
+              - "**/obj/**"
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: charu4-csharp
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      # NuGetAudit: 復元時に GitHub Advisory Database と照合する。低以上の脆弱性があればエラーにする
+      - name: NuGet の脆弱性チェック
+        working-directory: charu4
+        run: >
+          dotnet restore Charu4.slnx
+          -p:EnableWindowsTargeting=true
+          -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
+          "-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905"
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: gitleaks (charu4 配下のファイル)
+        run: >
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0
+          dir /repo/charu4 --redact --no-banner --verbose

@@ -66,6 +66,22 @@ mkdocs build --strict
 - Pushing to the `main`/`master`/`charu4` branch deploys to GitHub Pages via `.github/workflows/charu4-docs.yml`
   (set repository Settings → Pages → Source to **GitHub Actions**)
 
+## Security checks (GitHub Actions)
+
+Pushing or opening a PR that changes `charu4/` runs `.github/workflows/charu4-security.yml` (it also runs weekly).
+
+| Job | What | Result |
+|---|---|---|
+| `codeql` | CodeQL static analysis of C# (`security-extended`). WinUI cannot be built on Linux, so it analyzes without building | Security → Code scanning |
+| `dependencies` | NuGetAudit during `dotnet restore` checks known vulnerabilities, including transitive packages | Fails on low or higher |
+| `secrets` | gitleaks detects passwords, tokens, etc. written in files | Fails if found |
+
+To check packages locally:
+
+```bash
+dotnet restore Charu4.slnx -p:EnableWindowsTargeting=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
+```
+
 ## Coding conventions
 
 - **Do not omit** `{}` for `if` / `else` / `for` / `foreach` / `while` / `using`. `csharp_prefer_braces = true:error` in `.editorconfig` together with `EnforceCodeStyleInBuild` makes this a build error. To fix in bulk:

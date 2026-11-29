@@ -66,6 +66,22 @@ mkdocs build --strict
 - `main`/`master`/`charu4` ブランチに push すると `.github/workflows/charu4-docs.yml` が GitHub Pages にデプロイします
   (リポジトリ設定 → Pages → Source を **GitHub Actions** にしておく)
 
+## セキュリティチェック (GitHub Actions)
+
+`charu4/` 配下を変更して push / PR すると `.github/workflows/charu4-security.yml` が実行されます (週 1 回の定期実行もあり)。
+
+| ジョブ | 内容 | 結果 |
+|---|---|---|
+| `codeql` | CodeQL で C# を静的解析 (`security-extended`)。WinUI は Linux でビルドできないので、ビルドなしで解析 | Security → Code scanning |
+| `dependencies` | `dotnet restore` の NuGetAudit で、間接参照も含めて既知の脆弱性を照合 | 低以上があれば失敗 |
+| `secrets` | gitleaks でパスワード・トークンなどの書き込みを検出 | 見つかれば失敗 |
+
+手元で依存パッケージを確認するには:
+
+```bash
+dotnet restore Charu4.slnx -p:EnableWindowsTargeting=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
+```
+
 ## コード規約
 
 - `if` / `else` / `for` / `foreach` / `while` / `using` の `{}` は **省略しない**。`.editorconfig` の `csharp_prefer_braces = true:error` と `EnforceCodeStyleInBuild` でビルドエラーになります。まとめて直すには
