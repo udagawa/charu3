@@ -21,8 +21,6 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 | `$y` | Year, 2 digits | 25 |
 | `$WG` | Japanese era name (follows era changes) | 令和 |
 | `$WY` | Japanese era year, 2 digits (01 for the first year) | 07 |
-| `$WR` | Reiwa year, 2 digits (for compatibility; always year − 2018) | 07 |
-| `$WH` | Heisei year, 2 digits (for compatibility) | 37 |
 | `$M` | Month, 2 digits | 03 |
 | `$MM` | Month (English) | Mar |
 | `$D` | Day, 2 digits | 08 |
@@ -35,6 +33,9 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 | `$s` | Second | 09 |
 | `$ampm` | AM / PM in Japanese (午前 / 午後) | 午後 |
 | `$AMPM` | AM / PM | PM |
+
+Charu3's `$WR` (Reiwa year) and `$WH` (Heisei year) have been removed; use `$WG$WY` (era name + era year) instead.
+The [migration tool](migration.md) converts `$WR` to `$WY` and `令和$WR` to `$WG$WY`, and warns about `$WH`.
 
 ### Selected text and clipboard
 
@@ -70,17 +71,39 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 The folder and extension of the DLL name are ignored, so Charu3 data (`$PLUG-IN<.\plugin\input.dll,...>`) works as-is.
 They are listed as **プラグイン: …** in the macro template list of the edit dialog (with a description tooltip).
 
+Built-in plug-ins:
+
 | DLL name | Argument | Result |
 |---|---|---|
 | `input` | `title` | Text entered in an input dialog (empty if cancelled) |
 | `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). Bundled `plugin\rep.dic` |
-| `convText` | `type,text` | Line endings, full/half width, kana, tabs, HTML, Base64, etc. (111–416; see the tooltip) |
-| `seline` / `sline` | `line number,text` | The given line |
+| `convText` | `type,text` | Convert line endings, case, full/half width, kana, tabs, remove blank lines, Base64 (types below) |
 | `URLencode` | `text` | URL-encode (UTF-8). `charset=shift_jis,text` selects an encoding (Charu3 always used Shift_JIS) |
-| `countText` | `text` | Number of characters |
-| `addQuotation` | `quote,text` | Prefix each line with the quote |
-| `addBR` | `text` | `<br>` at the end of each line |
 | `postMsg` | `s\|p,c\|a,message,wParam,lParam` (hex) | SendMessage / PostMessage to the target window (c = focus, otherwise active) |
+
+`convText` types:
+
+| Type | Conversion |
+|---|---|
+| 111–116 | Line endings: 111 CRLF→LF, 112 CRLF→CR, 113 LF→CRLF, 114 LF→CR, 115 CR→CRLF, 116 CR→LF |
+| 141 / 142 | Upper → lower case / lower → upper case |
+| 151–156 | 151 half→full width, 152 full→half width, 153 half→full-width katakana, 154 full→half-width katakana, 155 hiragana→katakana, 156 katakana→hiragana |
+| 171–176 | 171/172/173 spaces→tabs (width 2/4/8), 174/175/176 tabs→spaces (width 2/4/8) |
+| 211 | Remove blank lines |
+| 414 / 416 | Base64 decode / encode |
+
+Other Charu3 types (kanji code, box drawing, hex, comment removal, HTML 311–356, uudecode 411, quoted-printable 412, MIME header 413) have been removed; using them shows a warning.
+
+The following Charu3 plug-ins are no longer built in. They are provided as [sample C# plug-ins](plugins.md#samples) in `samples/plugins`;
+copy the `.csx` to the `plugins` folder to use them. Old calls such as `$PLUG-IN<.\plugin\countText.dll,$SEL>$PLUG-IN` then work as-is
+(the DLL name resolves to `<name>.csx`).
+
+| DLL name | Sample | Argument | Result |
+|---|---|---|---|
+| `countText` | `countText.csx` | `text` | Number of characters |
+| `addBR` | `addBR.csx` | `text` | `<br>` at the end of each line |
+| `addQuotation` | `addQuotation.csx` | `quote,text` | Prefix each line with the quote |
+| `seline` / `sline` | `seline.csx` | `line number,text` | The given line (for data that calls `sline`, copy it as `sline.csx`) |
 
 ```
 <charuMACRO>$PLUG-IN<repDic,rep.dic,$SEL>$PLUG-IN</charuMACRO>
@@ -122,10 +145,9 @@ Pressing OK with warnings asks for confirmation. `BeforKey` is Charu3's spelling
 | `AfterKey=key;count;wait` | All | Press keys after pasting |
 | `HotKey=ctrl+shift+1` | All | Item: paste in one step / Folder: show the popup with that folder open |
 | `DirectCopyKey=ctrl+alt+c` | All | Item: replace its text with the selected text / Folder: add the selected text as a new item |
-| `TitleLen=40` | Folder | Title length of added items |
 | For history folders | History folder | See [Managing data](data.md#history-folders) |
 
-Hotkey syntax: `ctrl+alt+x`, `shift+F1`, `ctrl+0x41`; a double press of a modifier is `ctrl*2` `shift*2` `alt*2`.
+Hotkey syntax: `ctrl+alt+x`, `shift+F1`, `ctrl+0x41`. Charu3's double press of a modifier (`ctrl*2` `alt*2` etc.) has been removed and shows a warning.
 
 ## Disabling macros
 

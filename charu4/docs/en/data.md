@@ -33,12 +33,11 @@ to the top of that folder. Adjust the behavior with extended macros.
 |---|---|---|
 | `Count=20` | Number of items to keep | 2 |
 | `Lock=yes` | Add items as locked items (no = one-time) | no |
-| `Number=yes` | Add a sequence number to titles | no |
-| `TitleLen=40` | Title length in characters | 32 |
-| `ClassHistory=10` | Tiered history: when more than 10 items are directly inside, move them to a "tiered history" subfolder | none |
-| `DuplicationCheck=yes` | Skip text identical to the previous entry | no |
 | `DuplicationMove=no` | Keep duplicates (by default the older copy is removed and the new one added at the top, keeping its lock) | yes |
 | `ClearRec=yes` | Do not save history (cleared on exit) | no |
+
+Charu3's `Number=` `TitleLen=` `ClassHistory=` (tiered history) and `DuplicationCheck=` have been removed.
+If they remain in migrated data, the edit dialog warns that they are removed and ignored.
 
 Text larger than **Max size to record in history** under "Key settings" is not recorded.
 
@@ -69,9 +68,9 @@ it is written as a relative path, so you can move or copy the whole folder. Sett
 ## Import, export, and backup
 
 - **Export** (right-click → Item) — Write the selected folder and below to a separate `.duckdb` file
-- **Import** — Import a `.duckdb` or Charu3 `.c3d` as an "Import" folder
+- **Import** — Import a `.duckdb` as an "Import" folder (convert Charu3 `.c3d` data with the [migration tool](migration.md) first)
 - **Save data as** (tray) — Back up everything
-- **Switch data file** (tray) — Switch to another data file
+- **Switch data file** (tray) — Switch to another data file (`.duckdb` only)
 
 ## Icons
 

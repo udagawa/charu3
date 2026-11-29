@@ -123,6 +123,8 @@ To paste nothing, just `return "";`.
 
 Samples are in [`samples/plugins/`](https://github.com/udagawa/charu3/tree/charu4/charu4/samples/plugins) in the repository.
 Copy them into your `plugins` folder to use them.
+`countText` `addBR` `addQuotation` `seline` replace Charu3 plug-ins that are no longer built in; with the `.csx` in place,
+existing calls such as `$PLUG-IN<.\plugin\countText.dll,$SEL>$PLUG-IN` work unchanged.
 
 | File | Example | Description |
 |---|---|---|
@@ -132,6 +134,10 @@ Copy them into your `plugins` folder to use them.
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,yyyy-MM-dd>$PLUG-IN` | Date n days later (`Now`) |
 | `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | Number each line of the selection (returns an array) |
 | `claude.csx` | `$PLUG-IN<claude,Make this polite: $SEL>$PLUG-IN` | Ask Claude Code and paste the result (see below) |
+| `countText.csx` | `$PLUG-IN<countText,$SEL>$PLUG-IN` | Number of characters (Charu3's `countText.dll`) |
+| `addBR.csx` | `$PLUG-IN<addBR,$SEL>$PLUG-IN` | `<br>` at the end of each line (Charu3's `addBR.dll`) |
+| `addQuotation.csx` | `$PLUG-IN<addQuotation,> ,$SEL>$PLUG-IN` | Prefix each line with the quote (Charu3's `addQuotation.dll`) |
+| `seline.csx` | `$PLUG-IN<seline,2,$SEL>$PLUG-IN` | The given line (Charu3's `seline.dll` / `sline.dll`; copy as `sline.csx` for data that calls `sline`) |
 
 ### Calling Claude Code (claude.csx)
 

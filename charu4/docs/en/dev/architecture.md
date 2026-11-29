@@ -17,10 +17,10 @@ graph LR
 
 | Project | Role | Depends on |
 |---|---|---|
-| `Charu4.Core` | Data model, tree operations, DuckDB storage, `.c3d` reading, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
+| `Charu4.Core` | Data model, tree operations, DuckDB storage, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
 | `Charu4.Scripting` | Runs C# macros (`<charuCS>`) | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | Windows App SDK 1.8 |
-| `Charu4.Migrate` | `.c3d` / other tools' formats → DuckDB migration CLI (`charu4-migrate.exe`). Other tools' formats (`Formats/`, ports of the old `RW_*.dll`) live **only here, not in the app** | Core |
+| `Charu4.Migrate` | Migration CLI (`charu4-migrate.exe`): `.c3d` / other tools' formats → DuckDB and `Charu3.ini` → `Charu4.ini`. `C3dReader`, other tools' formats (`Formats/`, ports of the old `RW_*.dll`) and `Legacy` (replacing removed features and warning about them) live **only here, not in the app** | Core |
 | `Charu4.Core.Tests` | Unit tests for Core / Scripting / Migrate (also run on Linux) | xUnit |
 
 Because Core is OS-independent, the logic tests can be run with just `dotnet test` on WSL/Linux.
@@ -32,7 +32,6 @@ graph TB
     subgraph UI["Views (WinUI 3)"]
         Popup[PopupWindow]
         Edit[DataEditWindow]
-        Search[SearchWindow]
         Settings[SettingsWindow]
     end
     Controller["AppController<br/>(formerly CCharu3App in Charu3)"]
@@ -42,7 +41,6 @@ graph TB
         Clip[ClipboardService]
         Input[InputSender]
         Focus[FocusInfo]
-        Hook[KeyboardHook]
         Tray[TrayIcon / NativeMenu]
     end
     subgraph CoreL["Charu4.Core"]
@@ -73,9 +71,9 @@ sequenceDiagram
     P->>A: Application.Start
     A->>A: DispatcherShutdownMode = OnExplicitShutdown<br/>(stay resident without a window)
     A->>C: Start()
-    C->>C: Charu4Settings.LoadOrCreate (decide ini location, import Charu3.ini)
+    C->>C: Charu4Settings.LoadOrCreate (decide ini location)
     C->>C: Create MessageWindow / Clipboard / HotKey / Tray
-    C->>C: LoadData (DuckDB, or offer .c3d migration if missing)
+    C->>C: LoadData (DuckDB, or create the initial tree if missing)
     C->>C: Create PopupWindow (hidden)
     C->>C: Start clipboard monitoring, timers, register hotkeys
     C->>C: Phase = Idle
@@ -90,7 +88,7 @@ preventing Charu4's own clipboard changes from being recorded and hotkeys from r
 stateDiagram-v2
     [*] --> Start
     Start --> Idle: Start() completed
-    Idle --> Popup: Popup key / tray / screen corner / folder hotkey
+    Idle --> Popup: Popup key / tray / folder hotkey
     Popup --> Lock: Confirm or cancel (OnPopupClosed)
     Lock --> Idle: Paste and save completed
     Idle --> Lock: History recording / stock paste / item hotkey
@@ -116,7 +114,7 @@ classDiagram
         int MaxId
         Add() Delete() Edit() MoveByDrop() PasteCopy()
         AddToHistoryFolders() GetOneTimeItem() AddStock()
-        Search() SearchTitlePrefix() TrueNext()
+        Filter() TrueNext()
         FromRecords() ToRecords()
     }
     class DataItem {
@@ -172,7 +170,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (
 
 ### Legacy `.c3d` format
 
-Read by `C3dReader`.
+Read by `C3dReader` in `Charu4.Migrate` (the app does not read `.c3d`).
 
 ```
 "Charu3Data1.0" (Shift_JIS) | "Charu3Data1.1" (UTF-16LE)
@@ -237,10 +235,8 @@ flowchart LR
 | `ClipboardService` | `AddClipboardFormatListener`, `OpenClipboard`, etc. | Change monitoring and reading/writing `CF_UNICODETEXT` (with retries) |
 | `InputSender` | `SendInput` | Key input with modifiers, key macros, sending `WM_KEYDOWN` |
 | `FocusInfo` | `GetGUIThreadInfo`, `AttachThreadInput`, `SetForegroundWindow` | Getting and restoring the target window, focus, and caret position |
-| `KeyboardHook` | `SetWindowsHookEx(WH_KEYBOARD_LL)` | Detects lone modifier presses (double-press hotkeys). Installed only when a setting needs it |
 | `TrayIcon` / `NativeMenu` | `Shell_NotifyIcon`, `TrackPopupMenuEx` | Tray icon, balloon notifications, tray menu |
 | `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | Multi-monitor-aware position correction |
-| `Ime` | `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL` | Turning the IME off while the popup is shown |
 | `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | Confirmations and file selection |
 | `InputBox` | `DialogBoxIndirectParam` (in-memory template) | Synchronous modal input dialog for the input plug-in |
 
@@ -258,7 +254,7 @@ This way, changes made by Charu4 itself, or by the `Ctrl+C` it sends, are not re
 
 - `PopupWindow` is created once at startup and reused with `AppWindow.Show/Hide`. `OverlappedPresenter` gives it a border only, no title bar, always on top, and no taskbar entry
 - The `NodeViewModel` tree is rebuilt from `DataTree` each time it is shown (`TreeView.ItemsSource`). The expand state is synced both ways between `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (the `FolderOpen` bit) and saved
-- Keys are intercepted in `PreviewKeyDown` (Enter/Space/Tab/F1–F3, etc.); quick access uses `CharacterReceived` (which gives characters accounting for the IME and keyboard layout)
+- Keys are intercepted in `PreviewKeyDown` (Enter/Space/Tab/F1/F2, etc.); typed characters start the filter via `CharacterReceived` (which gives characters accounting for the IME and keyboard layout)
 - Drag and drop uses the TreeView's built-in reordering; `DragItemsCompleted` applies the ViewModel's move result to `DataTree.Insert`. `AllowDrop=false` on data items prevents nesting under anything but folders
 - Closes when it loses focus (`Deactivated` in `Activated`). Suppressed by `_modal` / `_menuOpen` while a dialog or menu is shown
 - On close, after `AppWindow.Hide()`, `AppController.OnPopupClosed` is called via `DispatcherQueue`, so focus returns to the target after the window is gone

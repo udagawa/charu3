@@ -36,17 +36,18 @@ dotnet test tests/Charu4.Core.Tests
 
 | テスト | 対象 |
 |---|---|
-| `DataTreeTests` / `TreeOperationTests` | ツリー操作・履歴フォルダ・階層履歴・検索・移動 |
+| `DataTreeTests` / `TreeOperationTests` | ツリー操作・履歴フォルダ・移動 |
 | `DuckDbDataStoreTests` | DuckDB 保存/読み込みの往復、差分保存、エクスポート、画像、旧スキーマの更新 |
-| `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 バイト |
+| `C3dReaderTests` | 移行ツールの `.c3d` 読み込み (1.0/1.1 × time_t 4/8 バイト) |
 | `DataImporterTests` | 移行とマージ |
+| `MigrateLegacyTests` | 移行ツールの `Charu3.ini` 変換、`$WR` の置き換え、削った機能の警告 |
 | `SettingsTests` | cp932 の Charu3.ini 読み込み、UTF-8 保存、アプリ別キー |
 | `MacroEngineTests` | 日付マクロ・エスケープ・`$SHELL`/`$RELATE`・キーマクロ分割・ホットキー解析 |
 | `CSharpMacroTests` | C# マクロの実行・コンパイルエラー・タイムアウト |
 | `PluginDispatchTests` | `$PLUG-IN<>` の解決 (DLL 名・`.csx`・未知のプラグイン) |
-| `MacroPluginTests` | 組み込みプラグイン (旧 DLL の移植) |
+| `MacroPluginTests` | 組み込みプラグイン (input / repDic / convText / URLencode / postMsg) |
 | `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
-| `SamplePluginTests` | `samples/plugins` のサンプル `.csx` |
+| `SamplePluginTests` | `samples/plugins` のサンプル `.csx` (旧 DLL の countText / addBR / addQuotation / seline を含む) |
 | `ActiveContentScannerTests` | 取り込み時に確認する実行系マクロの検出 |
 | `FuzzyFilterTests` | ポップアップの絞り込み (あいまい一致) |
 | `DataOptionValidatorTests` | 拡張マクロの検査 |
@@ -65,7 +66,7 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # キー送信�
 |---|---|
 | `ClipboardTests` | テキストの読み書き、履歴除外の形式、全形式の退避/復元、画像、変更通知 (`WM_CLIPBOARDUPDATE`) |
 | `ImageCodecTests` | 画像の履歴の変換 (CF_DIB ⇔ PNG) |
-| `PasteTests` | 貼り付け (メッセージ / Ctrl+V / Charu2Pro)、キーマクロ、`$SEL` (コピーキー / UI Automation) |
+| `PasteTests` | 貼り付け (メッセージ / Ctrl+V)、キーマクロ、`$SEL` (コピーキー / UI Automation) |
 | `HotKeyTests` | ホットキーの登録・衝突・押したときの通知 |
 
 - クリップボードは OS 全体で 1 つなので並列には動かさず、実行前後に利用者のクリップボードを退避・復元します

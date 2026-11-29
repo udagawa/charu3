@@ -58,8 +58,7 @@ Tray menu:
 - **Data** — Add data / Clear one-time items / Lock all one-time items / Auto-detect icons
 - **Stock mode** — On/off ([Stock mode](stock-mode.md))
 - **Save data as** — Save the current data to another `.duckdb` (backup)
-- **Switch data file** — Use another `.duckdb` (or convert and use a `.c3d`)
-- **Import Charu3 data (.c3d)** — Add old data to the current data
+- **Switch data file** — Use another `.duckdb`
 - **Open settings folder**
 - **Macros** — Whether to expand macros
 - **Exit**
@@ -67,4 +66,4 @@ Tray menu:
 ## First launch
 
 - If there are no settings, Charu4 starts with defaults and creates a "History" folder (20 items) and sample date macros
-- If `Charu3.ini` / `Charu3.c3d` exist in the exe folder, it offers to import them ([Migration](migration.md))
+- Charu3 settings and data are not read automatically. Convert them first with `charu4-migrate.exe` ([Migration](migration.md))
