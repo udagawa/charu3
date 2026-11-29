@@ -752,10 +752,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IDisposable
         Phase = Phase.Option;
         StopAppendHotKeys();
         StopHotKeys();
-        Dialogs.ShowSettings(this, saved =>
+        Dialogs.ShowSettings(this, edited =>
         {
-            if (saved)
+            if (edited is not null)
             {
+                Settings = edited;
                 Settings.Save();
                 Log.Enabled = Settings.Debug;
                 _popup?.ApplyVisual();

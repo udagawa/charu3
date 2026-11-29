@@ -234,6 +234,17 @@ public sealed class Charu4Settings
         return list;
     }
 
+    /// <summary>設定画面の編集用に複製する (キャンセル時に元へ影響しないように)。</summary>
+    public Charu4Settings Clone()
+    {
+        var ini = new IniFile();
+        WriteTo(ini);
+        var c = FromIni(ini, Path.GetDirectoryName(DataFile) ?? "");
+        c.FilePath = FilePath;
+        c.LegacyDataFile = LegacyDataFile;
+        return c;
+    }
+
     // ------------------------------------------------------------
 
     public void Save(string? path = null)
