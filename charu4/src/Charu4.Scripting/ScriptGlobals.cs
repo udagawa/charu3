@@ -4,14 +4,15 @@ namespace Charu4.Scripting;
 
 /// <summary>
 /// C# マクロ (&lt;charuCS&gt;) のグローバル。スクリプトからは
-/// <c>Arg</c>, <c>Sel</c>, <c>Clip</c>, <c>Title</c>, <c>Data</c>, <c>WindowTitle</c>, <c>Now</c>,
+/// <c>Arg</c>, <c>ScriptDir</c>, <c>Sel</c>, <c>Clip</c>, <c>Title</c>, <c>Data</c>, <c>WindowTitle</c>, <c>Now</c>,
 /// <c>Keys.Send("ctrl,s")</c>, <c>Shell("notepad")</c>, <c>Open("https://...")</c> が使える。
 /// </summary>
 public sealed class ScriptGlobals
 {
-    internal ScriptGlobals(MacroContext ctx, IScriptActions actions, string arg = "")
+    internal ScriptGlobals(MacroContext ctx, IScriptActions actions, string arg = "", string scriptDir = "")
     {
         Arg = arg;
+        ScriptDir = scriptDir;
         Sel = ctx.Selection;
         Clip = ctx.Clipboard;
         Title = ctx.Item?.Title ?? "";
@@ -26,6 +27,9 @@ public sealed class ScriptGlobals
 
     /// <summary>C# プラグイン (plugins\*.csx) として呼ばれたときの引数 ($PLUG-IN&lt;名前,引数&gt;)。&lt;charuCS&gt; では空。</summary>
     public string Arg { get; }
+
+    /// <summary>C# プラグインの .csx があるフォルダ (辞書ファイル等を置く場所)。&lt;charuCS&gt; では空。</summary>
+    public string ScriptDir { get; }
 
     /// <summary>貼り付け先で選択されていた文字列。</summary>
     public string Sel { get; }

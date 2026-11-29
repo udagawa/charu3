@@ -45,6 +45,7 @@ Combined with key input:
 | Name | Type | Description |
 |---|---|---|
 | `Arg` | string | Argument of a C# plug-in (empty in `<charuCS>`) |
+| `ScriptDir` | string | Folder of the C# plug-in `.csx` (empty in `<charuCS>`) |
 | `Sel` | string | Text that was selected in the target app |
 | `Clip` | string | Clipboard contents before execution |
 | `Title` | string | This item's title |
@@ -60,22 +61,8 @@ By default, `System` `System.IO` `System.Linq` `System.Text` `System.Text.Regula
 
 ## C# plug-ins (.csx)
 
-Save C# code as `plugins\<name>.csx` and call it with `$PLUG-IN<name,argument>$PLUG-IN`.
-The argument is available as `Arg`; as with `<charuCS>`, the last expression (or `return`) is the result.
-
-```csharp
-// plugins\shout.csx
-Arg.ToUpper() + "!"
-```
-
-```
-<charuMACRO>$PLUG-IN<shout,hello>$PLUG-IN</charuMACRO>   → HELLO!
-```
-
-- Lookup: `plugins\` in the settings folder → `%APPDATA%\Charu4` → the exe folder
-- Takes priority over a built-in plug-in of the same name. If your Charu3 data uses `$PLUG-IN<.\plugin\mine.dll,...>`, placing `plugins\mine.csx` replaces it
-- Macros in the result (`<charuMACRO>` etc.) are not expanded
-- Listed as **C# プラグイン: name** in the macro template list of the edit dialog
+Save C# code as `plugins\<name>.csx` and call it with `$PLUG-IN<name,argument>$PLUG-IN` (the argument is `Arg`).
+See [Writing plug-ins](plugins.md) for how to write them, samples, and a tool to try them without the app.
 
 ## Details
 

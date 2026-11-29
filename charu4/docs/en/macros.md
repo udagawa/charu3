@@ -87,7 +87,7 @@ They are listed as **プラグイン: …** in the macro template list of the ed
 ```
 
 Files such as dictionaries are looked up in the settings folder → `%APPDATA%\Charu4` → the exe folder (each directly, then `plugin\`, then `plugins\`).
-Your own DLL plug-ins can be rewritten in C# ([C# plug-ins](csharp-macros.md#c-plug-ins-csx)).
+Your own DLL plug-ins can be rewritten in C# ([Writing plug-ins](plugins.md)).
 
 ## Key macros `<charuMACRO_KEY>`
 

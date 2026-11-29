@@ -6,7 +6,7 @@ Charu3 (MFC/C++ 製のクリップボード拡張・定型文ツール) を **C#
 - 履歴フォルダ / ストックモード (コピーを溜めて順番に貼り付け) / 複数貼り付け
 - Charu3 互換マクロ (`<charuMACRO>` `$Y/$M/$D` `$SEL` `$CLIP` `$SHELL<>` `$RELATE<>`、`<charuMACRO_KEY>`)
 - **C# マクロ** `<charuCS>…</charuCS>` (Roslyn Scripting でその場で実行)
-- `$PLUG-IN<>`: Charu3 同梱の DLL プラグイン (input, repDic, convText など 11 種) を C# に移植。自作プラグインは `plugins\<名前>.csx` で C# で書ける
+- `$PLUG-IN<>`: Charu3 同梱の DLL プラグイン (input, repDic, convText など 11 種) を C# に移植。自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`samples/plugins`)
 - データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール / アプリから取り込み可能
 - 設定は `Charu4.ini` (UTF-8, Charu3.ini と同じキー名)
 
@@ -91,6 +91,8 @@ charu4/
   src/Charu4.Scripting  C# マクロ実行 (Roslyn Scripting)
   src/Charu4.App        WinUI 3 アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
   src/Charu4.Migrate    .c3d / 他ソフト形式 → DuckDB 移行 CLI (charu4-migrate.exe)
+  samples/plugins       C# プラグイン (.csx) のサンプル
+  samples/Charu4.PluginRunner  .csx をアプリなしで実行・検証する CLI (charu4-plugin-run)
   tests/Charu4.Core.Tests
   PLAN.md               移植 TODO
 ```
