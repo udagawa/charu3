@@ -151,6 +151,51 @@ public class DuckDbDataStoreTests : IDisposable
     }
 
     [Fact]
+    public void V2Schema_IsMigratedToReadableColumns()
+    {
+        var path = Path.Combine(_dir, "v2.duckdb");
+        Directory.CreateDirectory(_dir);
+        using (var con = new DuckDB.NET.Data.DuckDBConnection($"Data Source={path}"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE items (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL, sort_order INTEGER NOT NULL,
+                  kind UTINYINT NOT NULL, icon TINYINT NOT NULL, title VARCHAR NOT NULL, data VARCHAR NOT NULL,
+                  macro VARCHAR NOT NULL, created_at TIMESTAMP, updated_at TIMESTAMP, image BLOB);
+                CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);
+                INSERT INTO meta VALUES ('schema_version', '2');
+                INSERT INTO items VALUES
+                  (1, -1, 0, 20, 0, 'F', '', 'move=yes', NULL, NULL, NULL),
+                  (2, 1, 1, 2, 1, 'd', '$Y', '', NULL, NULL, NULL),
+                  (3, -1, 2, 8, 0, 'H', '', 'Count=5', NULL, NULL, NULL),
+                  (4, 3, 3, 2, 9, '[画像]', '', '', NULL, NULL, '\x01\x02'::BLOB);
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        var store = new DuckDbDataStore(path);
+        var t = store.Load();
+        var f = t.Roots[0];
+        Assert.True(f.IsFolder && f.IsOpen && !f.IsHistoryFolder);
+        Assert.Equal("move=yes", f.Macro);
+        Assert.Equal(IconKind.Date, f.Children[0].Icon);
+        Assert.Equal(DataKind.Lock, f.Children[0].Kind);
+        Assert.True(t.Roots[1].IsHistoryFolder);
+        Assert.Equal(new byte[] { 1, 2 }, t.Roots[1].Children[0].Image);
+        Assert.Equal(IconKind.Image, t.Roots[1].Children[0].Icon);
+        Assert.Equal("3", store.GetMeta("schema_version"));
+
+        using (var con = new DuckDB.NET.Data.DuckDBConnection($"Data Source={path}"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = "SELECT string_agg(type || ':' || expanded || ':' || icon, ',' ORDER BY sort_order) FROM items";
+            Assert.Equal("folder:true:default,data:false:date,history:false:default,data:false:image", cmd.ExecuteScalar());
+        }
+    }
+
+    [Fact]
     public void History_DuplicateImageMovesToTop()
     {
         var t = new DataTree();

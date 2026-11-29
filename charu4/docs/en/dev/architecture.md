@@ -148,18 +148,23 @@ classDiagram
 CREATE TABLE items (
   id          INTEGER PRIMARY KEY,
   parent_id   INTEGER NOT NULL,   -- -1 for root
-  sort_order  INTEGER NOT NULL,   -- display order (depth-first sequence number)
-  kind        UTINYINT NOT NULL,
-  icon        TINYINT NOT NULL,
+  sort_order  INTEGER NOT NULL,   -- display order (depth-first sequence)
+  type        VARCHAR NOT NULL CHECK (type IN ('data', 'onetime', 'folder', 'history')),
+  expanded    BOOLEAN NOT NULL DEFAULT false,   -- whether the folder is open
+  icon        VARCHAR NOT NULL DEFAULT 'default',  -- default / date / exe / relate / select / clip / plugin / key / csharp / image
   title       VARCHAR NOT NULL,
   data        VARCHAR NOT NULL,
-  macro       VARCHAR NOT NULL,
+  options     VARCHAR NOT NULL DEFAULT '',  -- extended macro (key=value lines, same text as the edit dialog)
   created_at  TIMESTAMP,
   updated_at  TIMESTAMP,
-  image       BLOB                -- PNG of an image item (added in schema_version 2)
+  image       BLOB                -- PNG of an image item
 );
-CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
+CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (3), saved_at
 ```
+
+- Schema version 3 (I14) drops Charu3's bit flags (`kind`) and numbers (`icon`) for columns readable from the DuckDB CLI and other tools. `DuckDbDataStore.TypeName/KindOf/IconName/IconOf` convert to and from the in-memory `DataKind` / `IconKind`
+- v1/v2 files are migrated to v3 automatically when opened (`MigrateFromV2`: convert-copy into a new table → drop the old one → rename, in one transaction)
+- Extended macros (`options`) are stored as text, not split into columns (so they come back exactly as written, including comments and unknown keys)
 
 - Saving writes **only the difference from what was last loaded/saved** in a transaction (`DELETE` for removed rows, `INSERT OR REPLACE` for new/changed rows, `UPDATE` of `sort_order` for order-only changes). Nothing is opened when nothing changed. Only the first save to a database that was not loaded (export, etc.) DELETEs all rows and bulk-INSERTs with the Appender
 - Loading uses `ORDER BY sort_order` → `DataTree.FromRecords` to build the parent-child structure. Duplicate IDs are renumbered, and items whose parent is not found are placed at the root

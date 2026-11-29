@@ -149,17 +149,22 @@ CREATE TABLE items (
   id          INTEGER PRIMARY KEY,
   parent_id   INTEGER NOT NULL,   -- ルートは -1
   sort_order  INTEGER NOT NULL,   -- 表示順 (深さ優先の通し番号)
-  kind        UTINYINT NOT NULL,
-  icon        TINYINT NOT NULL,
+  type        VARCHAR NOT NULL CHECK (type IN ('data', 'onetime', 'folder', 'history')),
+  expanded    BOOLEAN NOT NULL DEFAULT false,   -- フォルダが開いているか
+  icon        VARCHAR NOT NULL DEFAULT 'default',  -- default / date / exe / relate / select / clip / plugin / key / csharp / image
   title       VARCHAR NOT NULL,
   data        VARCHAR NOT NULL,
-  macro       VARCHAR NOT NULL,
+  options     VARCHAR NOT NULL DEFAULT '',  -- 拡張マクロ (key=value の行、編集画面と同じテキスト)
   created_at  TIMESTAMP,
   updated_at  TIMESTAMP,
-  image       BLOB                -- 画像の項目の PNG (schema_version 2 で追加)
+  image       BLOB                -- 画像の項目の PNG
 );
-CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
+CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (3), saved_at
 ```
+
+- schema_version 3 (I14) で Charu3 由来のビットフラグ (`kind`)・数値 (`icon`) をやめ、DuckDB の CLI などで見ても分かる列にしました。メモリ上の `DataKind` / `IconKind` とは `DuckDbDataStore.TypeName/KindOf/IconName/IconOf` で変換します
+- v1/v2 のファイルは開いたときに自動で v3 に移行します (`MigrateFromV2`: 新テーブルに変換コピー → 旧テーブル削除 → 名前変更、1 トランザクション)
+- 拡張マクロ (`options`) は分解せずテキストのまま保存します (コメントや未知のキーも含めて、編集画面に書いたとおりに戻すため)
 
 - 保存は **前回読み込み/保存した内容との差分だけ** をトランザクション内で書きます (削除は `DELETE`、追加・変更は `INSERT OR REPLACE`、並び順だけの変化は `sort_order` の `UPDATE`)。変化が無ければ DB を開きません。読み込んでいない DB への最初の保存 (エクスポートなど) だけ全件 DELETE → Appender で一括 INSERT
 - 読み込みは `ORDER BY sort_order` → `DataTree.FromRecords` で親子を組み立てます。重複 ID は採番し直し、親が見つからない項目はルートに置きます
