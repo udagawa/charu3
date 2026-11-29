@@ -63,14 +63,17 @@ public class PasteTests
         Assert.True(TestEdit.WaitUntil(() => _clip.GetText() == "world"), $"実際: {_clip.GetText()}");
     }
 
-    /// <summary>$SEL の UI Automation 方式 (I6)。キーを送らずに選択文字列を読む。</summary>
+    /// <summary>
+    /// $SEL の UI Automation 方式 (I6)。キーを送らずに選択文字列を読む。
+    /// 標準の EDIT は CI の環境で TextPattern を返さないので、TextPattern を実装している RichEdit で確かめる。
+    /// </summary>
     [UiFact]
     public void Selection_ByUiAutomation()
     {
-        using var edit = new TestEdit(visible: true);
-        edit.Text = "1 行目\r\n選択した文字列\r\n3 行目";
+        using var edit = new TestEdit(visible: true, richEdit: true);
+        edit.Text = "abc選択した文字列xyz";
         edit.Activate();
-        edit.Select(6, 13);
+        edit.Select(3, 10);
         Assert.True(UiaSelection.TryGet(3000, out var sel), $"UI Automation で取得できません: {UiaSelection.LastFailure}");
         Assert.Equal("選択した文字列", sel);
     }

@@ -22,6 +22,7 @@ charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
 ```
 
 - Shift_JIS (cp932) の `Charu3.ini` を UTF-8 の `Charu4.ini` に変換します。出力を省略すると入力と同じフォルダの `Charu4.ini`
+- `Charu4.ini` は Charu4 独自の書式です ([設定ファイルを直接編集する](settings.md#設定ファイルを直接編集する))。Charu4 が読むのは `Charu4.ini` だけで、`Charu3.ini` は読みません
 - `DataFile` が `.c3d` を指していれば、`Charu4.ini` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
 - `--force` (`-y`) で既存の `Charu4.ini` を確認なしで上書き
 

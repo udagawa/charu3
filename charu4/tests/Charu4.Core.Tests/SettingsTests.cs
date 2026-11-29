@@ -95,7 +95,9 @@ public class SettingsTests : IDisposable
         Assert.DoesNotContain(warnings, w => w.Contains("CaretHoseiX") || w.Contains("NoClear"));
 
         var text = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(dst)); // UTF-8 として正しいこと
-        Assert.Contains("KeySetTitle_0=秀丸", text);
+        Assert.Contains("[App1]\r\nTitle=秀丸", text);
+        Assert.Contains("HotKey=Ctrl+Shift+C", text);
+        Assert.DoesNotContain("PouupSetting", text); // Charu4.ini は Charu4 の書式
 
         var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
         Assert.Equal(67u, s.Popup.PopupKey);
@@ -117,6 +119,47 @@ public class SettingsTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "Charu3.ini"), "[PouupSetting]\nPopupKey=67\n");
         var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
         Assert.NotEqual(67u, s.Popup.PopupKey);
+    }
+
+    [Fact]
+    public void Charu4Ini_IsReadable_AndRoundTrips()
+    {
+        var ini = Path.Combine(_dir, "Charu4.ini");
+        File.WriteAllText(ini, """
+            [Popup]
+            HotKey=Ctrl+Alt+NUM+
+            StockKey=
+            [Visual]
+            BackColor=#102030
+            [Keys]
+            Paste=Shift+INSERT
+            [App1]
+            Title=ターミナル
+            Match=Backward
+            Method=Message
+            [App2]
+            Title=Excel
+            """);
+        var s = Charu4Settings.Load(ini, _dir);
+        Assert.Equal(HotKeyModifiers.Control | HotKeyModifiers.Alt, s.Popup.PopupKeyMod);
+        Assert.Equal(0x6Bu, s.Popup.PopupKey);
+        Assert.Equal(0u, s.Popup.FifoKey);
+        Assert.Equal(0x102030, s.Visual.BackColor);
+        Assert.Equal(0x2Du, s.Keys.Default.PasteVk);
+        Assert.Equal(2, s.Keys.AppKeys.Count);
+        Assert.Equal(TitleMatch.Backward, s.Keys.AppKeys[0].Match);
+        Assert.Equal(KeySendMethod.Message, s.Keys.AppKeys[0].Key.Method);
+
+        s.Keys.AppKeys.RemoveAt(1);
+        s.Save();
+        var text = File.ReadAllText(ini);
+        Assert.DoesNotContain("[App2]", text);
+        var re = Charu4Settings.Load(ini, _dir);
+        Assert.Equal(s.Popup.PopupKey, re.Popup.PopupKey);
+        Assert.Equal(s.Popup.PopupKeyMod, re.Popup.PopupKeyMod);
+        Assert.Equal(0x102030, re.Visual.BackColor);
+        Assert.Single(re.Keys.AppKeys);
+        Assert.Equal("ターミナル", re.Keys.AppKeys[0].Title);
     }
 
     [Fact]

@@ -165,13 +165,18 @@ internal sealed class TestEdit : IDisposable
     public nint Frame { get; }
     public nint Hwnd { get; }
 
-    public TestEdit(bool visible)
+    /// <param name="richEdit">RichEdit (RICHEDIT50W) にする。UI Automation の TextPattern を自分で実装しているコントロール。</param>
+    public TestEdit(bool visible, bool richEdit = false)
     {
         uint frameStyle = W.WS_OVERLAPPED | W.WS_CAPTION | (visible ? W.WS_VISIBLE : 0);
         Frame = Ui.Invoke(() => W.CreateWindowExW(0, "STATIC", "Charu4 Test", frameStyle, 100, 100, 420, 240, 0, 0, 0, 0));
         Assert.NotEqual(0, Frame);
         uint style = W.WS_CHILD | W.WS_VISIBLE | W.ES_MULTILINE | W.ES_AUTOVSCROLL;
-        Hwnd = Ui.Invoke(() => W.CreateWindowExW(0, "EDIT", "", style, 0, 0, 400, 200, Frame, 0, 0, 0));
+        if (richEdit)
+        {
+            Assert.NotEqual(0, W.LoadLibraryW("Msftedit.dll"));
+        }
+        Hwnd = Ui.Invoke(() => W.CreateWindowExW(0, richEdit ? "RICHEDIT50W" : "EDIT", "", style, 0, 0, 400, 200, Frame, 0, 0, 0));
         Assert.NotEqual(0, Hwnd);
     }
 
@@ -239,6 +244,9 @@ internal static class W
 
     [DllImport("user32.dll")]
     public static extern bool DestroyWindow(nint hwnd);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint LoadLibraryW(string name);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern nint SendMessageW(nint hwnd, uint msg, nuint wParam, nint lParam);

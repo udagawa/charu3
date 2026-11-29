@@ -182,7 +182,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (
 
 ## 設定
 
-`Charu4Settings` が `Charu3.ini` と同じセクション/キー名で読み書きします (`[PouupSetting]` などの綴りも互換)。
+`Charu4Settings` が Charu4 独自の書式 (`[General]` `[Popup]` `[Keys]` `[App1]` など。ホットキーは `Ctrl+Shift+F1`、色は `#RRGGBB`) で読み書きします。`Charu3.ini` (`[PouupSetting]` などの元の綴り) は移行ツールの `Charu3Ini` だけが読みます。
 
 - `IniFile` は自前実装。読み込み時に UTF-8 として不正なバイト列なら cp932 とみなし、保存は常に UTF-8 (BOM なし)
 - 設定画面は `Clone()` したコピーを編集し、OK で差し替え (キャンセル時に影響しない)

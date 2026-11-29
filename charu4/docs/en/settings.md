@@ -72,5 +72,60 @@ Example: paste with `Ctrl+Shift+V` in Windows Terminal
 ## Editing the settings file directly
 
 `Charu4.ini` (UTF-8) can also be edited in a text editor. Exit Charu4 before editing.
-Key names are the same as in Charu3's `Charu3.ini` (convert an old `Charu3.ini` with the [migration tool](migration.md#settings)). Macro templates can be added or changed in the `[MacroTemplate]` section
-as `Macro_01=name@D@body` (D: data, F: folder, R: history folder, A: all).
+The format is Charu4's own (it differs from Charu3's `Charu3.ini`; convert an old `Charu3.ini` to `Charu4.ini` with the [migration tool](migration.md#settings)).
+
+```ini
+[General]
+; also keep the chosen text on the clipboard (1/0)
+ToClipboard=0
+; record copied images in history
+RecordImage=1
+; get the selection via UI Automation
+SelectionByUIA=1
+; tray icon click (0: popup, 1: toggle stock mode)
+TrayClick=0
+; stock mode target watch interval (ms)
+StockWatchMs=400
+Debug=0
+LogFile=charu4.log
+[Data]
+; may be relative to the Charu4.ini folder
+DataFile=Charu4.duckdb
+[Popup]
+; hotkeys are "Modifiers+Key" (empty = none)
+HotKey=Alt+X
+StockKey=Ctrl+NONCONVERT
+; 0: caret 1: mouse 2: top-left 3: top-right 4: center 5: bottom-left 6: bottom-right
+Position=0
+HoldSelect=1
+Width=250
+Height=350
+[Stock]
+; don't record the same text copied twice in a row
+SkipDuplicate=1
+[Visual]
+Font=Yu Gothic UI
+; 1/10 pt
+FontSize=100
+; colors are #RRGGBB
+BackColor=#FFFFE0
+[Keys]
+; Key: send keys / Message: send messages
+Method=Key
+Copy=Ctrl+C
+Paste=Ctrl+V
+CopyWait=50
+PasteWait=50
+; per-app key settings (App1, App2, ...)
+[App1]
+Title=Terminal
+; Forward / Backward / Include / Phrase (exact)
+Match=Include
+Copy=Ctrl+Shift+C
+Paste=Ctrl+Shift+V
+[Templates]
+; D: data, F: folder, R: history folder, A: all
+Macro01=name@D@body
+```
+
+Lines starting with `;` are comments (Charu4 removes them when it saves). Comments cannot follow a value on the same line.

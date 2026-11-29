@@ -9,7 +9,7 @@
 - **データ保存は DuckDB** (`DuckDB.NET.Data.Full`)。既定ファイル `Charu4.duckdb`
 - 既存データ (`*.c3d` 1.0 SJIS / 1.1 UTF-16) と Charu3.ini は **移行ツール** (`charu4-migrate.exe`) だけで変換する (本体は移行処理を持たない。R21)
 - 文字コードはすべて UTF-8 (コード・DuckDB・設定 INI)。旧 cp932 の Charu3.ini は移行ツールが UTF-8 に変換する
-- 設定は `Charu3.ini` 互換キーの INI を継続 (削った設定のキーは読まない)
+- 設定は `Charu4.ini` (Charu4 独自の書式)。Charu3.ini は移行ツールで Charu4.ini に変換する (R23)
 - **C# マクロ**: データ本文に C# を書いてそのまま実行できる (Roslyn Scripting)。従来の `<charuMACRO>` も互換維持
 
 ## C# マクロ仕様 (案)
@@ -143,6 +143,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 
 ### 移行は移行ツールだけで行う
 - [x] R21 本体から Charu3 の移行処理を外す: 初回起動時の Charu3.ini 取り込み・.c3d の移行の提案・トレイメニューの取り込み・インポート / データファイル切り替えの .c3d 対応を削除。本体は .duckdb だけを扱う
+- [x] R23 Charu4.ini を Charu4 独自の書式に (`[General]` `[Popup]` `[Keys]` `[App1]`…、ホットキーは `Ctrl+Shift+F1`、色は `#RRGGBB`)。Charu3.ini の読み込みは移行ツールの `Charu3Ini` だけ
 - [x] R22 `charu4-migrate --ini <Charu3.ini> [Charu4.ini]` で設定を変換。データ・設定とも、削った機能を使っていれば警告を出す (`src/Charu4.Migrate/Legacy.cs`)。`C3dReader` は Core から Migrate に移動
 
 ### 残す (参考)

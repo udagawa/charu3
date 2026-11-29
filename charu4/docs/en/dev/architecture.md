@@ -182,7 +182,7 @@ repeated: kind(1) icon(1) id(4) parentId(4) created(time_t) edited(time_t)
 
 ## Settings
 
-`Charu4Settings` reads and writes with the same section/key names as `Charu3.ini` (including spellings such as `[PouupSetting]`).
+`Charu4Settings` reads and writes Charu4's own format (`[General]` `[Popup]` `[Keys]` `[App1]` etc.; hotkeys like `Ctrl+Shift+F1`, colors as `#RRGGBB`). `Charu3.ini` (with original spellings such as `[PouupSetting]`) is read only by the migration tool's `Charu3Ini`.
 
 - `IniFile` is a custom implementation. On load, invalid UTF-8 byte sequences are treated as cp932; it always saves as UTF-8 (no BOM)
 - The settings window edits a `Clone()`d copy and swaps it in on OK (cancel has no effect)
