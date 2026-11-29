@@ -63,7 +63,7 @@ $PLUG-IN<名前,引数>$PLUG-IN
 `System.Net.Http` `System.Globalization` `System.Threading.Tasks` は `using` なしで使えます。
 
 !!! note "Sel について"
-    `Sel` は本文に `$SEL` が含まれる項目でだけ取得されます (選択文字列の取得にはコピーキーの送信が必要なため)。
+    `Sel` は本文に `$SEL` が含まれる項目でだけ取得されます (選択文字列の取得にはコピーキーの送信が必要な場合があるため)。
     プラグインで選択文字列を使うときは `$PLUG-IN<名前,$SEL>$PLUG-IN` のように引数で渡すのが確実です。
 
 ## よくある書き方

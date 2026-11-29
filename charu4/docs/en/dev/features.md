@@ -35,7 +35,7 @@ Paths are relative to `charu4/src/`.
 | Stock mode | `AppController.ToggleStockMode/FifoPaste`, `DataTree.AddStock/GetOneTimeItem` | See "Stock mode flow" below |
 | Macro expansion | `Charu4.Core/Macro/MacroEngine.cs` | [Architecture](architecture.md#macro-engine) |
 | Key macros | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | Splits into text and key operations, then alternates pasting and `SendInput` |
-| `$SEL` | `AppController.GetSelection` | Empties the clipboard, sends the copy key, waits for the sequence number to change, then reads it. Runs **only for items containing `$SEL`** |
+| `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | Reads it with the UI Automation TextPattern (MTA thread, 1 s timeout). If that fails, empties the clipboard, sends the copy key, waits for the sequence number to change, then reads it. Runs **only for items containing `$SEL`** |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
 | C# macros | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting. Cached by hash, 5-second timeout |
 | Asynchronous macro execution | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | Items with C#, `$SHELL` or plug-ins are expanded with `Task.Run` and completed back on the UI via `DispatcherQueue`. Busy tray icon after 0.5 s, Esc (temporary hotkey) cancels. Paste is cancelled if focus moved to another app |

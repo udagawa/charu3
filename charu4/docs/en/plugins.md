@@ -63,7 +63,7 @@ $PLUG-IN<name,argument>$PLUG-IN
 `System.Net.Http` `System.Globalization` `System.Threading.Tasks` are available without `using`.
 
 !!! note "About Sel"
-    `Sel` is only fetched for items whose body contains `$SEL` (getting the selection requires sending the copy key).
+    `Sel` is only fetched for items whose body contains `$SEL` (getting the selection may require sending the copy key).
     To use the selection in a plug-in, pass it as an argument: `$PLUG-IN<name,$SEL>$PLUG-IN`.
 
 ## Common patterns

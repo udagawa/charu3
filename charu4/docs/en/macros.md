@@ -47,7 +47,8 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 → Replaces the selected text with itself wrapped in Japanese quotation marks
 
 !!! note
-    Only when pasting an item that uses `$SEL` does Charu4 send the copy key (`Ctrl+C`) to the target app to get the selected text.
+    Only when pasting an item that uses `$SEL` does Charu4 get the selected text. It first reads it through UI Automation,
+    and sends the copy key (`Ctrl+C`) to the target app only when that fails (or nothing is selected).
 
 ### External programs
 

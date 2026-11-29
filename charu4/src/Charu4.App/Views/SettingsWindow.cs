@@ -276,6 +276,7 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(Section("動作"));
         p.Children.Add(Check("リストから選んだ文字列をクリップボードにも残す", () => e.ToClipboard, v => e.ToClipboard = v));
         p.Children.Add(Check("コピーした画像も履歴に記録する", () => e.RecordImage, v => e.RecordImage = v));
+        p.Children.Add(Check("選択文字列を UI Automation で取得する (取得できないときはコピーキー)", () => e.SelectionByUia, v => e.SelectionByUia = v));
         p.Children.Add(Combo("トレイアイコンをクリックしたとき", new[] { "ポップアップを表示", "ストックモード切り替え" }, () => e.IconClickAction, v => e.IconClickAction = v));
         p.Children.Add(Check("Word の貼り付け不具合に対応する", () => e.WordBug, v => e.WordBug = v));
         p.Children.Add(Check("データを保存しない (テスト用)", () => e.DontSave, v => e.DontSave = v));

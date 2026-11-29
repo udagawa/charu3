@@ -68,6 +68,7 @@ public sealed class Charu4Settings
         e.MultiUser = ini.GetInt(SecEtc, "MulchUser", e.MultiUser);
         e.ToClipboard = B(SecEtc, "ToClipBord", e.ToClipboard);
         e.RecordImage = B(SecEtc, "RecordImage", e.RecordImage);
+        e.SelectionByUia = B(SecEtc, "SelectionByUIA", e.SelectionByUia);
         e.FixToolTip = B(SecEtc, "FixToolTip", e.FixToolTip);
         e.IconClickAction = ini.GetInt(SecEtc, "IconClickAct", e.IconClickAction);
         e.WordBug = B(SecEtc, "WordBug", e.WordBug);
@@ -271,6 +272,7 @@ public sealed class Charu4Settings
         ini.Set(SecEtc, "MulchUser", e.MultiUser);
         ini.Set(SecEtc, "ToClipBord", I(e.ToClipboard));
         ini.Set(SecEtc, "RecordImage", I(e.RecordImage));
+        ini.Set(SecEtc, "SelectionByUIA", I(e.SelectionByUia));
         ini.Set(SecEtc, "FixToolTip", I(e.FixToolTip));
         ini.Set(SecEtc, "IconClickAct", e.IconClickAction);
         ini.Set(SecEtc, "WordBug", I(e.WordBug));

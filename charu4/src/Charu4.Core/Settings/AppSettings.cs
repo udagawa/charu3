@@ -115,6 +115,8 @@ public sealed class EtcSettings
     public bool ToClipboard { get; set; }
     /// <summary>コピーした画像も履歴に記録する (I7)。</summary>
     public bool RecordImage { get; set; } = true;
+    /// <summary>選択文字列 ($SEL) を UI Automation で取得する。取得できなければコピーキー (I6)。</summary>
+    public bool SelectionByUia { get; set; } = true;
     public bool FixToolTip { get; set; }
     public int IconClickAction { get; set; }
     public bool WordBug { get; set; }
