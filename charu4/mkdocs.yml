@@ -1,0 +1,87 @@
+site_name: Charu4
+site_description: Charu4 - clipboard & text snippet tool for Windows (C# + WinUI 3 port of Charu3)
+docs_dir: docs
+theme:
+  name: material
+  language: ja
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: amber
+      toggle:
+        icon: material/brightness-7
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: amber
+      toggle:
+        icon: material/brightness-4
+        name: Light mode
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.keys
+  - pymdownx.details
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: ja
+          name: 日本語
+          default: true
+          build: true
+          nav:
+            - はじめに: index.md
+            - ユーザーマニュアル:
+                - インストールと起動: getting-started.md
+                - ポップアップの操作: popup.md
+                - データの管理: data.md
+                - ストックモード: stock-mode.md
+                - マクロ: macros.md
+                - C# マクロ: csharp-macros.md
+                - 設定: settings.md
+                - Charu3 からの移行: migration.md
+                - 困ったときは: troubleshooting.md
+            - 開発者ガイド:
+                - アーキテクチャ: dev/architecture.md
+                - 機能と実装の対応: dev/features.md
+                - ビルドとテスト: dev/build.md
+        - locale: en
+          name: English
+          build: true
+          site_name: Charu4
+          nav:
+            - Home: index.md
+            - User Manual:
+                - Installation & Startup: getting-started.md
+                - Using the Popup: popup.md
+                - Managing Data: data.md
+                - Stock Mode: stock-mode.md
+                - Macros: macros.md
+                - C# Macros: csharp-macros.md
+                - Settings: settings.md
+                - Migrating from Charu3: migration.md
+                - Troubleshooting: troubleshooting.md
+            - Developer Guide:
+                - Architecture: dev/architecture.md
+                - Features & Implementation: dev/features.md
+                - Build & Test: dev/build.md

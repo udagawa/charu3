@@ -1,0 +1,32 @@
+# Charu4
+
+Charu4 is a resident Windows tool that manages frequently used text (snippets) and your clipboard history in a tree,
+lets you call it up with a single hotkey, and pastes into the app you are working in.
+It is a rewrite in **C# + WinUI 3** of **Charu3** (MFC/C++), which has been developed since 2002.
+
+## Features
+
+- **Snippet pasting** — Press `Alt+X` to show the tree at the cursor, pick an item, and press `Enter`
+- **Clipboard history** — Copied text is automatically recorded in a "history folder"
+- **Stock mode** — Collect several copies in a row, then paste them in order with `Ctrl+V`
+- **Multiple paste** — Check several items and paste them all at once
+- **Macros** — Date/time, selected text, clipboard, launching external commands, automated key input
+- **C# macros** — Write C# inside a snippet; it runs at paste time and the result is pasted
+- **Per-item hotkeys** — Assign dedicated hotkeys to frequently used snippets or folders
+
+## Main changes from Charu3
+
+| | Charu3 | Charu4 |
+|---|---|---|
+| Implementation | MFC / C++ | C# / WinUI 3 (.NET 10) |
+| Data | Proprietary binary (`.c3d`) | DuckDB (`Charu4.duckdb`) |
+| Settings | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8, compatible key names) |
+| Extensions | DLL plug-ins | C# macros (`<charuCS>`) |
+
+Charu3 data and settings can be imported as-is. See [Migrating from Charu3](migration.md).
+
+## Start here
+
+1. [Installation and startup](getting-started.md)
+2. [Using the popup](popup.md)
+3. [Macros](macros.md) / [C# macros](csharp-macros.md)
