@@ -75,3 +75,20 @@ public class SettingsTests : IDisposable
         Assert.Same(k.Default, k.Resolve("メモ帳"));
     }
 }
+
+public class SettingsCloneTests
+{
+    [Fact]
+    public void Clone_IsDeepAndEqual()
+    {
+        var s = Charu4Settings.FromIni(new IniFile(), "/tmp");
+        s.Keys.AppKeys.Add(new AppKeySetting { Title = "X" });
+        s.Popup.PopupKey = 70;
+        var c = s.Clone();
+        Assert.Equal(70u, c.Popup.PopupKey);
+        Assert.Equal("X", c.Keys.AppKeys.Single().Title);
+        c.Keys.AppKeys[0].Title = "Y";
+        Assert.Equal("X", s.Keys.AppKeys[0].Title);
+        Assert.Equal(s.DataFile, c.DataFile);
+    }
+}

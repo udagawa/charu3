@@ -33,10 +33,9 @@ internal static class Dialogs
         _ = new SearchWindow(app, start, done);
     }
 
-    /// <summary>設定画面 (TODO12 で実装)。</summary>
-    public static void ShowSettings(AppController app, Action<bool> done)
+    /// <summary>設定画面。OK なら編集後の設定、キャンセルなら null を返す。</summary>
+    public static void ShowSettings(AppController app, Action<Core.Settings.Charu4Settings?> done)
     {
-        Win32Dialogs.Show("設定画面は未実装です (TODO12)");
-        done(false);
+        _ = new SettingsWindow(app.Settings, done);
     }
 }
