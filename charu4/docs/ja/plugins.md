@@ -56,6 +56,7 @@ $PLUG-IN<名前,引数>$PLUG-IN
 | `Title` / `Data` | string | 実行中の項目のタイトル / 本文 (展開前) |
 | `WindowTitle` | string | 貼り付け先ウィンドウのタイトル |
 | `Now` | DateTime | 実行時刻 (`DateTime.Now` より `Now` を使うとテストで固定できます) |
+| `Cancel` | CancellationToken | 中止 (Esc) やタイムアウトで取り消される。外部プロセスや通信を待つときに渡す |
 | `Keys.Send("キー")` | | キーを送る ([キーマクロ](macros.md#キーマクロ) の書式) |
 | `Shell("コマンド")` / `Open("URL")` | | プログラム起動 / 関連付けで開く |
 
@@ -112,7 +113,9 @@ if (a.Length < 3)
 
 ### 制限
 
-- 5 秒以内に終わらないとタイムアウトして貼り付けを中止します。時間のかかる処理 (ネットワークなど) は避けてください。実行中は **Esc** で中止できます
+- 5 秒以内に終わらないとタイムアウトして貼り付けを中止します。実行中は **Esc** で中止できます。
+  時間のかかる処理 (AI・ネットワークなど) は、ファイルの先頭に `// charu4: timeout=秒` と書くと最長 10 分まで延ばせます。
+  そのときは `Cancel` を使って、中止されたら処理をやめるようにしてください
 - UI スレッドとは別のスレッドで実行されます。ウィンドウを出す処理は書けません
 - Charu4 と同じ権限で動きます。他人から受け取った `.csx` は中身を確認してから置いてください
 
@@ -128,6 +131,27 @@ if (a.Length < 3)
 | `abbrev.csx` + `abbrev.tsv` | `$PLUG-IN<abbrev,$SEL>$PLUG-IN` | 辞書ファイルで略語を展開 (`ScriptDir`) |
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,M月d日(ddd)>$PLUG-IN` | n 日後の日付 (`Now`) |
 | `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | 選択文字列の各行に番号 (配列を返す) |
+| `claude.csx` | `$PLUG-IN<claude,丁寧な敬語に直して: $SEL>$PLUG-IN` | Claude Code に頼んで結果を貼り付ける (下記) |
+
+### Claude Code を呼び出す (claude.csx)
+
+[Claude Code](https://docs.anthropic.com/claude-code) の `claude` コマンドに指示を渡し、返ってきた結果を貼り付けます。
+選択文字列の翻訳・書き直し・要約などに使えます。
+
+1. Claude Code をインストールし、一度 `claude` を起動してログインしておく
+2. `claude.csx` を `plugins` フォルダにコピーする
+3. 項目を作る (指示の中に `$SEL` を書くと選択文字列が入ります)
+
+    ```
+    <charuMACRO>$PLUG-IN<claude,次の文章を丁寧な敬語に書き直して:
+    $SEL>$PLUG-IN</charuMACRO>
+    ```
+
+- `claude -p` (非対話モード) で実行します。指示は標準入力で渡し、結果だけを出力するよう指示を追加します
+- ファイルの読み書きやコマンド実行などのツールは使わせません (`--tools ""`)。空の一時フォルダで実行し、セッションは保存しません
+- 最長 5 分待ちます (`// charu4: timeout=300`)。実行中は **Esc** で中止でき、`claude` も終了します
+- モデルを変えるときは `claude.csx` の `Model` を `"sonnet"` などにします
+- 指示と選択文字列は Anthropic に送信されます。送ってよい内容かに注意してください
 
 ## アプリなしで試す (charu4-plugin-run)
 

@@ -37,7 +37,7 @@
 | キーマクロ | `MacroEngine.SplitKeyMacros`, `KeyMacro.Parse`, `InputSender.ExecKeyMacro` | テキストとキー操作に分割し、交互に貼り付け・`SendInput` |
 | `$SEL` | `AppController.GetSelection`, `Interop/UiaSelection` | UI Automation の TextPattern (MTA スレッド、1 秒で打ち切り) で取得。取れなければクリップボードを空にしてコピーキーを送り、シーケンス番号が変わるまで待って取得。**`$SEL` を含む項目のときだけ** 実行 |
 | `$SHELL` / `$RELATE` | `AppController.RunCommand/ShellOpen` (`IMacroHost`) | `Process.Start` (`WaitForInputIdle`) / `UseShellExecute` |
-| C# マクロ | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting。ハッシュでキャッシュ、5 秒タイムアウト |
+| C# マクロ | `Charu4.Scripting/CSharpMacroRunner.cs`, `ScriptGlobals.cs` | Roslyn Scripting。ハッシュでキャッシュ、5 秒タイムアウト (`// charu4: timeout=秒` で最長 10 分)、Esc は `Cancel` トークンで伝える |
 | マクロの非同期実行 | `AppController.RunMacroAsync/FinishMacro/SetBusy/CancelMacro`, `PlayDataAsync` | C#・`$SHELL`・プラグインを含む項目は `Task.Run` で展開し、完了を `DispatcherQueue` で UI に戻す。0.5 秒でトレイを実行中アイコンに、Esc (一時ホットキー) で中止。フォーカスが他アプリに移ったら貼り付け中止 |
 | `$PLUG-IN<>` (プラグイン) | `MacroEngine.ExpandPlugins`, `Scripting/CSharpPluginResolver`, `Core/Plugins/Macro/*Plugin.cs` | [アーキテクチャ](architecture.md#プラグイン-plug-in) |
 | 入力プラグイン | `InputPlugin` → `IPluginHost.InputBox` → `Interop/InputBox` | Win32 ダイアログ。貼り付け前にフォーカスを戻す (`PlayData`) |

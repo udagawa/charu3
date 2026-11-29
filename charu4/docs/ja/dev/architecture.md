@@ -220,8 +220,8 @@ flowchart LR
 ### C# マクロ (`CSharpMacroRunner`)
 
 - `CSharpScript.Create<object>(code, options, typeof(ScriptGlobals))` でコンパイルし、`CreateDelegate()` したものを **コードの SHA-256 をキーにキャッシュ**
-- グローバル `ScriptGlobals` が `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Keys.Send` `Shell` `Open` を提供。外部操作は `IScriptActions` (App が実装) 経由
-- `Task.Run` + `Wait(Timeout)` で 5 秒のタイムアウト。エラーは `MacroScriptException` にして AppController が通知し、貼り付けを中止
+- グローバル `ScriptGlobals` が `Sel` `Clip` `Title` `Data` `WindowTitle` `Now` `Cancel` `Keys.Send` `Shell` `Open` を提供。外部操作は `IScriptActions` (App が実装) 経由
+- `Task.Run` + `Wait(Timeout)` で 5 秒のタイムアウト (`// charu4: timeout=秒` で延長)。エラーは `MacroScriptException` にして AppController が通知し、貼り付けを中止
 
 ## Win32 Interop
 
