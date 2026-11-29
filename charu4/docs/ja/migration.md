@@ -72,5 +72,6 @@ HotClip / QTClip 独自の日付マクロ (`\Y` など) は変換されないの
 | 拡張マクロ (`Count=` `HotKey=` など) | そのまま動作 |
 | `<charuMACRO>` `<charuMACRO_KEY>` | そのまま動作 (令和 `$WR` を追加) |
 | `$PLUG-IN<...>` (DLL プラグイン) | 同梱プラグインは C# 移植版がそのまま動作 ([一覧](macros.md#プラグイン))。独自 DLL は `plugins\<名前>.csx` で置き換え ([C# マクロ](csharp-macros.md#c-プラグイン-csx)) |
+| `URLencode` プラグイン | 既定の文字コードが UTF-8 に変わりました。Shift_JIS が必要なら `charset=shift_jis,` を付けてください |
 | データ互換プラグイン (CLCL, QTClip など) | [移行ツールで変換](#他ソフトのデータ-移行ツールのみ) |
 | アイコンスキン (BMP) / 半透明 | 未対応 |
