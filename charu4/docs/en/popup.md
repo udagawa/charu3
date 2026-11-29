@@ -6,9 +6,8 @@ The popup is the window that shows your snippets and history as a tree.
 
 | Method | Default |
 |---|---|
-| Popup key | `Alt+X` (can also be a double press of a modifier key, e.g. `Ctrl` `Ctrl`) |
+| Popup key | `Alt+X` |
 | Left-click the tray icon | Shown at the mouse position |
-| Move the mouse to a screen corner | When enabled in Settings |
 | Hotkey assigned to an item | Shown with that folder open (`HotKey=` in [Extended macros](macros.md#extended-macros)) |
 
 The position can be chosen in [Settings](settings.md#popup): caret position / mouse position / a screen corner / center.
@@ -35,7 +34,6 @@ You can resize the popup by dragging its border. The size is remembered for next
 | `Ctrl+Z` | Undo a delete or folder clear (up to the last 20; not after Charu4 exits) |
 | `F1` | Show contents |
 | `F2` | Rename |
-| `F3` / `Shift+F3` | Find next / Find dialog |
 | `Alt` (alone) / Application key / right-click | Menu |
 | Character keys | Filter (below) |
 
@@ -50,14 +48,6 @@ Typing while the popup is shown opens an input box at the top and filters items 
 - `↑` `↓` to select, `Enter` to paste, `Tab` to check, `Esc` to clear the filter (`Esc` again closes)
 - While filtering, folders are hidden and only data items are listed
 
-### Quick access
-
-Turn off the setting "When typing → filter in place" to get Charu3-style quick access.
-Typing a character while the popup is shown jumps to an item whose title starts with that character.
-Keep typing to narrow down by prefix (resets after a short pause).
-
-If you turn on the setting "Confirm when there is no input for a while", the item you jumped to is pasted directly.
-
 ### Multiple paste
 
 Pressing `Tab` on an item checks it and shows checkboxes.
@@ -68,7 +58,7 @@ Checking a folder checks every item inside it.
 
 - **Drag and drop** items to reorder them or move them into folders
 - **Click the icon** of a one-time item to turn it into a locked item
-- Hover over an item to see its contents in a tooltip (a thumbnail for image items)
+- Hover over an item to see its title, contents, macro and dates in a tooltip (a thumbnail for image items)
 
 ## Context menu
 
@@ -76,8 +66,7 @@ Checking a folder checks every item inside it.
 |---|---|
 | Change icon | Change the item's icon type |
 | Item → Lock / Make one-time | Change the item type |
-| Item → Find | Find dialog |
-| Item → Import / Export | Import `.duckdb` / `.c3d`, export the selected item and below |
+| Item → Import / Export | Import a `.duckdb`, export the selected item and below |
 | Multiple paste | Toggle check mode |
 | Add data | Add below the selected item (or at the top of an open folder) |
 | New folder | |

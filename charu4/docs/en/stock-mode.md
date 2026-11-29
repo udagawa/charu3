@@ -9,7 +9,7 @@ It is handy when gathering text from various places in a document and pasting it
    (the tray icon changes)
 2. Copy the text you want with `Ctrl+C`, one after another — each is stored as a one-time item at the root of the tree
 3. At the destination, each press of `Ctrl+V` pastes the collected text one item at a time
-4. Stock mode ends automatically once everything is pasted (configurable)
+4. Items are pasted oldest copy first, and stock mode ends automatically once everything is pasted
 
 ## Settings
 
@@ -17,12 +17,14 @@ These can be changed in [Settings → Stock mode](settings.md#stock-mode).
 
 | Setting | Description |
 |---|---|
-| Paste order | FIFO (oldest copy first) / LIFO (newest copy first) / Keep order |
 | Do not record the same text copied consecutively | Duplicate check |
-| Do not clear the clipboard when one-time items run out | Behavior after pasting the last item |
-| End stock mode when one-time items run out | |
-| Delete one-time items when stock mode ends | |
-| Play a sound on copy / paste | Specify a WAVE file |
+
+The rest of the behavior is fixed:
+
+- Paste order is always FIFO (oldest copy first)
+- When the stock is empty, the clipboard is left as it is
+- Stock mode ends automatically when all stock items have been pasted
+- One-time items are kept when you turn stock mode off
 
 ## About the paste key
 

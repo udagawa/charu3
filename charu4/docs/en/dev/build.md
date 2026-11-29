@@ -36,20 +36,21 @@ dotnet test tests/Charu4.Core.Tests
 
 | Test | Covers |
 |---|---|
-| `DataTreeTests` / `TreeOperationTests` | Tree operations, history folders, tiered history, search, moves |
+| `DataTreeTests` / `TreeOperationTests` | Tree operations, history folders, moves |
 | `DuckDbDataStoreTests` | DuckDB save/load round trip, diff save, export, images, old schema upgrade |
-| `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes |
+| `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes (`C3dReader` in the migration tool) |
+| `MigrateLegacyTests` | Migration tool: `$WR` conversion and warnings for removed features (`$WH`, plug-ins now `.csx` samples, removed `convText` types and extended macros, removed settings) |
 | `DataImporterTests` | Migration and merge |
-| `SettingsTests` | Reading cp932 Charu3.ini, saving as UTF-8, per-app keys |
+| `SettingsTests` | Settings defaults, saving as UTF-8, relative data path, per-app keys; `Charu3.ini` is not read by the app, cp932 `Charu3.ini` converted by the migration tool |
 | `MacroEngineTests` | Date macros, escaping, `$SHELL`/`$RELATE`, key macro splitting, hotkey parsing |
 | `CSharpMacroTests` | C# macro execution, compile errors, timeout |
 | `PluginDispatchTests` | Resolving `$PLUG-IN<>` (DLL names, `.csx`, unknown plug-ins) |
-| `MacroPluginTests` | Built-in plug-ins (ports of the old DLLs) |
+| `MacroPluginTests` | Built-in plug-ins (ports of the old DLLs), removed `convText` types |
 | `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
-| `SamplePluginTests` | Sample `.csx` files in `samples/plugins` |
+| `SamplePluginTests` | Sample `.csx` files in `samples/plugins` (including `countText` / `addBR` / `addQuotation` / `seline`, which replace former built-ins) |
 | `ActiveContentScannerTests` | Detecting executable macros confirmed on import |
 | `FuzzyFilterTests` | Popup filter (fuzzy matching) |
-| `DataOptionValidatorTests` | Extended macro validation |
+| `DataOptionValidatorTests` | Extended macro validation (including warnings for removed keys) |
 
 ### App (Win32 Interop) tests
 
@@ -65,7 +66,7 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # also tests th
 |---|---|
 | `ClipboardTests` | Text read/write, history-exclusion format, saving/restoring all formats, images, change notification (`WM_CLIPBOARDUPDATE`) |
 | `ImageCodecTests` | Image history conversion (CF_DIB ⇔ PNG) |
-| `PasteTests` | Pasting (message / Ctrl+V / Charu2Pro), key macros, `$SEL` (copy key / UI Automation) |
+| `PasteTests` | Pasting (message / Ctrl+V), key macros, `$SEL` (copy key / UI Automation) |
 | `HotKeyTests` | Hotkey registration, conflicts, notification when pressed |
 
 - The clipboard is shared by the whole OS, so these tests run serially and save/restore your clipboard around the run

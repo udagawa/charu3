@@ -132,6 +132,13 @@ if (a.Length < 3)
 | `dateadd.csx` | `$PLUG-IN<dateadd,7,M月d日(ddd)>$PLUG-IN` | n 日後の日付 (`Now`) |
 | `numbering.csx` | `$PLUG-IN<numbering,({0}) >$PLUG-IN` | 選択文字列の各行に番号 (配列を返す) |
 | `claude.csx` | `$PLUG-IN<claude,丁寧な敬語に直して: $SEL>$PLUG-IN` | Claude Code に頼んで結果を貼り付ける (下記) |
+| `countText.csx` | `$PLUG-IN<countText,$SEL>$PLUG-IN` | 文字数 (Charu3 の `countText.dll` と同じ) |
+| `addBR.csx` | `$PLUG-IN<addBR,$SEL>$PLUG-IN` | 各行末に `<br>` (Charu3 の `addBR.dll` と同じ) |
+| `addQuotation.csx` | `$PLUG-IN<addQuotation,> ,$SEL>$PLUG-IN` | 各行の先頭に引用符 (Charu3 の `addQuotation.dll` と同じ) |
+| `seline.csx` | `$PLUG-IN<seline,2,$SEL>$PLUG-IN` | 指定した行 (Charu3 の `seline.dll` / `sline.dll` と同じ。`sline` で呼ぶデータでは `sline.csx` という名前でコピー) |
+
+`countText` `addBR` `addQuotation` `seline` は Charu3 では同梱の DLL プラグインでしたが、Charu4 では組み込みにせずサンプルにしました。
+`plugins` フォルダにコピーすれば、`$PLUG-IN<.\plugin\countText.dll,$SEL>$PLUG-IN` のような Charu3 のデータもそのまま動きます。
 
 ### Claude Code を呼び出す (claude.csx)
 

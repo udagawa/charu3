@@ -1,48 +1,63 @@
 # Migrating from Charu3
 
-Charu3 data (`.c3d`) and settings (`Charu3.ini`) can be imported as-is. The original files are not modified.
+Charu3 data (`.c3d`) and settings (`Charu3.ini`) are converted with the separate migration tool `charu4-migrate.exe`.
+The app (`Charu4.exe`) itself does not read them: it does not load `Charu3.ini` on first start, does not offer to migrate `.c3d` data,
+and its import / switch data file dialogs accept only `.duckdb`. The original files are not modified.
 
-## Settings
+## Getting the migration tool
 
-When Charu4 starts without its own settings (`Charu4.ini`) and `Charu3.ini` is in the same folder as `Charu4.exe`,
-its contents are loaded as initial values (Shift_JIS ini files are detected automatically and re-saved as UTF-8).
-
-The easiest way is to put `Charu4.exe` in the folder containing `Charu3.ini` and run it.
-
-## Data
-
-### Automatic (first launch)
-
-When Charu4 starts without a data file (`Charu4.duckdb`), it offers to migrate if a `.c3d` exists in one of these locations:
-
-1. The file specified by `DataFile` in `Charu3.ini`
-2. `\<user name>\Charu3.c3d` in the `Charu4.exe` folder
-3. `\Charu3.c3d` in the `Charu4.exe` folder
-
-### Manual
-
-- Tray menu **Import Charu3 data (.c3d)** — Add to the root of the current data
-- Popup context menu **Item → Import** — Create an "Import" folder at the selected position and add to it
-- Choose a `.c3d` with **Switch data file** in the tray menu — Convert to a `.duckdb` with the same name and switch to it
-
-### Command line (charu4-migrate.exe)
-
-The migration tool is a separate exe from the app (`Charu4.exe`). It is rarely needed, so it is not bundled with the app.
+The migration tool is a separate exe from the app. It is rarely needed, so it is not bundled with the app.
 Build it with `dotnet build src/Charu4.Migrate -c Release` to get `src/Charu4.Migrate/bin/<OS>/Release/net10.0/charu4-migrate.exe`
 (or run it with `dotnet run --project src/Charu4.Migrate -- <args>`).
 
+## Settings
+
 ```
-charu4-migrate <Charu3.c3d> [output.duckdb] [--merge] [--force] [--format NAME]
+charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
+```
+
+Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.ini` (UTF-8). The output defaults to `Charu4.ini` in the same folder as the input;
+`--force` (`-y`) overwrites it without confirmation.
+
+- If `DataFile` points to a `.c3d`, it is set to `Charu4.duckdb` in the folder of `Charu4.ini`, and a hint to convert the data is printed
+- Put `Charu4.ini` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\` ([where settings are stored](getting-started.md#where-settings-and-data-are-stored))
+
+## Data
+
+```
+charu4-migrate <Charu3.c3d> [Charu4.duckdb] [--merge] [--force] [--format NAME]
 ```
 
 | Option | Description |
 |---|---|
-| output.duckdb | Defaults to `Charu4.duckdb` in the same folder as the input |
+| Charu4.duckdb | Output. Defaults to `Charu4.duckdb` in the same folder as the input |
 | `--merge` | Keep the existing DB and add to its root |
 | `--force`, `-y` | Overwrite the existing DB without confirmation |
 | `--format NAME` | Input format of another tool (`Charu2` `CLCL` `hotclip` `QTClip` `Quui` `ToClip`). Detected from the extension if omitted |
 
-### Data from other tools (migration tool only)
+The input can also be a `.duckdb` (its items are checked and converted in the same way).
+Put the resulting `Charu4.duckdb` in the settings folder, or use **Switch data file** / **Import** in the app.
+
+## Warnings for removed features
+
+Some Charu3 features have been removed in Charu4. Both commands print a list of the places that use them:
+
+```
+警告 (n 件): Charu4 で削った機能を使っています
+  - ...
+```
+
+| Checked | Handling |
+|---|---|
+| Removed settings with non-default values (double-press hotkeys, corner popup, sounds, stock mode options, quick access, IME off, tooltip mode, translucency, icon skins, etc.) | Warning ([current settings](settings.md)) |
+| Key send method "Charu2Pro compatible" | Changed to normal key sending, with a warning |
+| `$WR` (Reiwa year) | Converted: `令和$WR` → `$WG$WY`, other `$WR` → `$WY` |
+| `$WH` (Heisei year) | Warning. Rewrite with `$WG$WY` etc. |
+| `countText` `addBR` `addQuotation` `seline` / `sline` plug-ins | Warning. Copy the sample `.csx` to the `plugins` folder ([list](macros.md#plug-ins)) |
+| Removed `convText` types | Warning ([kept types](macros.md#plug-ins)) |
+| Removed extended macros (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`, `HotKey=alt*2` etc.) | Warning |
+
+## Data from other tools (migration tool only)
 
 The formats handled by Charu3's data-compatibility plug-ins (`RW_*.dll`) can be converted to DuckDB with `charu4-migrate`
 (they are not built into the app). Files are read as Shift_JIS (cp932).
@@ -69,9 +84,9 @@ HotClip / QTClip date macros (`\Y` etc.) are not converted; rewrite them with Ch
 |---|---|
 | `Charu3Data1.0` (Shift_JIS version) / `Charu3Data1.1` (Unicode version) | Supported |
 | One-time items | Not migrated (not saved by Charu3 either) |
-| Extended macros (`Count=` `HotKey=` etc.) | Work as-is |
-| `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (Reiwa `$WR` added) |
-| `$PLUG-IN<...>` (DLL plug-ins) | The bundled plug-ins work as-is via C# ports ([list](macros.md#plug-ins)). Replace your own DLLs with `plugins\<name>.csx` ([C# macros](csharp-macros.md#c-plug-ins-csx)) |
+| Extended macros (`Count=` `HotKey=` etc.) | Work as-is, except the [removed ones](#warnings-for-removed-features) |
+| `<charuMACRO>` `<charuMACRO_KEY>` | Work as-is (`$WR` is converted to `$WY`; `$WH` is removed) |
+| `$PLUG-IN<...>` (DLL plug-ins) | `input` `repDic` `convText` `URLencode` `postMsg` work as-is via C# ports; `countText` `addBR` `addQuotation` `seline` work by copying the sample `.csx` ([list](macros.md#plug-ins)). Replace your own DLLs with `plugins\<name>.csx` ([C# macros](csharp-macros.md#c-plug-ins-csx)) |
 | `URLencode` plug-in | The default encoding is now UTF-8. Add `charset=shift_jis,` if you need Shift_JIS |
 | Data-compatible plug-ins (CLCL, QTClip, etc.) | [Convert with the migration tool](#data-from-other-tools-migration-tool-only) |
-| Icon skins (BMP) / translucency | Not supported |
+| Icon skins (BMP) / translucency / sounds / search dialog / quick access | Not supported |

@@ -17,10 +17,10 @@ graph LR
 
 | プロジェクト | 役割 | 依存 |
 |---|---|---|
-| `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・`.c3d` 読み込み・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET |
+| `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET |
 | `Charu4.Scripting` | C# マクロ (`<charuCS>`) の実行 | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | Windows App SDK 1.8 |
-| `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB 移行 CLI (`charu4-migrate.exe`)。他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植) は **本体に入れずここだけ** に置く | Core |
+| `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB、`Charu3.ini` → `Charu4.ini` の移行 CLI (`charu4-migrate.exe`)。`.c3d` の読み込み (`C3dReader`)・他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植)・削った機能の置き換えと警告 (`Legacy`) は **本体に入れずここだけ** に置く | Core |
 | `Charu4.Core.Tests` | Core / Scripting / Migrate の単体テスト (Linux でも実行可能) | xUnit |
 
 Core が OS に依存しないため、ロジックのテストは WSL/Linux 上の `dotnet test` だけで回せます。
@@ -32,7 +32,6 @@ graph TB
     subgraph UI["Views (WinUI 3)"]
         Popup[PopupWindow]
         Edit[DataEditWindow]
-        Search[SearchWindow]
         Settings[SettingsWindow]
     end
     Controller["AppController<br/>(旧 CCharu3App)"]
@@ -42,7 +41,6 @@ graph TB
         Clip[ClipboardService]
         Input[InputSender]
         Focus[FocusInfo]
-        Hook[KeyboardHook]
         Tray[TrayIcon / NativeMenu]
     end
     subgraph CoreL["Charu4.Core"]
@@ -73,9 +71,9 @@ sequenceDiagram
     P->>A: Application.Start
     A->>A: DispatcherShutdownMode = OnExplicitShutdown<br/>(ウィンドウ無しで常駐)
     A->>C: Start()
-    C->>C: Charu4Settings.LoadOrCreate (ini の場所決定・Charu3.ini 取り込み)
+    C->>C: Charu4Settings.LoadOrCreate (ini の場所決定)
     C->>C: MessageWindow / Clipboard / HotKey / Tray 作成
-    C->>C: LoadData (DuckDB、無ければ .c3d 移行を提案)
+    C->>C: LoadData (DuckDB、無ければ初期データを作成)
     C->>C: PopupWindow 作成 (非表示)
     C->>C: クリップボード監視開始・タイマー・ホットキー登録
     C->>C: Phase = Idle
@@ -90,7 +88,7 @@ Charu3 の `PHASE_*` をそのまま `Phase` 列挙型にしています。フ�
 stateDiagram-v2
     [*] --> Start
     Start --> Idle: Start() 完了
-    Idle --> Popup: ポップアップキー / トレイ / 画面隅 / フォルダのホットキー
+    Idle --> Popup: ポップアップキー / トレイ / フォルダのホットキー
     Popup --> Lock: 決定 or キャンセル (OnPopupClosed)
     Lock --> Idle: 貼り付け・保存完了
     Idle --> Lock: 履歴記録 / ストック貼り付け / 項目ホットキー
@@ -116,7 +114,7 @@ classDiagram
         int MaxId
         Add() Delete() Edit() MoveByDrop() PasteCopy()
         AddToHistoryFolders() GetOneTimeItem() AddStock()
-        Search() SearchTitlePrefix() TrueNext()
+        Filter()
         FromRecords() ToRecords()
     }
     class DataItem {
@@ -172,7 +170,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (
 
 ### 旧形式 `.c3d`
 
-`C3dReader` が読み込みます。
+移行ツールの `Charu4.Migrate/C3dReader` が読み込みます (本体は `.c3d` を読みません)。
 
 ```
 "Charu3Data1.0" (Shift_JIS) | "Charu3Data1.1" (UTF-16LE)
@@ -189,6 +187,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (
 - `IniFile` は自前実装。読み込み時に UTF-8 として不正なバイト列なら cp932 とみなし、保存は常に UTF-8 (BOM なし)
 - 設定画面は `Clone()` したコピーを編集し、OK で差し替え (キャンセル時に影響しない)
 - 保存場所は `LoadOrCreate` で決定 (exe フォルダに `Charu4.ini` があればポータブル、無ければ `%APPDATA%\Charu4`)
+- Charu4 で削った設定のキーは読み書きしない。`Charu3.ini` からの変換と警告は `Charu4.Migrate/Legacy.ConvertIni`
 
 ## マクロエンジン
 
@@ -216,7 +215,7 @@ flowchart LR
     R -- 無い --> B["PluginRegistry.FindMacro<br/>(IMacroPlugin 組み込み)"]
 ```
 
-- Charu3 の DLL プラグインは `Charu4.Core/Plugins/Macro/*Plugin.cs` に C# で移植 (`IMacroPlugin`)。`PluginRegistry` がリフレクションで列挙
+- Charu3 の DLL プラグインのうち input / repDic / convText / URLencode / postMsg は `Charu4.Core/Plugins/Macro/*Plugin.cs` に C# で移植 (`IMacroPlugin`)。`PluginRegistry` がリフレクションで列挙。countText / addBR / addQuotation / seline は組み込まず `samples/plugins/*.csx` にした (DLL 名 → `<名前>.csx` で解決されるので旧データのまま動く)
 - DLL 指定はパスと拡張子を除いた名前で照合 (`PluginRegistry.DllNameOf`) するので、Charu3 のデータがそのまま動く
 - 外部操作 (入力ダイアログ・SendMessage・警告) は `IPluginHost` (AppController が実装) 経由。ファイルは `PluginContext.FindFile` が検索フォルダから探す
 - `ExpandPlugins` は引数の `@c3m` エスケープを戻してから呼び、結果はエスケープして再展開されないようにする。見つからないプラグインは警告してタグを削除
@@ -237,10 +236,8 @@ flowchart LR
 | `ClipboardService` | `AddClipboardFormatListener`, `OpenClipboard` 他 | 変更監視と `CF_UNICODETEXT` の読み書き (リトライ付き) |
 | `InputSender` | `SendInput` | 修飾キー付きキー送信、キーマクロ、`WM_KEYDOWN` 送信 |
 | `FocusInfo` | `GetGUIThreadInfo`, `AttachThreadInput`, `SetForegroundWindow` | 貼り付け先ウィンドウ・フォーカス・キャレット位置の取得と復帰 |
-| `KeyboardHook` | `SetWindowsHookEx(WH_KEYBOARD_LL)` | 修飾キー単独押しの検出 (2 度押しホットキー)。必要な設定がある時だけインストール |
 | `TrayIcon` / `NativeMenu` | `Shell_NotifyIcon`, `TrackPopupMenuEx` | トレイアイコン・バルーン通知・トレイメニュー |
 | `ScreenHelper` | `MonitorFromPoint`, `GetMonitorInfo` | マルチモニター対応の位置補正 |
-| `Ime` | `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL` | ポップアップ表示中の IME オフ |
 | `Win32Dialogs` | `MessageBox`, `GetOpenFileName` | 確認・ファイル選択 |
 | `InputBox` | `DialogBoxIndirectParam` (メモリ上のテンプレート) | 入力プラグイン用の同期モーダル入力ダイアログ |
 
@@ -258,7 +255,7 @@ flowchart LR
 
 - `PopupWindow` は起動時に 1 つだけ作り、`AppWindow.Show/Hide` で使い回します。`OverlappedPresenter` で枠のみ・タイトルバー無し・最前面・タスクバー非表示
 - 表示のたびに `DataTree` から `NodeViewModel` のツリーを作り直します (`TreeView.ItemsSource`)。展開状態は `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (`FolderOpen` ビット) で双方向に同期し、保存されます
-- キー操作は `PreviewKeyDown` で横取り (Enter/Space/Tab/F1〜F3 など)、クイックアクセスは `CharacterReceived` (IME・キーボード配列を考慮した文字が得られる)
+- キー操作は `PreviewKeyDown` で横取り (Enter/Space/Tab/F1/F2 など)、絞り込みの開始は `CharacterReceived` (IME・キーボード配列を考慮した文字が得られる)
 - ドラッグ＆ドロップは TreeView 標準の並び替えを使い、`DragItemsCompleted` で ViewModel の移動結果を `DataTree.Insert` に反映。データ項目の `AllowDrop=false` でフォルダ以外への入れ子を防止
 - フォーカスを失ったら閉じる (`Activated` の `Deactivated`)。ダイアログ・メニュー表示中は `_modal` / `_menuOpen` で抑止
 - 閉じるときは `AppWindow.Hide()` の後に `DispatcherQueue` 経由で `AppController.OnPopupClosed` を呼び、ウィンドウが消えてから貼り付け先へフォーカスを戻します

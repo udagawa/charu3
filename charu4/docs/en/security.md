@@ -11,7 +11,7 @@ The following macros run programs or open files and URLs when pasting.
 | `$RELATE<...>$RELATE` | Open a file or URL with the associated app |
 | `$PLUG-IN<...>$PLUG-IN` | Run a plug-in (`postMsg` can send any message to the target window) |
 
-- When you import or switch to **data received from someone else** (`.duckdb` / `.c3d`), Charu4 shows how many of these macros it contains and asks for confirmation.
+- When you import or switch to **data received from someone else** (`.duckdb`), Charu4 shows how many of these macros it contains and asks for confirmation.
   Only use data from trusted sources, or review it after importing
 - **Passing `$SEL` / `$CLIP` to `$SHELL`** puts the selected text straight into a command line.
   With an item like `$SHELL<cmd /c echo $SEL>$SHELL`, selecting crafted text and running it executes arbitrary commands.

@@ -14,7 +14,7 @@
 ## `$SEL` does not get the selected text
 
 - Try turning **Get selected text with UI Automation** (General settings) on or off (in some apps it may return a different range than copy)
-- Increase "Copy wait" or "Retries for getting selected text"
+- Increase "Copy wait" (the clipboard is checked up to 6 times at that interval)
 - In apps where `Ctrl+C` is not copy, such as terminals, change the copy key in the per-application key settings
 
 ## The popup does not appear at the caret
@@ -27,6 +27,10 @@ Setting "Popup position" to a fixed position is another option.
 - Check that a history folder exists (check "History folder" in a folder's properties)
 - Check "Max size to record in history"
 - Copies made while the popup is shown or during pasting are not recorded
+
+## Data or settings from Charu3 are not picked up
+
+Charu4 does not read `Charu3.ini` or `.c3d` files itself. Convert them with `charu4-migrate.exe` ([Migrating from Charu3](migration.md)).
 
 ## C# macros cause errors
 
