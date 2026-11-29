@@ -90,6 +90,10 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] I14 DuckDB のスキーマが Charu3 の構造のまま (種別ビットフラグ、オプション文字列) → 列の正規化 / JSON 列
 - [x] I15 設定 (ini) とデータ (DuckDB) が分離、ini にデータの絶対パス → 相対パス化 (設定はエディタで編集できるよう ini のまま)
 - [ ] I16 複数 PC での共有 (DuckDB は単一書き込み。OneDrive 共有で競合)
+    - 方針: 本体での同期・衝突検知はしない (消えたり壊れたりする仕組みは入れない)。共有は各 PC で別ファイルにする
+    - 解決策: DuckDB をマージする別ツール (例: `charu4-merge.exe 元.duckdb 取り込む.duckdb`) を作り、手動でマージする
+      - 同じ項目 (ID・タイトル・本文などで判定) は重複させない。両方で変わった項目はどちらを残すか選ぶ / 両方残す
+      - マージ前に自動でバックアップを作る
 
 ### 整理・配布
 - [x] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
