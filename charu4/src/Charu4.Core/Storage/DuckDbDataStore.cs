@@ -9,7 +9,7 @@ namespace Charu4.Core.Storage;
 /// </summary>
 public sealed class DuckDbDataStore
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const string DefaultFileName = "Charu4.duckdb";
 
     public string FilePath { get; }
@@ -55,8 +55,10 @@ public sealed class DuckDbDataStore
               updated_at  TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);
+            -- v2: 画像の履歴 (PNG)
+            ALTER TABLE items ADD COLUMN IF NOT EXISTS image BLOB;
             """);
-        Exec(con, $"INSERT INTO meta VALUES ('schema_version', '{SchemaVersion}') ON CONFLICT DO NOTHING;");
+        Exec(con, $"INSERT OR REPLACE INTO meta VALUES ('schema_version', '{SchemaVersion}');");
     }
 
     private static void Exec(DuckDBConnection con, string sql)
@@ -72,7 +74,7 @@ public sealed class DuckDbDataStore
         using var con = Open();
         using var cmd = con.CreateCommand();
         cmd.CommandText = """
-            SELECT id, parent_id, kind, icon, title, data, macro, created_at, updated_at
+            SELECT id, parent_id, kind, icon, title, data, macro, created_at, updated_at, image
             FROM items ORDER BY sort_order
             """;
         using var r = cmd.ExecuteReader();
@@ -84,9 +86,18 @@ public sealed class DuckDbDataStore
                 (DataKind)r.GetByte(2), (IconKind)r.GetFieldValue<sbyte>(3),
                 r.GetString(4), r.GetString(5), r.GetString(6),
                 r.IsDBNull(7) ? DateTime.MinValue : r.GetDateTime(7),
-                r.IsDBNull(8) ? DateTime.MinValue : r.GetDateTime(8)));
+                r.IsDBNull(8) ? DateTime.MinValue : r.GetDateTime(8),
+                r.IsDBNull(9) ? null : ReadBlob(r, 9)));
         }
         return list;
+    }
+
+    private static byte[] ReadBlob(System.Data.Common.DbDataReader r, int col)
+    {
+        using var s = r.GetStream(col);
+        using var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
     }
 
     public DataTree Load(int maxIdSeed = 0) => DataTree.FromRecords(LoadRecords(), maxIdSeed);
@@ -120,6 +131,7 @@ public sealed class DuckDbDataStore
                     .AppendValue(x.Macro ?? "")
                     .AppendValue(x.Created == DateTime.MinValue ? (DateTime?)null : x.Created)
                     .AppendValue(x.Updated == DateTime.MinValue ? (DateTime?)null : x.Updated)
+                    .AppendValue(x.Image)
                     .EndRow();
             }
         }

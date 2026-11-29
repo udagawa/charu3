@@ -149,6 +149,7 @@ public sealed class NodeViewModel : INotifyPropertyChanged
                 IconKind.Select => "",  // SelectAll
                 IconKind.Clip => "",    // Paste
                 IconKind.Plugin => "",  // Puzzle
+                IconKind.Image => "\uE8B9",  // Photo
                 IconKind.Key => "",     // Keyboard
                 IconKind.CSharp => "",  // Code
                 _ => "",                // Lock
@@ -164,6 +165,10 @@ public sealed class NodeViewModel : INotifyPropertyChanged
             if (ToolTipMode == 2 || Item.IsFolder && Item.Macro.Length == 0)
             {
                 return null;
+            }
+            if (Item.IsImage)
+            {
+                return ImageToolTip();
             }
             var sb = new System.Text.StringBuilder();
             if (ToolTipMode == 0)
@@ -182,6 +187,43 @@ public sealed class NodeViewModel : INotifyPropertyChanged
             }
             return sb.ToString();
         }
+    }
+
+    /// <summary>画像項目のツールチップ: 縮小表示 + タイトル・日時。画像の読み込みは表示されたときに行う。</summary>
+    private object ImageToolTip()
+    {
+        var panel = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 6 };
+        var image = new Microsoft.UI.Xaml.Controls.Image { MaxWidth = 320, MaxHeight = 320, Stretch = Stretch.Uniform };
+        var png = Item.Image!;
+        image.Loaded += async (_, _) =>
+        {
+            if (image.Source is not null)
+            {
+                return;
+            }
+            try
+            {
+                var bmp = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+                using var ms = new MemoryStream(png);
+                await bmp.SetSourceAsync(System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(ms));
+                image.Source = bmp;
+            }
+            catch (Exception)
+            {
+                // 壊れた画像は表示しない
+            }
+        };
+        panel.Children.Add(image);
+        if (ToolTipMode == 0)
+        {
+            var text = Item.Title;
+            if (Item.Created != DateTime.MinValue)
+            {
+                text += $"\n作成 {Item.Created:yyyy/MM/dd HH:mm:ss}";
+            }
+            panel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = text });
+        }
+        return panel;
     }
 
     /// <summary>タイトル・アイコン等の再描画。</summary>

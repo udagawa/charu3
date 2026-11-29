@@ -225,6 +225,120 @@ internal sealed class ClipboardService : IDisposable
         }
     }
 
+    // ---- 画像 (I7) ----
+
+    private const uint CF_DIB = 8, CF_DIBV5 = 17;
+    private static readonly uint FmtPng = Native.RegisterClipboardFormatW("PNG");
+
+    /// <summary>
+    /// 画像を取得。"PNG" 形式 (ブラウザ・Office 等) があればそのまま、無ければ CF_DIBV5 / CF_DIB を返す。
+    /// maxBytes を超える画像や、画像が無いときは false。
+    /// </summary>
+    public bool TryGetImage(long maxBytes, out byte[]? png, out byte[]? dib)
+    {
+        png = null;
+        dib = null;
+        if (!Open(_owner))
+        {
+            return false;
+        }
+        try
+        {
+            if (Native.IsClipboardFormatAvailable(FmtPng))
+            {
+                png = ReadFormat(FmtPng, maxBytes);
+            }
+            if (png is null)
+            {
+                foreach (var f in new[] { CF_DIBV5, CF_DIB })
+                {
+                    if (Native.IsClipboardFormatAvailable(f) && ReadFormat(f, maxBytes) is { } d)
+                    {
+                        dib = d;
+                        break;
+                    }
+                }
+            }
+            return png is not null || dib is not null;
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+
+    private static byte[]? ReadFormat(uint format, long maxBytes)
+    {
+        var h = Native.GetClipboardData(format);
+        if (h == 0)
+        {
+            return null;
+        }
+        long size = (long)Native.GlobalSize(h);
+        if (size <= 0 || size > maxBytes)
+        {
+            return null;
+        }
+        var p = Native.GlobalLock(h);
+        if (p == 0)
+        {
+            return null;
+        }
+        try
+        {
+            var buf = new byte[size];
+            Marshal.Copy(p, buf, 0, (int)size);
+            return buf;
+        }
+        finally
+        {
+            Native.GlobalUnlock(h);
+        }
+    }
+
+    /// <summary>画像をクリップボードに置く (CF_DIB と "PNG" の両方)。</summary>
+    public bool SetImage(byte[] dib, byte[] png)
+    {
+        if (!Open(_owner))
+        {
+            return false;
+        }
+        try
+        {
+            Native.EmptyClipboard();
+            bool ok = SetGlobal(CF_DIB, dib);
+            SetGlobal(FmtPng, png);
+            return ok;
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+
+    private static bool SetGlobal(uint format, byte[] data)
+    {
+        var h = Native.GlobalAlloc(Native.GMEM_MOVEABLE, (nuint)data.Length);
+        if (h == 0)
+        {
+            return false;
+        }
+        var p = Native.GlobalLock(h);
+        if (p == 0)
+        {
+            Native.GlobalFree(h);
+            return false;
+        }
+        Marshal.Copy(data, 0, p, data.Length);
+        Native.GlobalUnlock(h);
+        if (Native.SetClipboardData(format, h) == 0)
+        {
+            Native.GlobalFree(h);
+            return false;
+        }
+        return true;
+    }
+
     public void Dispose()
     {
         StopListening();

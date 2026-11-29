@@ -52,6 +52,7 @@ Paths are relative to `charu4/src/`.
 | Per-application key settings | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | Matched by the foreground window title. In stock mode, followed by timer 606 |
 | Send method (key/Charu2Pro/message) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` (with/without extended-key flag) / `PostMessage(WM_PASTE etc.)` |
 | Restore the clipboard | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayData` (`ToClipboard=false`) | Saves and restores all formats (HGLOBAL and EMF). GDI handle formats and synthesized CF_TEXT are skipped. Text only beyond 64 MB in total |
+| Image history | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | Only when there is no text: reads PNG / CF_DIBV5 / CF_DIB and stores PNG. Pastes as CF_DIB + PNG |
 | Clipboard monitor reset | Timer 605 → `ClipboardService.Reset` | Removes and re-adds the listener |
 | IME off | `AppController.PopupTree/OnPopupClosed`, `Interop/Ime` | Turns off the popup's IME and restores it on close |
 | Auto-save | `AppController.ScheduleSave` (timer 608), `SaveData` | Saves to DuckDB in one batch 3 seconds after a change |

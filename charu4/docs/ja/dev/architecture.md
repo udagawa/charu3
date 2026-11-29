@@ -140,7 +140,7 @@ classDiagram
 
 - Charu3 では `list<STRING_DATA>` (親 ID でつながるフラットなリスト) と Win32 TreeView の `HTREEITEM` を二重管理していましたが、Charu4 では **`DataItem` のツリー構造そのものが正** で、並び順は `Children` の順序です
 - 保存・移行のときだけ親 ID 方式の `FlatRecord` に変換します
-- `DataKind` は Charu3 と同じビット値 (`OneTime=1 Lock=2 Folder=4 History=8 FolderOpen=0x10`)、`IconKind` も同じ値に `CSharp=8` を追加
+- `DataKind` は Charu3 と同じビット値 (`OneTime=1 Lock=2 Folder=4 History=8 FolderOpen=0x10`)、`IconKind` も同じ値に `CSharp=8` `Image=9` を追加
 
 ### DuckDB スキーマ
 
@@ -155,7 +155,8 @@ CREATE TABLE items (
   data        VARCHAR NOT NULL,
   macro       VARCHAR NOT NULL,
   created_at  TIMESTAMP,
-  updated_at  TIMESTAMP
+  updated_at  TIMESTAMP,
+  image       BLOB                -- 画像の項目の PNG (schema_version 2 で追加)
 );
 CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version, saved_at
 ```

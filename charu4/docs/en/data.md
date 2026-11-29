@@ -42,6 +42,17 @@ to the top of that folder. Adjust the behavior with extended macros.
 
 Text larger than **Max size to record in history** under "Key settings" is not recorded.
 
+### Images
+
+Copied images are also recorded in history (General setting **Record copied images in history**, on by default).
+
+- The title is `[Image] width×height` (`[画像]` in the app). Hover to see a thumbnail
+- Choosing it pastes the image (`BeforKey` / `AfterKey` work; no macro expansion)
+- Stored as PNG. Images over 16 MB as PNG, or over **Max size to record in history**, are not recorded
+- When both text and an image are copied, the text is recorded
+- Images are not recorded in stock mode
+- Files, HTML and RTF are not recorded
+
 ## Saving
 
 Data is saved to `Charu4.duckdb`. It is saved:
