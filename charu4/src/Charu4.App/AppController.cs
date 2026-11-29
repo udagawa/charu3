@@ -1095,6 +1095,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             if (result.Ok && (result.Checked.Count > 0 || result.Selected is not null))
             {
                 var clip = _clip.GetText();
+                var saved = _clip.Snapshot();
                 UpdateKeySet(_focus.ActiveWindow);
                 _focus.Restore();
                 Thread.Sleep(30);
@@ -1102,8 +1103,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 string sel = items.Any(i => NeedsSelection(i.Data)) ? GetSelection(_keySet) : "";
                 foreach (var item in items)
                 {
-                    if (!PlayData(item, clip, sel, isPaste, isChange: result.Checked.Count == 0))
+                    if (!PlayData(item, clip, saved, sel, isPaste, isChange: result.Checked.Count == 0))
                     {
+                        // マクロエラーで中止: $SEL の取得で書き換えたクリップボードを元に戻す
+                        _clip.Restore(saved);
                         break;
                     }
                 }
@@ -1175,7 +1178,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     }
 
     /// <summary>項目を展開して貼り付ける (旧 playData)。マクロエラー時は false。</summary>
-    private bool PlayData(DataItem item, string clip, string sel, bool isPaste, bool isChange)
+    /// <param name="clip">貼り付け前のクリップボードのテキスト ($CLIP 用)。</param>
+    /// <param name="saved">貼り付け前のクリップボード全形式 (ToClipboard=false のとき復元する)。</param>
+    private bool PlayData(DataItem item, string clip, ClipboardSnapshot saved, string sel, bool isPaste, bool isChange)
     {
         string text;
         try
@@ -1202,8 +1207,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         ExecData(text, item);
         if (!Settings.Etc.ToClipboard)
         {
+            // 画像・ファイル等も含めて貼り付け前のクリップボードに戻す
             _clipBackup = clip;
-            _clip.SetText(clip);
+            _clip.Restore(saved);
         }
         if (isChange)
         {
@@ -1321,7 +1327,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                     _focus.Capture();
                     InputSender.WaitKeysReleased(hot.Spec.Vk);
                     UpdateKeySet(_focus.ActiveWindow);
-                    var clip = _clip.GetText();
+                    var saved = _clip.Snapshot();
                     var sel = GetSelection(_keySet);
                     if (sel.Length > 0)
                     {
@@ -1333,7 +1339,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                         Tree.Add(new DataItem { Kind = DataKind.Lock, Data = sel, Title = DataTree.MakeTitle(sel, len) }, item, asChild: true);
                         ScheduleSave();
                     }
-                    _clip.SetText(clip);
+                    _clip.Restore(saved);
                     MarkOwnClipboardChanges();
                 }
                 finally
@@ -1356,6 +1362,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             StopAppendHotKeys();
             var clip = _clip.GetText();
+            var saved = _clip.Snapshot();
             _focus.Capture();
             InputSender.WaitKeysReleased(hot.Spec.Vk);
             UpdateKeySet(_focus.ActiveWindow);
@@ -1364,12 +1371,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 // ダイレクトコピー: 選択文字列で項目の本文を置き換え
                 var sel = GetSelection(_keySet);
                 Tree.Edit(item, i => i.Data = sel);
-                _clip.SetText(clip);
+                _clip.Restore(saved);
             }
             else
             {
                 var sel = NeedsSelection(item.Data) ? GetSelection(_keySet) : "";
-                PlayData(item, clip, sel, isPaste: true, isChange: true);
+                PlayData(item, clip, saved, sel, isPaste: true, isChange: true);
             }
             MarkOwnClipboardChanges();
             ScheduleSave();

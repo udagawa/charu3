@@ -70,7 +70,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 1 項目ずつ方針を相談してから修正する。[ ] のうち ★ が修正対象。
 
 ### 不具合につながる仕様
-- [ ] I1 ★ 貼り付けでクリップボードの画像・ファイル等が消える (テキストしか退避/復元しない) → 全形式を退避・復元
+- [x] I1 ★ 貼り付けでクリップボードの画像・ファイル等が消える (テキストしか退避/復元しない) → 全形式を退避・復元
 - [ ] I2 ★ C# マクロ (最大 5 秒)・`$SHELL` (WaitForInputIdle 最大 10 秒) の間 UI スレッドが固まる → 非同期化
 - [ ] I3 ★ `URLencode` の既定が Shift_JIS → 既定を UTF-8 に
 - [ ] I4 和暦 (`$WH` `$WR`) が固定計算で改元に追従しない → `JapaneseCalendar` で現元号マクロ

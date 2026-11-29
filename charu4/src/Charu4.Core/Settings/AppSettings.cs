@@ -111,7 +111,8 @@ public enum MacroTemplateTarget { All, Data, Folder, HistoryFolder }
 public sealed class EtcSettings
 {
     public int MultiUser { get; set; } = 1;
-    public bool ToClipboard { get; set; } = true;
+    /// <summary>貼り付けた文字列をクリップボードに残す。false なら貼り付け前の内容 (全形式) に戻す。</summary>
+    public bool ToClipboard { get; set; }
     public bool FixToolTip { get; set; }
     public int IconClickAction { get; set; }
     public bool WordBug { get; set; }
