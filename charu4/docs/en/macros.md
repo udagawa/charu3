@@ -71,15 +71,13 @@ They are listed as **プラグイン: …** in the macro template list of the ed
 |---|---|---|
 | `input` | `title` | Text entered in an input dialog (empty if cancelled) |
 | `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). Bundled `plugin\rep.dic` |
-| `convText` | `type,text` | Line endings, Japanese encodings (SJIS/EUC/JIS), full/half width, kana, tabs, HTML, Base64, etc. (111–416; see the tooltip) |
+| `convText` | `type,text` | Line endings, full/half width, kana, tabs, HTML, Base64, etc. (111–416; see the tooltip) |
 | `seline` / `sline` | `line number,text` | The given line |
 | `URLencode` | `text` | URL-encode (UTF-8). `charset=shift_jis,text` selects an encoding (Charu3 always used Shift_JIS) |
 | `countText` | `text` | Number of characters |
 | `addQuotation` | `quote,text` | Prefix each line with the quote |
 | `addBR` | `text` | `<br>` at the end of each line |
 | `postMsg` | `s\|p,c\|a,message,wParam,lParam` (hex) | SendMessage / PostMessage to the target window (c = focus, otherwise active) |
-| `HostGet` | `IP address` | Host name (reverse lookup) |
-| `test` | | Fixed test string |
 
 ```
 <charuMACRO>$PLUG-IN<repDic,rep.dic,$SEL>$PLUG-IN</charuMACRO>

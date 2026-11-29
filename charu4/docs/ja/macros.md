@@ -71,15 +71,13 @@ DLL 名のフォルダや拡張子は無視するので、Charu3 のデータ (`
 |---|---|---|
 | `input` | `タイトル` | 入力ダイアログで入力した文字列 (キャンセルで空) |
 | `repDic` | `辞書ファイル,テキスト` | 辞書 (1 行に `置換前<TAB>置換後`、上から順に適用) で置換。同梱 `plugin\rep.dic` |
-| `convText` | `変換タイプ,テキスト` | 改行・漢字コード (SJIS/EUC/JIS)・全角半角・カナ・タブ・HTML・Base64 などの変換 (111〜416。一覧はツールチップ) |
+| `convText` | `変換タイプ,テキスト` | 改行・全角半角・カナ・タブ・HTML・Base64 などの変換 (111〜416。一覧はツールチップ) |
 | `seline` / `sline` | `行番号,テキスト` | 指定した行 |
 | `URLencode` | `テキスト` | URL エンコード (UTF-8)。`charset=shift_jis,テキスト` で文字コード指定も可 (Charu3 は Shift_JIS 固定) |
 | `countText` | `テキスト` | 文字数 |
 | `addQuotation` | `引用符,テキスト` | 各行の先頭に引用符を付ける |
 | `addBR` | `テキスト` | 各行末に `<br>` |
 | `postMsg` | `s\|p,c\|a,メッセージ,wParam,lParam` (16 進) | 貼り付け先ウィンドウに SendMessage / PostMessage (c=フォーカス、それ以外=アクティブ) |
-| `HostGet` | `IP アドレス` | ホスト名 (逆引き) |
-| `test` | | テスト用の固定文字列 |
 
 ```
 <charuMACRO>$PLUG-IN<repDic,rep.dic,$SEL>$PLUG-IN</charuMACRO>
