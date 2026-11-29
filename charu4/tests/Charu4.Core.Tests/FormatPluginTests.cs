@@ -38,16 +38,16 @@ public sealed class FormatPluginTests : IDisposable
     private static FlatRecord R(int id, int parent, DataKind kind, string title, string data, string macro = "", IconKind icon = IconKind.Default)
         => new(id, parent, kind, icon, title, data, macro, DateTime.MinValue, DateTime.MinValue);
 
-    /// <summary>リポジトリの plugin フォルダ (旧ソース・サンプル)。</summary>
+    /// <summary>リポジトリの charu3/plugin フォルダ (Charu3 の元のソース・サンプル)。</summary>
     private static string? LegacyPluginDir()
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);
         while (d is not null)
         {
-            var cand = Path.Combine(d.FullName, "plugin", "RW_HotClip");
-            if (Directory.Exists(cand))
+            var cand = Path.Combine(d.FullName, "charu3", "plugin");
+            if (Directory.Exists(Path.Combine(cand, "RW_HotClip")))
             {
-                return Path.Combine(d.FullName, "plugin");
+                return cand;
             }
             d = d.Parent;
         }

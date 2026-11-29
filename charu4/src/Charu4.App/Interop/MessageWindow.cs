@@ -10,7 +10,9 @@ internal sealed class MessageWindow : IDisposable
 {
     public const uint WM_TRAY = Native.WM_APP + 100;
 
-    private const string ClassName = "Charu4MessageWindow";
+    // ウィンドウクラスの WndProc は最初に登録したインスタンスのものになるので、インスタンスごとにクラス名を分ける
+    private static int _count;
+    private readonly string _className = "Charu4MessageWindow" + Interlocked.Increment(ref _count);
     private readonly Native.WndProc _proc; // GC されないよう保持
     private readonly uint _taskbarCreated;
 
@@ -34,11 +36,11 @@ internal sealed class MessageWindow : IDisposable
             cbSize = (uint)Marshal.SizeOf<Native.WNDCLASSEX>(),
             lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_proc),
             hInstance = hInst,
-            lpszClassName = ClassName,
+            lpszClassName = _className,
         };
         Native.RegisterClassEx(ref wc);
         // トレイの TaskbarCreated を受け取るため message-only ではなく非表示のトップレベルウィンドウにする
-        Handle = Native.CreateWindowEx(Native.WS_EX_TOOLWINDOW, ClassName, "Charu4", 0x80000000 /* WS_POPUP */,
+        Handle = Native.CreateWindowEx(Native.WS_EX_TOOLWINDOW, _className, "Charu4", 0x80000000 /* WS_POPUP */,
             0, 0, 0, 0, 0, 0, hInst, 0);
         if (Handle == 0)
         {
