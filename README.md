@@ -9,6 +9,11 @@
 | [`charu3/`](charu3/) | **Charu3**: 元のソース (MFC / C++、Visual C++ 6.0 のプロジェクト `Charu3.dsw`) | 参照用。変更しない |
 | [`.github/`](.github/) | GitHub Actions (Charu4 のマニュアル公開・セキュリティチェック) | |
 
+> [!WARNING]
+> **Charu4 は現状、未実行・未テストです。** Windows の実機で一度も起動しておらず、ホットキー・貼り付け・クリップボード監視・
+> ポップアップなどアプリとしての動作は確認していません。確認できているのは、ビルドが通ることと、
+> Core (データ・マクロ・保存など) の単体テストが Linux で通ることだけです。大事なデータで使う前にバックアップを取ってください。
+
 Charu4 の使い方・ビルド方法は [`charu4/README.md`](charu4/README.md) とマニュアル (`charu4/docs/`) を参照してください。
 
 ## 経緯
@@ -32,7 +37,8 @@ Charu4 の使い方・ビルド方法は [`charu4/README.md`](charu4/README.md) 
 
 詳しくはマニュアルの「Charu3 からの移行」を参照してください。
 
-## ライセンス・配布条件
+## ライセンス
 
-- Charu3 の配布条件は [`charu3/Doc/etc_info.html`](charu3/Doc/etc_info.html) (「免責、配布条件」) に書かれています
-- このリポジトリとしてのライセンスファイルはまだありません
+- [MIT License](LICENSE)
+- ただし `charu3/` の元のソースは原作者 (ケイジ氏 / C+ Factory) の著作物です。原作の配布条件は
+  [`charu3/Doc/etc_info.html`](charu3/Doc/etc_info.html) (「免責、配布条件」) を参照してください
