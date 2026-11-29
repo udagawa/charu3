@@ -67,7 +67,7 @@ See [Writing plug-ins](plugins.md) for how to write them, samples, and a tool to
 
 ## Details
 
-- Runs after `<charuMACRO>` expansion. The C# result is not expanded further
+- Runs after `<charuMACRO>` expansion. The C# result is not expanded further (`<charuMACRO_KEY>`, `$SHELL<...>` etc. in it are not executed either; they are pasted as plain text)
 - A `null` return value becomes an empty string; a string array is joined with line breaks
 - Identical code is compiled once and reused afterwards, so it is fast (the first run may take about a second)
 - If it does not finish within 5 seconds, it times out and pasting is canceled. For slow work, write `// charu4: timeout=seconds` in the code to extend it (up to 10 minutes)

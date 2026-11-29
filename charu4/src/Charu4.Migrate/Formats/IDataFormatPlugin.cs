@@ -41,6 +41,11 @@ public static class FormatRegistry
     public static IEnumerable<IDataFormatPlugin> ByExtension(string path)
     {
         var ext = Path.GetExtension(path).TrimStart('.');
+        if (string.Equals(ext, "cdt", StringComparison.OrdinalIgnoreCase))
+        {
+            // Charu2 は dat と cdt の 2 つの拡張子がある
+            return All.OfType<Charu2Format>();
+        }
         return All.Where(f => ext.Length > 0 && string.Equals(f.Extension, ext, StringComparison.OrdinalIgnoreCase));
     }
 

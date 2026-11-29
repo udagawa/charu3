@@ -36,7 +36,7 @@ public sealed class ClclFormat : IDataFormatPlugin
         if (File.Exists(history))
         {
             int folderId = nextId++;
-            result.Add(Rec(folderId, Root, DataKind.History, "@h履歴", "", "count=200\r\nClassHistory=20\r\n"));
+            result.Add(Rec(folderId, Root, DataKind.History, "@h履歴", "", "count=200\r\n"));
             ReadClclFile(File.ReadAllBytes(history), folderId, result, ref nextId);
         }
 

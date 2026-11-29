@@ -28,7 +28,7 @@ Only the part enclosed in `<charuMACRO>` and `</charuMACRO>` is replaced
 | `$dd` | Day of week (English, abbreviated) | Sat |
 | `$ddd` | Day of week (English) | Saturday |
 | `$H` | Hour (24-hour) | 21 |
-| `$h` | Hour (12-hour) | 09 |
+| `$h` | Hour (12-hour, 01–12; 0 and 12 o'clock are 12) | 09 |
 | `$m` | Minute | 05 |
 | `$s` | Second | 09 |
 | `$ampm` | AM / PM in Japanese (午前 / 午後) | 午後 |
@@ -53,6 +53,10 @@ The [migration tool](migration.md) converts `$WR` to `$WY` and `令和$WR` to `$
     Only when pasting an item that uses `$SEL` does Charu4 get the selected text. It first reads it through UI Automation,
     and sends the copy key (`Ctrl+C`) to the target app only when that fails (or nothing is selected).
 
+Text inserted by `$SEL` and `$CLIP` is never interpreted as macros. Even if the selected text or clipboard contains `<charuMACRO>` `<charuCS>`
+`<charuMACRO_KEY>` `$SHELL<...>` `$RELATE<...>` `$PLUG-IN<...>` etc., they are pasted as plain text, not executed.
+The same applies to the results of plug-ins and C# macros.
+
 ### External programs
 
 | Macro | Meaning |
@@ -75,7 +79,7 @@ Built-in plug-ins:
 
 | DLL name | Argument | Result |
 |---|---|---|
-| `input` | `title` | Text entered in an input dialog (empty if cancelled) |
+| `input` | `title` | Text entered in an input dialog (empty on Cancel / Esc) |
 | `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). Bundled `plugin\rep.dic` |
 | `convText` | `type,text` | Convert line endings, case, full/half width, kana, tabs, remove blank lines, Base64 (types below) |
 | `URLencode` | `text` | URL-encode (UTF-8). `charset=shift_jis,text` selects an encoding (Charu3 always used Shift_JIS) |
@@ -139,8 +143,8 @@ Pressing OK with warnings asks for confirmation. `BeforKey` is Charu3's spelling
 
 | Extended macro | Applies to | Meaning |
 |---|---|---|
-| `Macro=no` | All | Paste as-is without expanding macros |
-| `Move=yes` | Folder | Move a pasted item to the top of the folder (frequently used items rise to the top) |
+| `Macro=no` | All | Paste the text exactly as written, without expanding macros |
+| `Move=yes` | Folder, item | Move a pasted item to the top of the folder (frequently used items rise to the top) |
 | `BeforKey=key;count;wait` | All | Press keys before pasting (spelling kept for Charu3 compatibility) |
 | `AfterKey=key;count;wait` | All | Press keys after pasting |
 | `HotKey=ctrl+shift+1` | All | Item: paste in one step / Folder: show the popup with that folder open |
@@ -152,4 +156,6 @@ Hotkey syntax: `ctrl+alt+x`, `shift+F1`, `ctrl+0x41`. Charu3's double press of a
 ## Disabling macros
 
 - Write `Macro=no` on an item or folder
-- Turn them off globally with **Macros → Do not expand macros** in the tray menu
+- Turn them off globally with **Macros → Do not expand macros** in the tray menu (this overrides `Macro=` on items and folders)
+
+Either way the text is pasted exactly as written: `<charuMACRO_KEY>` key presses are not executed either, and `$SEL` does not send the copy key.

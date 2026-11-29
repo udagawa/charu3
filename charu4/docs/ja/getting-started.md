@@ -2,7 +2,7 @@
 
 ## 動作環境
 
-- Windows 10 (1809 以降) / Windows 11、x64
+- Windows 10 (1809 以降) / Windows 11、x64 / ARM64
 - [.NET 10 デスクトップ ランタイム](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## インストール
@@ -65,5 +65,5 @@ Windows の起動時に自動で起動したい場合は、[設定](settings.md)
 
 ## 初回起動
 
-- `Charu4.ini` が無ければ既定値で起動します。データファイルが無ければ「履歴」フォルダ (20 件) と日付マクロのサンプルを作ります
+- `Charu4.ini` が無ければ既定値で起動します。データファイルが無ければ「履歴」フォルダ (`Count=20` `Lock=yes`: 20 件をロック項目として保存) と日付マクロのサンプルを作ります
 - Charu3 の設定・データは読みません。移行ツール `charu4-migrate.exe` で変換してから置いてください ([移行](migration.md))

@@ -11,6 +11,8 @@ It is handy when gathering text from various places in a document and pasting it
 3. At the destination, each press of `Ctrl+V` pastes the collected text one item at a time
 4. Items are pasted oldest copy first, and stock mode ends automatically once everything is pasted
 
+Copied images are not recorded while stock mode is on.
+
 ## Settings
 
 These can be changed in [Settings → Stock mode](settings.md#stock-mode).
@@ -22,12 +24,13 @@ These can be changed in [Settings → Stock mode](settings.md#stock-mode).
 The rest of the behavior is fixed:
 
 - Paste order is always FIFO (oldest copy first)
-- When the stock is empty, the clipboard is left as it is
-- Stock mode ends automatically when all stock items have been pasted
+- When the stock is empty, the clipboard is left as it is (its current contents are pasted and stock mode ends)
+- Stock mode ends automatically when all stock items have been pasted. It also ends when the popup is closed while there are no one-time items
 - One-time items are kept when you turn stock mode off
 
 ## About the paste key
 
 While stock mode is on, Charu4 intercepts the paste key (`Ctrl+V` by default).
 If an app uses a different paste key, register per-app keys in [Key settings](settings.md#key-settings).
+Stock mode paste always sends the paste key regardless of the send method setting, and uses only the first matching per-app setting.
 The foreground window is checked at a fixed interval (400ms by default), and key settings switch automatically.

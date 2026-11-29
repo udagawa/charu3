@@ -2,7 +2,8 @@
 
 ## Hotkeys do not work
 
-- A hotkey cannot be registered if another app already uses it. A tray notification appears at startup. Choose a different key in [Settings](settings.md#popup)
+- A hotkey cannot be registered if another app already uses it. For any hotkey (popup key, stock mode key, stock mode paste key, an item's `HotKey=`), a tray notification appears when registration fails (once per key; again after pressing OK in Settings). Choose a different key in [Settings](settings.md#popup)
+- A hotkey left empty is simply disabled, without a notification
 - Over apps running as administrator, key input and hotkeys from a normally privileged Charu4 may not work (a Windows restriction). If needed, run Charu4 as administrator too
 
 ## Text is not pasted / wrong text is inserted

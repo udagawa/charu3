@@ -23,7 +23,8 @@ charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
 
 - Shift_JIS (cp932) の `Charu3.ini` を UTF-8 の `Charu4.ini` に変換します。出力を省略すると入力と同じフォルダの `Charu4.ini`
 - `Charu4.ini` は Charu4 独自の書式です ([設定ファイルを直接編集する](settings.md#設定ファイルを直接編集する))。Charu4 が読むのは `Charu4.ini` だけで、`Charu3.ini` は読みません
-- `DataFile` が `.c3d` を指していれば、`Charu4.ini` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
+- `DataFile` が `.duckdb` 以外 (`.c3d` など) を指していれば、`Charu4.ini` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
+- 入力と出力が同じファイルのときはエラーになります
 - `--force` (`-y`) で既存の `Charu4.ini` を確認なしで上書き
 
 ## データ
@@ -39,7 +40,7 @@ charu4-migrate <Charu3.c3d> [出力.duckdb] [--merge] [--force] [--format 形式
 | `--force`, `-y` | 既存の DB を確認なしで上書き |
 | `--format 形式名` | 他ソフトの形式を指定 (`Charu2` `CLCL` `hotclip` `QTClip` `Quui` `ToClip`)。省略時は拡張子で判別 |
 
-入力には `.duckdb` も指定できます。変換のとき、和暦 `$WR` を `$WY` に、`令和$WR` を `$WG$WY` に置き換えます。
+入力には `.duckdb` も指定できます。入力と出力が同じファイルのときはエラーになります (出力ファイル名を指定してください)。変換のとき、和暦 `$WR` を `$WY` に、`令和$WR` を `$WG$WY` に置き換えます。
 
 Charu4 で取り込めるのは `.duckdb` だけです。既存のデータに Charu3 のデータを追加したいときは、`--merge` を使うか、
 変換した `.duckdb` をポップアップの右クリック **項目処理 → インポート** で取り込みます。
@@ -57,7 +58,7 @@ Charu4 で取り込めるのは `.duckdb` だけです。既存のデータに C
 | 対象 | 警告する内容 |
 |---|---|
 | 設定 | 削った設定 (修飾キー 2 度押し・画面の隅・キャレット位置の補正・画面外の補正・フォルダの開閉・IME オフ・クイックアクセス・ストックモードの順番など・効果音・Word 対応・ツールチップ・半透明・アイコンスキン) が Charu4 の動作と違う値のもの、キー送信方法「Charu2Pro 互換」(通常のキー送信にします) |
-| データ | `$WH`、組み込みでなくなったプラグイン (`countText` `addBR` `addQuotation` `seline` / `sline`。[サンプルの `.csx`](plugins.md#サンプル) を `plugins` フォルダに置く)、廃止した `convText` の変換タイプ、廃止した拡張マクロ (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`、`HotKey=alt*2` などの 2 度押し) |
+| データ | `$WH`、組み込みでないプラグイン (組み込みの `input` `repDic` `convText` `URLencode` `postMsg` 以外のすべての `$PLUG-IN`。`countText` `addBR` `addQuotation` `seline` / `sline` は [サンプルの `.csx`](plugins.md#サンプル)、それ以外は自作の `.csx` を `plugins` フォルダに置く)、廃止した `convText` の変換タイプ、廃止した拡張マクロ (`Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=`、`HotKey=alt*2` などの 2 度押し) |
 
 ## 他ソフトのデータ
 
@@ -71,13 +72,13 @@ charu4-migrate <ファイル> [出力.duckdb] --format <形式名>
 | `--format` | ファイル | 備考 |
 |---|---|---|
 | `Charu2` | `*.dat` / `*.cdt` | |
-| `CLCL` | `history.dat` / `regist.dat` | どちらか 1 つを指定すると、同じフォルダの両方を読む |
+| `CLCL` | `history.dat` / `regist.dat` | どちらか 1 つを指定すると、同じフォルダの両方を読む。`history.dat` は履歴フォルダ (`Count=200`) にする |
 | `hotclip` | 定型文の `*.txt` | 同じフォルダの `HotClip.hch` を履歴フォルダとして読む |
 | `QTClip` | `*.txt` | |
 | `Quui` | `*.qui` | 20 件ごとにフォルダ分け |
 | `ToClip` | `*.dat` | 同じフォルダの `clphistry.dat` / `tctitle.dat` / `tctext.dat` を読む |
 
-`--format` を省略すると拡張子から判別します (`.dat` `.txt` は読めた形式を採用)。
+`--format` を省略すると拡張子から判別します (`.cdt` は Charu2、`.dat` `.txt` は読めた形式を採用)。
 HotClip / QTClip 独自の日付マクロ (`\Y` など) は変換されないので、必要なら Charu の `$Y` などに書き換えてください。
 
 ## 対応状況

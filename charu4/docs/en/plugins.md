@@ -3,6 +3,10 @@
 Charu4 plug-ins are C# script files (`.csx`). No DLL build is needed: drop the file in place and call it with
 `$PLUG-IN<name,argument>$PLUG-IN`.
 
+!!! note
+    Write `$PLUG-IN<...>$PLUG-IN` inside `<charuMACRO>` … `</charuMACRO>`. Outside it, it is pasted as plain text.
+    Some call examples on this page omit the surrounding `<charuMACRO>`.
+
 ## A minimal plug-in
 
 1. Create a `plugins` folder in the settings folder (tray menu **Open settings folder**)
@@ -33,8 +37,8 @@ $PLUG-IN<name,argument>$PLUG-IN
 ```
 
 - It runs inside `<charuMACRO>` **after** date macros, `$SEL` and `$CLIP` are replaced,
-  so you can pass the selection as in `$PLUG-IN<hello,$SEL>$PLUG-IN`
-- `<charuMACRO>` etc. in the result are not expanded again
+  so you can pass the selection as in `<charuMACRO>$PLUG-IN<hello,$SEL>$PLUG-IN</charuMACRO>`
+- `<charuMACRO>` `<charuCS>` `<charuMACRO_KEY>` `$SHELL<...>` etc. in the result are not treated as macros; they are pasted as plain text
 - Names are case-insensitive. A path or `.dll` such as `$PLUG-IN<.\plugin\hello.dll,...>` is treated as `hello`
   (handy for replacing your own Charu3 DLL plug-ins)
 - A `.csx` takes priority over a [built-in plug-in](macros.md#plug-ins) of the same name
@@ -67,7 +71,7 @@ Only these `plugins\` folders are used.
 
 !!! note "About Sel"
     `Sel` is only fetched for items whose body contains `$SEL` (getting the selection may require sending the copy key).
-    To use the selection in a plug-in, pass it as an argument: `$PLUG-IN<name,$SEL>$PLUG-IN`.
+    To use the selection in a plug-in, pass it as an argument: `<charuMACRO>$PLUG-IN<name,$SEL>$PLUG-IN</charuMACRO>`.
 
 ## Common patterns
 
@@ -124,7 +128,7 @@ To paste nothing, just `return "";`.
 ## Samples
 
 Samples are in [`samples/plugins/`](https://github.com/udagawa/charu3/tree/charu4/charu4/samples/plugins) in the repository.
-Copy them into your `plugins` folder to use them.
+Copy them into your `plugins` folder to use them. Write the example calls inside `<charuMACRO>` … `</charuMACRO>`.
 `countText` `addBR` `addQuotation` `seline` replace Charu3 plug-ins that are no longer built in; with the `.csx` in place,
 existing calls such as `$PLUG-IN<.\plugin\countText.dll,$SEL>$PLUG-IN` work unchanged.
 

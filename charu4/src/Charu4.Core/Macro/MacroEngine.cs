@@ -51,9 +51,11 @@ public sealed class MacroEngine
     const string RelateStart = "$RELATE<", RelateEnd = ">$RELATE";
     public const string PlugStart = "$PLUG-IN<", PlugEnd = ">$PLUG-IN";
 
-    // 選択文字列などに含まれるタグを誤って解釈しないための退避文字列 (旧実装と同じ)
-    const string Esc1 = "<charuMACR@c3mO@>", Esc2 = "</charuMACR@c3mO@>",
-                 Esc3 = "@c3m$@PLUG-IN<", Esc4 = ">@c3m$@PLUG-IN", Esc5 = "@c3m$@CLIP";
+    /// <summary>
+    /// 選択文字列・クリップボード・プラグインや C# の結果に含まれるタグ ($SHELL&lt; &lt;charuCS&gt; &lt;charuMACRO_KEY&gt; など) を
+    /// 実行しないよう、"$" と "&lt;charu" の後ろに挟む印 (私用領域の文字)。貼り付け直前に取り除く。
+    /// </summary>
+    const char Mark = '\uE000';
 
     private readonly IMacroHost _host;
     public ICSharpMacroRunner? CSharpRunner { get; set; }
@@ -67,22 +69,21 @@ public sealed class MacroEngine
     /// </summary>
     public string Expand(string data, MacroContext ctx, string? macroName = null)
     {
+        return Unmark(ExpandMarked(data, ctx, macroName));
+    }
+
+    /// <summary>
+    /// 貼り付け用の展開。結果は <see cref="SplitKeyMacros"/> で分割する (印はそこで取り除く)。
+    /// 選択文字列などから来たキーマクロは分割されない。macroName が "no" ならキーマクロも分割しない。
+    /// </summary>
+    public string ExpandMarked(string data, MacroContext ctx, string? macroName = null)
+    {
         if (string.Equals(macroName, "no", StringComparison.OrdinalIgnoreCase))
         {
-            return data;
+            return Protect(data);
         }
-        var sel = ctx.Selection;
-        var clip = ctx.Clipboard;
-        if (data.Contains("$SEL"))
-        {
-            sel = sel.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3)
-                     .Replace(PlugEnd, Esc4).Replace("$CLIP", Esc5);
-        }
-
-        if (data.Contains("$CLIP"))
-        {
-            clip = clip.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3).Replace(PlugEnd, Esc4);
-        }
+        var sel = Protect(ctx.Selection);
+        var clip = Protect(ctx.Clipboard);
 
         var src = data.Replace("<charu2MACRO>", MacroStart).Replace("</charu2MACRO>", MacroEnd);
         int end = 0;
@@ -110,11 +111,6 @@ public sealed class MacroEngine
             src = src[..start] + body + src[end..];
             end = start + body.Length;
         }
-        if (src.Contains("@c3m"))
-        {
-            src = src.Replace("@c3mO@", "O").Replace("@c3m$@", "$");
-        }
-
         if (src.Contains(CsStart, StringComparison.Ordinal))
         {
             src = ExpandCSharp(src, ctx);
@@ -139,7 +135,7 @@ public sealed class MacroEngine
         b = R(b, "$dd", () => t.DayOfWeek.ToString()[..3]);
         b = R(b, "$d", () => "日月火水木金土"[(int)t.DayOfWeek].ToString());
         b = R(b, "$H", () => $"{t.Hour:00}");
-        b = R(b, "$h", () => $"{(t.Hour > 11 ? t.Hour - 12 : t.Hour):00}");
+        b = R(b, "$h", () => $"{(t.Hour % 12 == 0 ? 12 : t.Hour % 12):00}");
         b = R(b, "$m", () => $"{t.Minute:00}");
         b = R(b, "$s", () => $"{t.Second:00}");
         b = R(b, "$ampm", () => t.Hour > 11 ? "午後" : "午前");
@@ -193,10 +189,7 @@ public sealed class MacroEngine
             int comma = content.IndexOf(',');
             var dll = comma >= 0 ? content[..comma] : "";
             var arg = comma >= 0 ? content[(comma + 1)..] : content;
-            if (arg.Contains("@c3m"))
-            {
-                arg = arg.Replace("@c3mO@", "O").Replace("@c3m$@", "$");
-            }
+            arg = Unmark(arg);
             string? result = null;
             try
             {
@@ -208,7 +201,7 @@ public sealed class MacroEngine
             }
             catch (Exception ex)
             {
-                _host.Warn($"プラグイン {dll} の実行中にエラー: {ex.Message}");
+                _host.Warn($"プラグイン {dll} の実行中にエラーが発生しました。\n{ex.Message}");
                 result = "";
             }
             if (result is null)
@@ -216,7 +209,7 @@ public sealed class MacroEngine
                 _host.Warn($"プラグイン「{dll}」が見つかりません。");
                 result = "";
             }
-            sb.Append(result.Replace(MacroStart, Esc1).Replace(MacroEnd, Esc2).Replace(PlugStart, Esc3).Replace(PlugEnd, Esc4));
+            sb.Append(Protect(result));
             pos = ce < 0 ? b.Length : ce + PlugEnd.Length;
         }
         return sb.ToString();
@@ -246,7 +239,7 @@ public sealed class MacroEngine
             int cs = ms + start.Length;
             int ce = s.IndexOf(end, cs, StringComparison.Ordinal);
             var content = ce < 0 ? s[cs..] : s[cs..ce];
-            action(content);
+            action(Unmark(content));
             int removeEnd = ce < 0 ? s.Length : ce + end.Length;
             s = s.Remove(ms, removeEnd - ms);
         }
@@ -271,7 +264,7 @@ public sealed class MacroEngine
             }
             else
             {
-                sb.Append(CSharpRunner.Run(code, ctx));
+                sb.Append(Protect(CSharpRunner.Run(Unmark(code), ctx)));
             }
 
             pos = en < 0 ? s.Length : en + CsEnd.Length;
@@ -283,6 +276,27 @@ public sealed class MacroEngine
     /// 貼り付け文字列をキーマクロ (&lt;charuMACRO_KEY&gt;) で分割 (旧 execData)。
     /// </summary>
     public static List<PasteSegment> SplitKeyMacros(string text)
+    {
+        return SplitMarked(text).Select(g => new PasteSegment(Unmark(g.Text), g.KeyMacro is null ? null : Unmark(g.KeyMacro))).ToList();
+    }
+
+    /// <summary>マクロとして解釈されないよう印を挟む。</summary>
+    public static string Protect(string s)
+    {
+        if (s.Length == 0)
+        {
+            return s;
+        }
+        return s.Replace("$", "$" + Mark).Replace("<charu", "<charu" + Mark).Replace("</charu", "</charu" + Mark);
+    }
+
+    /// <summary>印を取り除く。</summary>
+    public static string Unmark(string s)
+    {
+        return s.IndexOf(Mark) < 0 ? s : s.Replace(Mark.ToString(), "");
+    }
+
+    private static List<PasteSegment> SplitMarked(string text)
     {
         text = text.Replace("<charu2MACRO_KEY>", KeyStart).Replace("</charu2MACRO_KEY>", KeyEnd);
         var list = new List<PasteSegment>();

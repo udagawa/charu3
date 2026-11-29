@@ -80,7 +80,7 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
         }
         catch (AggregateException ae) when (ae.InnerException is not null)
         {
-            throw new MacroScriptException($"C# マクロの実行中にエラー: {ae.InnerException.Message}", ae.InnerException);
+            throw new MacroScriptException($"C# マクロの実行中にエラーが発生しました。\n{ae.InnerException.Message}", ae.InnerException);
         }
         return task.Result switch
         {
