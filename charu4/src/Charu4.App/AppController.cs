@@ -71,6 +71,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     private readonly List<HotItem> _hotItems = new();
 
+    /// <summary>起動時にデータファイルを読めなかった。空のツリーで上書きしないよう保存しない (データファイルを切り替えれば解除)。</summary>
+    private bool _loadFailed;
+
     public AppController()
     {
         Current = this;
@@ -147,8 +150,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         catch (Exception ex)
         {
             Log.Error("LoadData", ex);
-            Win32Dialogs.Error($"データファイルを読み込めませんでした。\n{Store.FilePath}\n{ex.Message}");
+            Win32Dialogs.Error($"データファイルを読み込めませんでした。\n{Store.FilePath}\n{ex.Message}\n\n" +
+                "元のデータを空で上書きしないよう、このまま終了するまで保存しません。");
             Tree = new DataTree();
+            _loadFailed = true;
         }
         Tree.MaxId = Math.Max(Tree.MaxId, Settings.TreeId);
         if (!Store.Exists)
@@ -167,7 +172,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     public void SaveData()
     {
-        if (Settings.Etc.DontSave)
+        if (Settings.Etc.DontSave || _loadFailed)
         {
             return;
         }
@@ -593,6 +598,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             }
             Store = store;
             Tree = tree;
+            _loadFailed = false;
             Settings.DataFile = path;
             Settings.SaveEnv();
             SetAppendHotKeys();
@@ -1367,8 +1373,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             if (hot.OptionKey == DataOptions.DirectCopyKey)
             {
                 // ダイレクトコピー: 選択文字列で項目の本文を置き換え
+                // 何も選択されていなければ本文を消さない
                 var sel = GetSelection(_keySet);
-                Tree.Edit(item, i => i.Data = sel);
+                if (sel.Length > 0)
+                {
+                    Tree.Edit(item, i => i.Data = sel);
+                }
                 _clip.Restore(saved);
             }
             else
