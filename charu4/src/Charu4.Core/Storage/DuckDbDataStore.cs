@@ -9,7 +9,7 @@ namespace Charu4.Core.Storage;
 /// </summary>
 public sealed class DuckDbDataStore
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
     public const string DefaultFileName = "Charu4.duckdb";
 
     public string FilePath { get; }
@@ -42,27 +42,90 @@ public sealed class DuckDbDataStore
         return con;
     }
 
+    // v3 (I14): Charu3 のビットフラグ・数値をやめ、DuckDB の CLI などで見ても分かる列にする
+    private const string CreateItems = """
+        CREATE TABLE IF NOT EXISTS {0} (
+          id          INTEGER PRIMARY KEY,
+          parent_id   INTEGER NOT NULL,                 -- ルートは -1
+          sort_order  INTEGER NOT NULL,                 -- 表示順
+          type        VARCHAR NOT NULL CHECK (type IN ('data', 'onetime', 'folder', 'history')),
+          expanded    BOOLEAN NOT NULL DEFAULT false,   -- フォルダが開いているか
+          icon        VARCHAR NOT NULL DEFAULT 'default',
+          title       VARCHAR NOT NULL,
+          data        VARCHAR NOT NULL,
+          options     VARCHAR NOT NULL DEFAULT '',      -- 拡張マクロ (key=value の行)
+          created_at  TIMESTAMP,
+          updated_at  TIMESTAMP,
+          image       BLOB                              -- 画像の項目の PNG
+        );
+        """;
+
     private static void EnsureSchema(DuckDBConnection con)
     {
-        Exec(con, """
-            CREATE TABLE IF NOT EXISTS items (
-              id          INTEGER PRIMARY KEY,
-              parent_id   INTEGER NOT NULL,
-              sort_order  INTEGER NOT NULL,
-              kind        UTINYINT NOT NULL,
-              icon        TINYINT NOT NULL,
-              title       VARCHAR NOT NULL,
-              data        VARCHAR NOT NULL,
-              macro       VARCHAR NOT NULL,
-              created_at  TIMESTAMP,
-              updated_at  TIMESTAMP
-            );
-            CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);
-            -- v2: 画像の履歴 (PNG)
-            ALTER TABLE items ADD COLUMN IF NOT EXISTS image BLOB;
-            """);
+        Exec(con, "CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);");
+        if (HasColumn(con, "items", "kind"))
+        {
+            MigrateFromV2(con);
+        }
+        Exec(con, string.Format(System.Globalization.CultureInfo.InvariantCulture, CreateItems, "items"));
         Exec(con, $"INSERT OR REPLACE INTO meta VALUES ('schema_version', '{SchemaVersion}');");
     }
+
+    private static bool HasColumn(DuckDBConnection con, string table, string column)
+    {
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT count(*) FROM duckdb_columns() WHERE table_name = $t AND column_name = $c";
+        cmd.Parameters.Add(new DuckDBParameter("t", table));
+        cmd.Parameters.Add(new DuckDBParameter("c", column));
+        return Convert.ToInt64(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+    }
+
+    /// <summary>v1/v2 (kind のビットフラグ・icon の数値・macro 列) から v3 に移行する。</summary>
+    private static void MigrateFromV2(DuckDBConnection con)
+    {
+        var iconCase = string.Join(" ", Enum.GetValues<IconKind>().Select(i => $"WHEN {(int)i} THEN '{IconName(i)}'"));
+        using var tx = con.BeginTransaction();
+        Exec(con, "ALTER TABLE items ADD COLUMN IF NOT EXISTS image BLOB;");
+        Exec(con, "DROP TABLE IF EXISTS items_v3;");
+        Exec(con, string.Format(System.Globalization.CultureInfo.InvariantCulture, CreateItems, "items_v3"));
+        Exec(con, $"""
+            INSERT INTO items_v3
+            SELECT id, parent_id, sort_order,
+                   CASE WHEN kind & 8 <> 0 THEN 'history' WHEN kind & 4 <> 0 THEN 'folder'
+                        WHEN kind & 1 <> 0 THEN 'onetime' ELSE 'data' END,
+                   kind & 16 <> 0,
+                   CASE icon {iconCase} ELSE CAST(icon AS VARCHAR) END,
+                   title, data, macro, created_at, updated_at, image
+            FROM items;
+            DROP TABLE items;
+            ALTER TABLE items_v3 RENAME TO items;
+            """);
+        tx.Commit();
+    }
+
+    internal static string TypeName(DataKind k) =>
+        (k & DataKind.History) != 0 ? "history"
+        : (k & DataKind.Folder) != 0 ? "folder"
+        : (k & DataKind.OneTime) != 0 ? "onetime"
+        : "data";
+
+    internal static DataKind KindOf(string type, bool expanded)
+    {
+        var k = type switch
+        {
+            "history" => DataKind.History,
+            "folder" => DataKind.Folder,
+            "onetime" => DataKind.OneTime,
+            _ => DataKind.Lock,
+        };
+        return expanded && (k & DataKind.FolderAll) != 0 ? k | DataKind.FolderOpen : k;
+    }
+
+    internal static string IconName(IconKind i) =>
+        Enum.IsDefined(i) ? i.ToString().ToLowerInvariant() : ((int)i).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    internal static IconKind IconOf(string name) =>
+        Enum.TryParse<IconKind>(name, ignoreCase: true, out var i) ? i : IconKind.Default;
 
     private static void Exec(DuckDBConnection con, string sql)
     {
@@ -77,7 +140,7 @@ public sealed class DuckDbDataStore
         using var con = Open();
         using var cmd = con.CreateCommand();
         cmd.CommandText = """
-            SELECT id, parent_id, kind, icon, title, data, macro, created_at, updated_at, image
+            SELECT id, parent_id, type, expanded, icon, title, data, options, created_at, updated_at, image
             FROM items ORDER BY sort_order
             """;
         using var r = cmd.ExecuteReader();
@@ -86,11 +149,11 @@ public sealed class DuckDbDataStore
         {
             list.Add(new FlatRecord(
                 r.GetInt32(0), r.GetInt32(1),
-                (DataKind)r.GetByte(2), (IconKind)r.GetFieldValue<sbyte>(3),
-                r.GetString(4), r.GetString(5), r.GetString(6),
-                r.IsDBNull(7) ? DateTime.MinValue : r.GetDateTime(7),
+                KindOf(r.GetString(2), r.GetBoolean(3)), IconOf(r.GetString(4)),
+                r.GetString(5), r.GetString(6), r.GetString(7),
                 r.IsDBNull(8) ? DateTime.MinValue : r.GetDateTime(8),
-                r.IsDBNull(9) ? null : ReadBlob(r, 9)));
+                r.IsDBNull(9) ? DateTime.MinValue : r.GetDateTime(9),
+                r.IsDBNull(10) ? null : ReadBlob(r, 10)));
         }
         _saved = Snapshot(list);
         return list;
@@ -189,8 +252,8 @@ public sealed class DuckDbDataStore
         {
             using var cmd = con.CreateCommand();
             cmd.CommandText = """
-                INSERT OR REPLACE INTO items (id, parent_id, sort_order, kind, icon, title, data, macro, created_at, updated_at, image)
-                VALUES ($id, $parent, $order, $kind, $icon, $title, $data, $macro, $created, $updated, $image)
+                INSERT OR REPLACE INTO items (id, parent_id, sort_order, type, expanded, icon, title, data, options, created_at, updated_at, image)
+                VALUES ($id, $parent, $order, $type, $expanded, $icon, $title, $data, $macro, $created, $updated, $image)
                 """;
             foreach (var (x, order) in upserts)
             {
@@ -198,8 +261,9 @@ public sealed class DuckDbDataStore
                 cmd.Parameters.Add(new DuckDBParameter("id", x.Id));
                 cmd.Parameters.Add(new DuckDBParameter("parent", x.ParentId));
                 cmd.Parameters.Add(new DuckDBParameter("order", order));
-                cmd.Parameters.Add(new DuckDBParameter("kind", (byte)x.Kind));
-                cmd.Parameters.Add(new DuckDBParameter("icon", (sbyte)x.Icon));
+                cmd.Parameters.Add(new DuckDBParameter("type", TypeName(x.Kind)));
+                cmd.Parameters.Add(new DuckDBParameter("expanded", (x.Kind & DataKind.FolderOpen) != 0));
+                cmd.Parameters.Add(new DuckDBParameter("icon", IconName(x.Icon)));
                 cmd.Parameters.Add(new DuckDBParameter("title", x.Title ?? ""));
                 cmd.Parameters.Add(new DuckDBParameter("data", x.Data ?? ""));
                 cmd.Parameters.Add(new DuckDBParameter("macro", x.Macro ?? ""));
@@ -228,8 +292,9 @@ public sealed class DuckDbDataStore
                     .AppendValue(x.Id)
                     .AppendValue(x.ParentId)
                     .AppendValue(order++)
-                    .AppendValue((byte)x.Kind)
-                    .AppendValue((sbyte)x.Icon)
+                    .AppendValue(TypeName(x.Kind))
+                    .AppendValue((x.Kind & DataKind.FolderOpen) != 0)
+                    .AppendValue(IconName(x.Icon))
                     .AppendValue(x.Title ?? "")
                     .AppendValue(x.Data ?? "")
                     .AppendValue(x.Macro ?? "")
