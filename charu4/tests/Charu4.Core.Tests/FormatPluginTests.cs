@@ -38,21 +38,12 @@ public sealed class FormatPluginTests : IDisposable
     private static FlatRecord R(int id, int parent, DataKind kind, string title, string data, string macro = "", IconKind icon = IconKind.Default)
         => new(id, parent, kind, icon, title, data, macro, DateTime.MinValue, DateTime.MinValue);
 
-    /// <summary>リポジトリの charu3/plugin フォルダ (Charu3 の元のソース・サンプル)。</summary>
-    private static string? LegacyPluginDir()
-    {
-        var d = new DirectoryInfo(AppContext.BaseDirectory);
-        while (d is not null)
-        {
-            var cand = Path.Combine(d.FullName, "charu3", "plugin");
-            if (Directory.Exists(Path.Combine(cand, "RW_HotClip")))
-            {
-                return cand;
-            }
-            d = d.Parent;
-        }
-        return null;
-    }
+    /// <summary>HotClip の履歴ファイル (.hch) の実例 (旧データ互換プラグインに同梱されていたサンプルと同じ内容)。</summary>
+    private static readonly byte[] SampleHch = Convert.FromBase64String(
+        "SG90Q2xpcCBDbGlwYm9hcmQgSGlzdG9yeSBEYXRhIEZpbGUNChMUBQAAAGNjYw0KBQQNChMUBAAAAGJiDQoFBA0KExQDAAAAYQ0KBQQNChMUBAAAAGRkZGQFBA0KExQDAAAAY2NjBQQNChMUAgAAAGJiBQQNChMUAQAAAGEFBA0KExQPAAAAI2RlZmluZSBST09UIC0xBQQNChMUBwAAAHN0clRleHQFBA0KExQWAAAACQlzdHJUZXh0ID0gc3RyQnVmZjsNCgUEDQo=");
+
+    /// <summary>ヘッダだけの .hch (改行は LF)。</summary>
+    private static readonly byte[] HeaderOnlyHch = System.Text.Encoding.ASCII.GetBytes("HotClip Clipboard History Data File\n");
 
     private static void AssertValidIds(List<FlatRecord> recs)
     {
@@ -236,9 +227,7 @@ public sealed class FormatPluginTests : IDisposable
     [Fact]
     public void HotClip_ReadSampleHch()
     {
-        var plugin = LegacyPluginDir();
-        Assert.NotNull(plugin);
-        File.Copy(Path.Combine(plugin, "RW_HotClip", "HotClip.hch"), P("HotClip.hch"));
+        File.WriteAllBytes(P("HotClip.hch"), SampleHch);
         File.WriteAllText(P("hotclip.txt"), "");
         var recs = new HotClipFormat().Read(P("hotclip.txt"));
         AssertValidIds(recs);
@@ -256,9 +245,7 @@ public sealed class FormatPluginTests : IDisposable
     [Fact]
     public void HotClip_ReadHeaderOnlyHch()
     {
-        var plugin = LegacyPluginDir();
-        Assert.NotNull(plugin);
-        File.Copy(Path.Combine(plugin, "RW_QTClip", "HotClip.hch"), P("HotClip.hch"));
+        File.WriteAllBytes(P("HotClip.hch"), HeaderOnlyHch);
         File.WriteAllText(P("hotclip.txt"), "");
         var recs = new HotClipFormat().Read(P("hotclip.txt"));
         Assert.Single(recs);
