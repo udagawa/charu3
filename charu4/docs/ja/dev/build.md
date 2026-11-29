@@ -37,7 +37,7 @@ dotnet test tests/Charu4.Core.Tests
 | テスト | 対象 |
 |---|---|
 | `DataTreeTests` / `TreeOperationTests` | ツリー操作・履歴フォルダ・階層履歴・検索・移動 |
-| `DuckDbDataStoreTests` | DuckDB 保存/読み込みの往復、エクスポート、画像、旧スキーマの更新 |
+| `DuckDbDataStoreTests` | DuckDB 保存/読み込みの往復、差分保存、エクスポート、画像、旧スキーマの更新 |
 | `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 バイト |
 | `DataImporterTests` | 移行とマージ |
 | `SettingsTests` | cp932 の Charu3.ini 読み込み、UTF-8 保存、アプリ別キー |

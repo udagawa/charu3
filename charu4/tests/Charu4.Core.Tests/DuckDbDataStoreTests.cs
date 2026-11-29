@@ -38,6 +38,58 @@ public class DuckDbDataStoreTests : IDisposable
         Assert.Equal(DuckDbDataStore.SchemaVersion.ToString(), store.GetMeta("schema_version"));
     }
 
+    private static FlatRecord Rec(int id, string title, int parent = -1, byte[]? image = null) =>
+        new(id, parent, DataKind.Lock, image is null ? IconKind.Default : IconKind.Image, title, title, "", T(1), T(1), image);
+
+    private void AssertStored(string path, List<FlatRecord> expected)
+    {
+        var actual = new DuckDbDataStore(path).LoadRecords();
+        Assert.Equal(expected.Select(x => x.Id), actual.Select(x => x.Id));
+        for (int i = 0; i < expected.Count; i++)
+        {
+            Assert.True(DuckDbDataStore.SameContent(expected[i], actual[i]), $"id {expected[i].Id}");
+        }
+    }
+
+    [Fact]
+    public void DiffSave_DeleteUpdateReorderInsert()
+    {
+        var path = Path.Combine(_dir, "diff.duckdb");
+        var store = new DuckDbDataStore(path);
+        var v1 = new List<FlatRecord> { Rec(1, "a"), Rec(2, "b"), Rec(3, "c", image: new byte[] { 1, 2 }), Rec(4, "d"), Rec(5, "e", 4) };
+        store.SaveRecords(v1);
+        AssertStored(path, v1);
+
+        // 先頭に追加 (並びがずれる)、削除、タイトル変更、画像変更、親の変更
+        var v2 = new List<FlatRecord>
+        {
+            Rec(6, "new", image: new byte[] { 9 }), Rec(1, "a"), Rec(3, "c", image: new byte[] { 1, 3 }),
+            Rec(4, "d2"), Rec(5, "e", 1),
+        };
+        store.SaveRecords(v2);
+        AssertStored(path, v2);
+
+        // 読み込んだ直後からも差分保存できる
+        var store2 = new DuckDbDataStore(path);
+        store2.LoadRecords();
+        var v3 = new List<FlatRecord> { Rec(1, "a"), Rec(6, "new", image: new byte[] { 9 }), Rec(4, "d2") };
+        store2.SaveRecords(v3);
+        AssertStored(path, v3);
+    }
+
+    [Fact]
+    public void DiffSave_NoChange_DoesNotWrite()
+    {
+        var path = Path.Combine(_dir, "nochange.duckdb");
+        var store = new DuckDbDataStore(path);
+        var v1 = new List<FlatRecord> { Rec(1, "a"), Rec(2, "b") };
+        store.SaveRecords(v1);
+        var savedAt = store.GetMeta("saved_at");
+        Thread.Sleep(20);
+        store.SaveRecords(new List<FlatRecord> { Rec(1, "a"), Rec(2, "b") });
+        Assert.Equal(savedAt, store.GetMeta("saved_at"));
+    }
+
     [Fact]
     public void Export_WritesSubtreeAsRoot()
     {
