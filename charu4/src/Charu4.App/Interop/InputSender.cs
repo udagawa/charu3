@@ -163,6 +163,42 @@ internal static class InputSender
         Send(list);
     }
 
+    /// <summary>割り当てのない仮想キー (AutoHotkey の MenuMaskKey と同じ vkE8)。</summary>
+    private const int VK_MASK = 0xE8;
+
+    /// <summary>
+    /// Alt / Win が押されていたら、割り当てのないキーを 1 回押して離す。
+    /// Alt (Win) を単独で押して離したとみなされず、前面のアプリのメニュー (スタートメニュー) が開かなくなる。
+    /// </summary>
+    public static void MaskMenuKey()
+    {
+        if (Native.IsKeyDown(Native.VK_MENU) || Native.IsKeyDown(Native.VK_LWIN) || Native.IsKeyDown(Native.VK_RWIN))
+        {
+            Send([Key(VK_MASK, false, false), Key(VK_MASK, true, false)]);
+        }
+    }
+
+    /// <summary>
+    /// SetForegroundWindow の制限を外すため Alt を押して離す。間に割り当てのないキーを挟み、
+    /// 前面のアプリがメニューを開かないようにする。Alt を押したままなら押した状態に戻す。
+    /// </summary>
+    public static void TapAltMasked()
+    {
+        bool held = Native.IsKeyDown(Native.VK_MENU);
+        var list = new List<Native.INPUT>
+        {
+            Key(Native.VK_MENU, false, false),
+            Key(VK_MASK, false, false),
+            Key(VK_MASK, true, false),
+            Key(Native.VK_MENU, true, false),
+        };
+        if (held)
+        {
+            list.Add(Key(Native.VK_MENU, false, false));
+        }
+        Send(list);
+    }
+
     /// <summary>修飾キー・Enter・指定キーが離されるまで待つ (最大 timeoutMs)。</summary>
     public static void WaitKeysReleased(int extraVk = 0, int timeoutMs = 3000)
     {

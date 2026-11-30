@@ -73,10 +73,11 @@ internal sealed class FocusInfo
             Native.BringWindowToTop(hWnd);
             if (!Native.SetForegroundWindow(hWnd))
             {
-                // Alt を押して離すと SetForegroundWindow の制限が解除される
-                Native.keybd_event(Native.VK_MENU, 0, Native.KEYEVENTF_EXTENDEDKEY, 0);
-                Native.keybd_event(Native.VK_MENU, 0, Native.KEYEVENTF_EXTENDEDKEY | Native.KEYEVENTF_KEYUP, 0);
-                Native.SetForegroundWindow(hWnd);
+                // Alt を押して離すと SetForegroundWindow の制限が解除される。
+                // Alt だけだと前面のアプリがメニューを開き、ポップアップがすぐ閉じる (HK-01/02) ので、間に別のキーを挟む
+                InputSender.TapAltMasked();
+                bool ok = Native.SetForegroundWindow(hWnd);
+                Log.Info($"ForceForeground: Alt で再試行 {(ok ? "成功" : "失敗")}");
             }
         }
         finally
