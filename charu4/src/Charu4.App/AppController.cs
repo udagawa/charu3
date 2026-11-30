@@ -32,7 +32,19 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 {
     public const string AppName = "Charu4";
     public const string ManualUrl = "https://udagawa.github.io/charu3/";
-    public static string Version => typeof(AppController).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    /// <summary>版 + ビルドしたコミット (例 <c>1.0.0+a558116</c>、未コミットの変更ありは <c>1.0.0+a558116-dirty</c>)。</summary>
+    public static string Version
+    {
+        get
+        {
+            var asm = typeof(AppController).Assembly;
+            var ver = asm.GetName().Version?.ToString(3) ?? "0.0.0";
+            var commit = asm.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .OfType<System.Reflection.AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "Commit")?.Value;
+            return string.IsNullOrEmpty(commit) ? ver : $"{ver}+{commit}";
+        }
+    }
 
     private const nuint TimerActive = 606, TimerSave = 608;
 

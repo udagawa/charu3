@@ -30,4 +30,25 @@
     <ProjectReference Include="..\Charu4.Core\Charu4.Core.csproj" />
     <ProjectReference Include="..\Charu4.Scripting\Charu4.Scripting.csproj" />
   </ItemGroup>
+
+  <!-- ビルドしたコミットを AssemblyMetadata("Commit") に埋め込む (例 a558116、未コミットの変更があれば a558116-dirty)。
+       git が無い・リポジトリ外なら埋め込まない -->
+  <Target Name="Charu4CommitInfo" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_Charu4Commit" />
+      <Output TaskParameter="ExitCode" PropertyName="_Charu4CommitExit" />
+    </Exec>
+    <Exec Command="git status --porcelain --untracked-files=no" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" WorkingDirectory="$(MSBuildProjectDirectory)" Condition="'$(_Charu4CommitExit)' == '0'">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_Charu4Dirty" />
+    </Exec>
+    <PropertyGroup Condition="'$(_Charu4CommitExit)' == '0'">
+      <_Charu4Commit Condition="'$(_Charu4Dirty)' != ''">$(_Charu4Commit)-dirty</_Charu4Commit>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_Charu4CommitExit)' == '0'">
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>Commit</_Parameter1>
+        <_Parameter2>$(_Charu4Commit)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
 </Project>
