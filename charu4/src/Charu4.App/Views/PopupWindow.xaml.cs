@@ -127,9 +127,11 @@ public sealed partial class PopupWindow : Window
         Rebuild(select);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, Math.Max(w, 120), Math.Max(h, 80)));
         _visible = true;
+        Log.Info($"Popup: 表示 前面={Native.GetClassName(Native.GetForegroundWindow())} SelectId={Settings.SelectId} 選択予定={select?.Id} 実際={Selected?.Item.Id}");
         AppWindow.Show(true);
         Activate();
         FocusInfo.ForceForeground(Hwnd);
+        Log.Info($"Popup: 表示後 前面が自分={Native.GetForegroundWindow() == Hwnd}");
         FocusSelected();
     }
 
@@ -186,6 +188,7 @@ public sealed partial class PopupWindow : Window
         {
             Settings.SelectId = selected.Item.Id;
         }
+        Log.Info($"Popup: 閉じる ok={ok} 選択={selected?.Item.Id}");
         SetCheckMode(false);
         ResetFilter();
         if (filtered)
@@ -199,6 +202,7 @@ public sealed partial class PopupWindow : Window
 
     private void PopupWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
+        Log.Info($"Popup: Activated {args.WindowActivationState} visible={_visible} alt={Native.IsKeyDown(Native.VK_MENU)}");
         if (args.WindowActivationState == WindowActivationState.Deactivated && _visible && !_modal && !_menuOpen)
         {
             // 表示直後に、前面のまま Deactivated が来ることがある (HK-01: 一瞬出て消える)。
