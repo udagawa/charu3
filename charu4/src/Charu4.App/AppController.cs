@@ -934,9 +934,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         Phase = Phase.Lock;
         bool isPaste = !Native.IsKeyDown(Native.VK_SHIFT);
+        Log.Info("OnPopupClosed: 開始");
         try
         {
             InputSender.WaitKeysReleased();
+            Log.Info("OnPopupClosed: キー解放待ち終了");
             if (result.Ok && (result.Checked.Count > 0 || result.Selected is not null))
             {
                 var clip = _clip.GetText();
@@ -977,8 +979,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 Settings.SelectId = _selectBackup.Id;
                 _selectBackup = null;
             }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             SaveData();
             Settings.SaveEnv();
+            Log.Info($"OnPopupClosed: 保存 {sw.ElapsedMilliseconds}ms");
         }
         catch (Exception ex)
         {
