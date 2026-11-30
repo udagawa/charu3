@@ -402,6 +402,20 @@ internal static class Native
         return sb.ToString();
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")]
+    private static extern int GetClassNameNative(nint hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    public static string GetClassName(nint hWnd)
+    {
+        if (hWnd == 0)
+        {
+            return "";
+        }
+        var sb = new StringBuilder(256);
+        GetClassNameNative(hWnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
     public static bool IsKeyDown(int vk)
     {
         return GetAsyncKeyState(vk) < 0;

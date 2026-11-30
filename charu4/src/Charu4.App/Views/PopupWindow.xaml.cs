@@ -121,6 +121,7 @@ public sealed partial class PopupWindow : Window
         }
         select ??= DataTree.Roots.FirstOrDefault();
 
+        _altDown = false;
         SetCheckMode(false);
         ResetFilter();
         Rebuild(select);
@@ -199,7 +200,23 @@ public sealed partial class PopupWindow : Window
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated && _visible && !_modal && !_menuOpen)
         {
-            Close(false);
+            // 表示直後に、前面のまま Deactivated が来ることがある (HK-01: 一瞬出て消える)。
+            // 少し後に本当に前面が他のウィンドウへ移っているときだけ閉じる
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!_visible || _modal || _menuOpen)
+                {
+                    return;
+                }
+                var fg = Native.GetForegroundWindow();
+                if (fg == Hwnd)
+                {
+                    Log.Info("Popup: Deactivated だが前面のままなので閉じない");
+                    return;
+                }
+                Log.Info($"Popup: 非アクティブになったので閉じる (前面のクラス: {Native.GetClassName(fg)})");
+                Close(false);
+            });
         }
     }
 
