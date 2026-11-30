@@ -297,18 +297,47 @@ public sealed partial class PopupWindow : Window
 
     private void FocusSelected()
     {
+        FocusSelected(0);
+    }
+
+    /// <summary>
+    /// 選択項目にキーボードフォーカスを移す。フォルダの中の項目は、表示直後や展開直後にはまだコンテナが
+    /// できていないことがあるので、レイアウトを更新して何回か取り直す (POP-07: ツリーにフォーカスすると
+    /// 先頭の項目が選ばれたように見えてしまう)。
+    /// </summary>
+    private void FocusSelected(int attempt)
+    {
+        const int MaxAttempts = 10;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             var vm = Selected;
-            if (vm is not null && Tree.ContainerFromItem(vm) is TreeViewItem tvi)
+            if (vm is null || !_visible)
+            {
+                Tree.Focus(FocusState.Keyboard);
+                return;
+            }
+            if (Tree.ContainerFromItem(vm) is not TreeViewItem tvi)
+            {
+                Tree.UpdateLayout();
+                tvi = (Tree.ContainerFromItem(vm) as TreeViewItem)!;
+            }
+            if (tvi is not null)
             {
                 tvi.StartBringIntoView();
                 tvi.Focus(FocusState.Keyboard);
+                if (attempt > 0)
+                {
+                    Log.Info($"Popup: FocusSelected {attempt + 1} 回目で項目へ");
+                }
+                return;
             }
-            else
+            if (attempt + 1 < MaxAttempts)
             {
-                Tree.Focus(FocusState.Keyboard);
+                FocusSelected(attempt + 1);
+                return;
             }
+            Log.Info($"Popup: FocusSelected コンテナが見つからない id={vm.Item.Id}");
+            Tree.Focus(FocusState.Keyboard);
         });
     }
 
