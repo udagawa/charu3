@@ -48,7 +48,8 @@
                         AllowDrop="{x:Bind IsFolder}"
                         MinHeight="24"
                         Padding="0"
-                        ToolTipService.ToolTip="{x:Bind ToolTip, Mode=OneWay}"
+                        PointerEntered="Item_PointerEntered"
+                        PointerExited="Item_PointerExited"
                         DoubleTapped="Item_DoubleTapped">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <CheckBox

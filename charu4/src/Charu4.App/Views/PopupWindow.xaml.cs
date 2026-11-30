@@ -176,6 +176,7 @@ public sealed partial class PopupWindow : Window
             return;
         }
         _visible = false;
+        HideToolTip();
         bool filtered = _filter.Length > 0;
         var selected = enter ?? Selected;
         var checkedItems = _checkMode
@@ -237,6 +238,7 @@ public sealed partial class PopupWindow : Window
 
     private void Rebuild(DataItem? select)
     {
+        HideToolTip();
         _map.Clear();
         _nodes.Clear();
         bool filtering = _filter.Length > 0;
@@ -405,6 +407,69 @@ public sealed partial class PopupWindow : Window
         }
     }
 
+    // =====================================================================
+    // ツールチップ
+    // WinUI の ToolTipService はキーボードでフォーカスが移っただけで開くため使わない。
+    // Charu3 と同じく、マウスを乗せて ToolTipDelay ms 経ったときだけ開く
+    // =====================================================================
+
+    private DispatcherQueueTimer? _tipTimer;
+    private TreeViewItem? _tipTarget;
+    private ToolTip? _tip;
+
+    private void Item_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        HideToolTip();
+        if (sender is not TreeViewItem tvi || _modal || _menuOpen)
+        {
+            return;
+        }
+        _tipTarget = tvi;
+        _tipTimer ??= CreateTipTimer();
+        _tipTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(Settings.ToolTipDelay, 0));
+        _tipTimer.Start();
+    }
+
+    private void Item_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, _tipTarget))
+        {
+            HideToolTip();
+        }
+    }
+
+    private DispatcherQueueTimer CreateTipTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            if (!_visible || _modal || _menuOpen || _tipTarget?.DataContext is not NodeViewModel vm || vm.ToolTip is not { } content)
+            {
+                return;
+            }
+            _tip = new ToolTip { Content = content };
+            ToolTipService.SetToolTip(_tipTarget, _tip);
+            _tip.IsOpen = true;
+        };
+        return timer;
+    }
+
+    private void HideToolTip()
+    {
+        _tipTimer?.Stop();
+        if (_tip is not null)
+        {
+            _tip.IsOpen = false;
+            _tip = null;
+        }
+        if (_tipTarget is not null)
+        {
+            ToolTipService.SetToolTip(_tipTarget, null);
+            _tipTarget = null;
+        }
+    }
+
     /// <summary>アイコンをクリックしたらワンタイム項目をロック (旧 OnClickMyTree)。</summary>
     private void Icon_Tapped(object sender, TappedRoutedEventArgs e)
     {
@@ -431,6 +496,7 @@ public sealed partial class PopupWindow : Window
         {
             return;
         }
+        HideToolTip();
         _altDown = e.Key == VirtualKey.Menu;
         bool shift = Down(VirtualKey.Shift), ctrl = Down(VirtualKey.Control);
         var cur = Selected;
@@ -681,6 +747,7 @@ public sealed partial class PopupWindow : Window
 
     private void Tree_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
+        HideToolTip();
         if (_modal)
         {
             return;
