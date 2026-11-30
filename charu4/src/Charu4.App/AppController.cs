@@ -316,6 +316,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     {
         try
         {
+            // Alt+X などの Alt を離したとき、前面のアプリがメニューを開かないようにする
+            InputSender.MaskMenuKey();
             switch (id)
             {
                 case HotKeyManager.Popup:
