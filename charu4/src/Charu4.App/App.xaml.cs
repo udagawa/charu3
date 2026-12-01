@@ -1,4 +1,4 @@
-using Microsoft.UI.Xaml;
+using System.Windows;
 
 namespace Charu4;
 
@@ -9,17 +9,16 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        // ウィンドウが無くても常駐し続ける
-        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
-        UnhandledException += (_, e) =>
+        DispatcherUnhandledException += (_, e) =>
         {
             Log.Error("UnhandledException", e.Exception);
             e.Handled = true;
         };
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override void OnStartup(StartupEventArgs e)
     {
+        base.OnStartup(e);
         try
         {
             _controller = new AppController();
@@ -29,7 +28,7 @@ public partial class App : Application
         {
             Log.Error("Start", ex);
             Interop.Win32Dialogs.Error($"起動に失敗しました。\n{ex.Message}");
-            Exit();
+            Shutdown();
         }
     }
 }

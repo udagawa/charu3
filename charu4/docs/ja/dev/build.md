@@ -25,7 +25,7 @@ WSL と Windows で同じソースツリーを交互にビルドしても干渉�
 
 ### 配布
 
-Windows App SDK は自己完結 (`WindowsAppSDKSelfContained=true`)、.NET は framework-dependent です。
+UI は WPF (.NET に含まれる) なので、追加のランタイムは不要です。.NET は framework-dependent です。
 出力フォルダ一式をコピーすれば動きます (.NET 10 デスクトップ ランタイムが必要)。
 
 ## テスト
@@ -54,7 +54,7 @@ dotnet test tests/Charu4.Core.Tests
 
 ### App (Win32 Interop) のテスト
 
-`tests/Charu4.App.Tests` は Windows 専用です。WinUI のアプリ本体は参照できないので、`src/Charu4.App/Interop` のソースをリンクしてテストします。
+`tests/Charu4.App.Tests` は Windows 専用です。アプリ本体 (exe) は参照せず、`src/Charu4.App/Interop` のソースをリンクしてテストします。
 実際の Win32 EDIT コントロール・クリップボード・ホットキーを使います。
 
 ```powershell
@@ -74,7 +74,7 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # キー送信�
 - キー送信を使うテストは、手元のデスクトップを勝手に操作しないよう `CHARU4_UI_TESTS=1` のときだけ実行します。
   GitHub Actions (`.github/workflows/charu4-test.yml`) では windows-latest で全部実行し、スキップせず失敗にします
 
-`AppController` (ポップアップ・ストックモードなどの流れ) と WinUI の画面は自動テストがありません。変更したら実機で次を確認してください:
+`AppController` (ポップアップ・ストックモードなどの流れ) と WPF の画面は自動テストがありません。変更したら実機で次を確認してください:
 ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。
 
 ## ドキュメント
@@ -95,7 +95,7 @@ mkdocs build --strict
 
 | ジョブ | 内容 | 結果 |
 |---|---|---|
-| `codeql` | CodeQL で C# を静的解析 (`security-extended`)。WinUI は Linux でビルドできないので、ビルドなしで解析 | Security → Code scanning |
+| `codeql` | CodeQL で C# を静的解析 (`security-extended`)。WPF のアプリは Linux でビルドできないので、ビルドなしで解析 | Security → Code scanning |
 | `dependencies` | `dotnet restore` の NuGetAudit で NuGet パッケージ (間接参照も含む)、`pip-audit` で docs の Python パッケージの既知の脆弱性を照合 | 低以上があれば失敗 |
 | `secrets` | gitleaks でパスワード・トークンなどの書き込みを検出 | 見つかれば失敗 |
 

@@ -1,11 +1,12 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Charu4.Core.Data;
 using Charu4.Core.Settings;
-using Microsoft.UI;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 
 namespace Charu4.Views;
 
@@ -14,15 +15,22 @@ public sealed class PopupVisual
 {
     public FontFamily Font { get; init; } = new("Yu Gothic UI");
     public double FontSize { get; init; } = 13;
-    public Brush Text { get; init; } = new SolidColorBrush(Colors.Black);
-    public Brush Back { get; init; } = new SolidColorBrush(Colors.White);
-    public Brush Border { get; init; } = new SolidColorBrush(Colors.Orange);
-    public Brush OneTime { get; init; } = new SolidColorBrush(Colors.SteelBlue);
-    public Brush Folder { get; init; } = new SolidColorBrush(Colors.Goldenrod);
+    public Brush Text { get; init; } = Brushes.Black;
+    public Brush Back { get; init; } = Brushes.White;
+    public Brush Border { get; init; } = Brushes.Orange;
+    public Brush OneTime { get; init; } = Brushes.SteelBlue;
+    public Brush Folder { get; init; } = Brushes.Goldenrod;
 
-    public static Windows.UI.Color ToColor(int rgb)
+    public static Color ToColor(int rgb)
     {
-        return Windows.UI.Color.FromArgb(255, (byte)((rgb >> 16) & 0xff), (byte)((rgb >> 8) & 0xff), (byte)(rgb & 0xff));
+        return Color.FromRgb((byte)((rgb >> 16) & 0xff), (byte)((rgb >> 8) & 0xff), (byte)(rgb & 0xff));
+    }
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
     }
 
     internal static PopupVisual From(VisualSettings v)
@@ -30,13 +38,22 @@ public sealed class PopupVisual
         return new PopupVisual
         {
             Font = new FontFamily(string.IsNullOrWhiteSpace(v.FontName) ? "Yu Gothic UI" : v.FontName),
-            // 旧設定は 1/10 pt。WinUI は DIP (= 1/96 inch) なので pt * 96/72
+            // 旧設定は 1/10 pt。WPF は DIP (= 1/96 inch) なので pt * 96/72
             FontSize = Math.Clamp(v.FontSize / 10.0 * 96.0 / 72.0, 8, 48),
-            Text = new SolidColorBrush(ToColor(v.TextColor)),
-            Back = new SolidColorBrush(ToColor(v.BackColor)),
-            Border = new SolidColorBrush(ToColor(v.BorderColor)),
+            Text = Frozen(ToColor(v.TextColor)),
+            Back = Frozen(ToColor(v.BackColor)),
+            Border = Frozen(ToColor(v.BorderColor)),
         };
     }
+}
+
+/// <summary>ドラッグ中のドロップ位置 (項目の前・後・フォルダの中)。</summary>
+public enum DropHint
+{
+    None,
+    Before,
+    After,
+    Into,
 }
 
 /// <summary>ツリーの 1 ノード。</summary>
@@ -44,7 +61,9 @@ public sealed class NodeViewModel : INotifyPropertyChanged
 {
     private bool _isExpanded;
     private bool _isChecked;
+    private bool _isSelected;
     private bool _checkMode;
+    private DropHint _dropHint;
 
     internal NodeViewModel(DataItem item, NodeViewModel? parent, PopupVisual visual)
     {
@@ -83,6 +102,34 @@ public sealed class NodeViewModel : INotifyPropertyChanged
                 }
                 Notify();
                 Notify(nameof(Glyph));
+            }
+        }
+    }
+
+    /// <summary>TreeViewItem.IsSelected と双方向バインド (WPF の TreeView は SelectedItem を設定できないため)。</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                Notify();
+            }
+        }
+    }
+
+    /// <summary>ドラッグ中のドロップ位置の表示。</summary>
+    public DropHint DropHint
+    {
+        get => _dropHint;
+        set
+        {
+            if (_dropHint != value)
+            {
+                _dropHint = value;
+                Notify();
             }
         }
     }
@@ -147,7 +194,7 @@ public sealed class NodeViewModel : INotifyPropertyChanged
                 IconKind.Select => "",  // SelectAll
                 IconKind.Clip => "",    // Paste
                 IconKind.Plugin => "",  // Puzzle
-                IconKind.Image => "\uE8B9",  // Photo
+                IconKind.Image => "",   // Photo
                 IconKind.Key => "",     // Keyboard
                 IconKind.CSharp => "",  // Code
                 _ => "",                // Lock
@@ -184,37 +231,32 @@ public sealed class NodeViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>画像項目のツールチップ: 縮小表示 + タイトル・日時。画像の読み込みは表示されたときに行う。</summary>
+    /// <summary>画像項目のツールチップ: 縮小表示 + タイトル・日時。</summary>
     private object ImageToolTip()
     {
-        var panel = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 6 };
-        var image = new Microsoft.UI.Xaml.Controls.Image { MaxWidth = 320, MaxHeight = 320, Stretch = Stretch.Uniform };
-        var png = Item.Image!;
-        image.Loaded += async (_, _) =>
+        var panel = new StackPanel();
+        var image = new Image { MaxWidth = 320, MaxHeight = 320, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 6) };
+        try
         {
-            if (image.Source is not null)
-            {
-                return;
-            }
-            try
-            {
-                var bmp = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
-                using var ms = new MemoryStream(png);
-                await bmp.SetSourceAsync(System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(ms));
-                image.Source = bmp;
-            }
-            catch (Exception)
-            {
-                // 壊れた画像は表示しない
-            }
-        };
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = new MemoryStream(Item.Image!);
+            bmp.EndInit();
+            bmp.Freeze();
+            image.Source = bmp;
+        }
+        catch (Exception)
+        {
+            // 壊れた画像は表示しない
+        }
         panel.Children.Add(image);
         var text = Item.Title;
         if (Item.Created != DateTime.MinValue)
         {
             text += $"\n作成 {Item.Created:yyyy/MM/dd HH:mm:ss}";
         }
-        panel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock { Text = text });
+        panel.Children.Add(new TextBlock { Text = text });
         return panel;
     }
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     App (Win32 Interop) の自動テスト (I19)。Windows 専用。
-    WinUI のアプリ本体は参照できないので、テスト対象の Interop のソースをリンクしてコンパイルする。
+    アプリ本体 (exe) は参照せず、テスト対象の Interop のソースをリンクしてコンパイルする。
     キー送信・フォーカスを使うテストは環境変数 CHARU4_UI_TESTS=1 のときだけ実行する (手元のデスクトップを操作しないため)。
   -->
   <PropertyGroup>

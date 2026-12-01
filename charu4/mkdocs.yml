@@ -1,5 +1,5 @@
 site_name: Charu4
-site_description: Charu4 - clipboard & text snippet tool for Windows (C# + WinUI 3 port of Charu3)
+site_description: Charu4 - clipboard & text snippet tool for Windows (C# + WPF port of Charu3)
 docs_dir: docs
 theme:
   name: material

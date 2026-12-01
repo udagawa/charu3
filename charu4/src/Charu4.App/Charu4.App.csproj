@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Charu4 本体 (WPF)。
+    TFM の windows10.0.19041.0 は ImageCodec (Windows.Graphics.Imaging) の WinRT API を使うため。
+  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -9,22 +13,22 @@
     <ApplicationIcon>Assets\Charu4.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
-    <UseWinUI>true</UseWinUI>
-    <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <EnableMsixTooling>true</EnableMsixTooling>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- 多重起動防止のため Main は Program.cs に書く -->
+    <StartupObject>Charu4.Program</StartupObject>
+    <!-- WPF0001: ThemeMode (Fluent テーマ) は試験的 API 扱い -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- UseWPF では暗黙の using に System.IO が入らない (WPF の System.Windows.Shapes.Path との衝突を避けるため) -->
+    <Using Include="System.IO" />
+  </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\**\*.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\plugin\**\*" CopyToOutputDirectory="PreserveNewest" Link="plugin\%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Charu4.Core\Charu4.Core.csproj" />
