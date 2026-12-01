@@ -7,7 +7,6 @@ using Charu4.Core.Storage;
 using Charu4.Interop;
 using Charu4.Scripting;
 using Charu4.Views;
-using Microsoft.UI.Dispatching;
 
 namespace Charu4;
 
@@ -60,7 +59,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     public string ExeDir { get; } = AppContext.BaseDirectory;
     public string AppDataDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppName);
 
-    private readonly DispatcherQueue _dispatcher;
+    private readonly UiThread _dispatcher;
     private MessageWindow _msg = null!;
     private ClipboardService _clip = null!;
     private HotKeyManager _hotKeys = null!;
@@ -89,7 +88,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     public AppController()
     {
         Current = this;
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
+        _dispatcher = new UiThread();
         Macro = new MacroEngine(this);
         CSharp = new CSharpMacroRunner(this);
         Macro.CSharpRunner = CSharp;
@@ -217,7 +216,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         finally
         {
             Dispose();
-            Microsoft.UI.Xaml.Application.Current.Exit();
+            UiThread.ExitApp();
         }
     }
 
@@ -1050,7 +1049,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     private CancellationTokenSource? _macroCts;
     private volatile bool _ownUiShown;
-    private DispatcherQueueTimer? _busyTimer;
+    private IDisposable? _busyTimer;
 
     /// <summary>時間がかかりうるマクロ (C#・$SHELL・プラグイン) を含むか。含まなければ UI スレッドでそのまま展開する。</summary>
     private static bool NeedsBackground(string data)
@@ -1077,23 +1076,19 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _macroCts = cts;
         _ownUiShown = false;
         var tcs = new TaskCompletionSource<string>();
-        cts.Token.Register(() => _dispatcher.TryEnqueue(() => tcs.TrySetCanceled()));
-        _busyTimer = _dispatcher.CreateTimer();
-        _busyTimer.Interval = TimeSpan.FromMilliseconds(500);
-        _busyTimer.IsRepeating = false;
-        _busyTimer.Tick += (_, _) => SetBusy(true);
-        _busyTimer.Start();
+        cts.Token.Register(() => _dispatcher.Post(() => tcs.TrySetCanceled()));
+        _busyTimer = _dispatcher.StartOnce(TimeSpan.FromMilliseconds(500), () => SetBusy(true));
         var token = cts.Token;
         Task.Run(() =>
         {
             try
             {
                 var r = expand(token);
-                _dispatcher.TryEnqueue(() => tcs.TrySetResult(r));
+                _dispatcher.Post(() => tcs.TrySetResult(r));
             }
             catch (Exception ex)
             {
-                _dispatcher.TryEnqueue(() => tcs.TrySetException(ex));
+                _dispatcher.Post(() => tcs.TrySetException(ex));
             }
         });
         return FinishMacro(tcs.Task, cts);
@@ -1107,7 +1102,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         finally
         {
-            _busyTimer?.Stop();
+            _busyTimer?.Dispose();
             _busyTimer = null;
             SetBusy(false);
             if (ReferenceEquals(_macroCts, cts))
@@ -1519,10 +1514,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     public void Warn(string message)
     {
-        if (!_dispatcher.HasThreadAccess)
+        if (!_dispatcher.HasAccess)
         {
             // マクロは別スレッドで実行されるので UI スレッドに戻して通知する
-            _dispatcher.TryEnqueue(() => Warn(message));
+            _dispatcher.Post(() => Warn(message));
             return;
         }
         // ログには 1 行目だけを書く (2 行目以降はデータ・選択文字列などを含みうるため)

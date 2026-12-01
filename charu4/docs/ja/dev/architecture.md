@@ -6,7 +6,7 @@ Charu4 は Charu3 (MFC) の動作仕様を保ったまま、ロジックを UI �
 
 ```mermaid
 graph LR
-    App["Charu4.App<br/>(WinUI 3, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
+    App["Charu4.App<br/>(WPF, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
     App --> Scripting["Charu4.Scripting<br/>(Roslyn)"]
     Scripting --> Core
     Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
@@ -20,7 +20,7 @@ graph LR
 |---|---|---|
 | `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET |
 | `Charu4.Scripting` | C# マクロ (`<charuCS>`) の実行 | Microsoft.CodeAnalysis.CSharp.Scripting |
-| `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | Windows App SDK 1.8 |
+| `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | WPF (Fluent テーマ) |
 | `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB、`Charu3.ini` → `Charu4.ini` の移行 CLI (`charu4-migrate.exe`)。`.c3d` の読み込み (`C3dReader`)・他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植)・削った機能の置き換えと警告 (`Legacy`) は **本体に入れずここだけ** に置く | Core |
 | `Charu4.Core.Tests` | Core / Scripting / Migrate の単体テスト (Linux でも実行可能) | xUnit |
 | `Charu4.App.Tests` | App の Win32 Interop (クリップボード・キー送信・ホットキー) のテスト (Windows のみ) | xUnit |
@@ -31,7 +31,7 @@ Core が OS に依存しないため、ロジックのテストは WSL/Linux 上
 
 ```mermaid
 graph TB
-    subgraph UI["Views (WinUI 3)"]
+    subgraph UI["Views (WPF)"]
         Popup[PopupWindow]
         Edit[DataEditWindow]
         Settings[SettingsWindow]
@@ -59,7 +59,7 @@ graph TB
 ```
 
 - **AppController** がアプリ全体の状態 (フェーズ・ストックモード・貼り付け先) を持つ唯一の司令塔です
-- **MessageWindow** は非表示の Win32 ウィンドウで、`WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` とトレイ通知を受けて AppController のイベントに変換します。WinUI のメッセージループ上 (UI スレッド) で動きます
+- **MessageWindow** は非表示の Win32 ウィンドウで、`WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` とトレイ通知を受けて AppController のイベントに変換します。WPF のメッセージループ上 (UI スレッド) で動きます
 - 処理は基本的に **UI スレッド** で同期的に行います (Charu3 と同じ)。キー送信後の待ちも `Thread.Sleep` で行うので、貼り付け処理中は UI が止まりますが、ポップアップは閉じた後なので問題になりません。
   時間がかかりうるマクロ (C#・`$SHELL`・`$PLUG-IN`) を含む項目だけは展開を `Task.Run` で別スレッドに出し (`RunMacroAsync`)、結果を UI スレッドに戻して貼り付けます
 
@@ -254,11 +254,14 @@ flowchart LR
 
 これで Charu4 自身や、Charu4 が送った `Ctrl+C` による変更は記録されません。
 
-## ポップアップ (WinUI 3)
+## ポップアップ (WPF)
 
-- `PopupWindow` は起動時に 1 つだけ作り、`AppWindow.Show/Hide` で使い回します。`OverlappedPresenter` で枠のみ・タイトルバー無し・最前面・タスクバー非表示
-- 表示のたびに `DataTree` から `NodeViewModel` のツリーを作り直します (`TreeView.ItemsSource`)。展開状態は `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (`FolderOpen` ビット) で双方向に同期し、保存されます
-- キー操作は `PreviewKeyDown` で横取り (Enter/Space/Tab/F1/F2 など)、絞り込みの開始は `CharacterReceived` (IME・キーボード配列を考慮した文字が得られる)
-- ドラッグ＆ドロップは TreeView 標準の並び替えを使い、`DragItemsCompleted` で ViewModel の移動結果を `DataTree.Insert` に反映。データ項目の `AllowDrop=false` でフォルダ以外への入れ子を防止
-- フォーカスを失ったら閉じる (`Activated` の `Deactivated`)。ダイアログ・メニュー表示中は `_modal` / `_menuOpen` で抑止
-- 閉じるときは `AppWindow.Hide()` の後に `DispatcherQueue` 経由で `AppController.OnPopupClosed` を呼び、ウィンドウが消えてから貼り付け先へフォーカスを戻します
+- `PopupWindow` は起動時に 1 つだけ作り、`Show/Hide` で使い回します。`WindowStyle=None` + `WindowChrome` で枠のみ・タイトルバー無し (枠でサイズ変更可)、`Topmost`、`WS_EX_TOOLWINDOW` でタスクバー・Alt+Tab に出さない
+- 位置・サイズは物理ピクセルで `SetWindowPos` します。DPI の違うモニターへ移るときに WPF がサイズを換算し直すので、移動してからサイズを決めます
+- 表示のたびに `DataTree` から `NodeViewModel` のツリーを作り直します (`TreeView.ItemsSource`)。展開状態は `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (`FolderOpen` ビット) で双方向に同期し、保存されます。
+  WPF の `TreeView` は `SelectedItem` を設定できないので、選択は `NodeViewModel.IsSelected` (⇔ `TreeViewItem.IsSelected`) で行います
+- キー操作は `PreviewKeyDown` で横取り (Enter/Space/Tab/F1/F2 など)、絞り込みの開始は `PreviewTextInput` (IME・キーボード配列を考慮した文字が得られる)
+- ドラッグ＆ドロップは WPF の `TreeView` に並び替えの機能がないので自前で行います。項目の上 1/4・下 1/4 で前後、フォルダの中央でフォルダの先頭に入れ、`DataTree.MoveTo` に反映します。ドロップ位置は `NodeViewModel.DropHint` で線・枠を表示します
+- フォーカスを失ったら閉じる (`Deactivated`)。ダイアログ・メニュー表示中は `_modal` / `_menuOpen` で抑止
+- 閉じるときは `Hide()` の後に `Dispatcher.BeginInvoke` で `AppController.OnPopupClosed` を呼び、ウィンドウが消えてから貼り付け先へフォーカスを戻します
+- ダイアログは Fluent テーマ (`Application.ThemeMode="System"`) で表示します。WinUI にあって WPF にない部品は、プレースホルダー (`Placeholder`、Adorner で描画)・数値入力 (TextBox + 範囲の丸め)・色の選択 (Win32 の `ChooseColor`) で代用しています

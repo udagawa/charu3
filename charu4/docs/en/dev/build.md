@@ -25,7 +25,7 @@ so building the same source tree alternately from WSL and Windows does not inter
 
 ### Distribution
 
-The Windows App SDK is self-contained (`WindowsAppSDKSelfContained=true`); .NET is framework-dependent.
+The UI is WPF (part of .NET), so no extra runtime is needed; .NET is framework-dependent.
 Copying the whole output folder is enough to run it (requires the .NET 10 Desktop Runtime).
 
 ## Tests
@@ -54,7 +54,7 @@ dotnet test tests/Charu4.Core.Tests
 
 ### App (Win32 Interop) tests
 
-`tests/Charu4.App.Tests` is Windows-only. The WinUI app itself cannot be referenced, so it links the sources in `src/Charu4.App/Interop`.
+`tests/Charu4.App.Tests` is Windows-only. It does not reference the app (exe); it links the sources in `src/Charu4.App/Interop`.
 It uses a real Win32 EDIT control, the clipboard and hotkeys.
 
 ```powershell
@@ -74,7 +74,7 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # also tests th
 - Tests that send keys run only with `CHARU4_UI_TESTS=1`, so they never drive your desktop unexpectedly.
   GitHub Actions (`.github/workflows/charu4-test.yml`) runs them all on windows-latest and fails instead of skipping
 
-`AppController` (popup / stock mode flows) and the WinUI screens still have no automated tests. After changes, check on a real machine:
+`AppController` (popup / stock mode flows) and the WPF screens still have no automated tests. After changes, check on a real machine:
 popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
 
 ## Documentation
@@ -95,7 +95,7 @@ Pushing or opening a PR that changes `charu4/` runs `.github/workflows/charu4-se
 
 | Job | What | Result |
 |---|---|---|
-| `codeql` | CodeQL static analysis of C# (`security-extended`). WinUI cannot be built on Linux, so it analyzes without building | Security → Code scanning |
+| `codeql` | CodeQL static analysis of C# (`security-extended`). The WPF app cannot be built on Linux, so it analyzes without building | Security → Code scanning |
 | `dependencies` | NuGetAudit during `dotnet restore` (NuGet, including transitive) and `pip-audit` (docs Python packages) check known vulnerabilities | Fails on low or higher |
 | `secrets` | gitleaks detects passwords, tokens, etc. written in files | Fails if found |
 

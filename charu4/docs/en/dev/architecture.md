@@ -6,7 +6,7 @@ Charu4 reimplements Charu3 (MFC) in C#, keeping its behavior while separating th
 
 ```mermaid
 graph LR
-    App["Charu4.App<br/>(WinUI 3, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
+    App["Charu4.App<br/>(WPF, net10.0-windows)"] --> Core["Charu4.Core<br/>(net10.0)"]
     App --> Scripting["Charu4.Scripting<br/>(Roslyn)"]
     Scripting --> Core
     Migrate["Charu4.Migrate<br/>(charu4-migrate.exe)"] --> Core
@@ -21,7 +21,7 @@ graph LR
 |---|---|---|
 | `Charu4.Core` | Data model, tree operations, DuckDB storage, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
 | `Charu4.Scripting` | Runs C# macros (`<charuCS>`) | Microsoft.CodeAnalysis.CSharp.Scripting |
-| `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | Windows App SDK 1.8 |
+| `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | WPF (Fluent theme) |
 | `Charu4.Migrate` | Migration CLI (`charu4-migrate.exe`): `.c3d` / other tools' formats → DuckDB and `Charu3.ini` → `Charu4.ini`. `C3dReader`, other tools' formats (`Formats/`, ports of the old `RW_*.dll`) and `Legacy` (replacing removed features and warning about them) live **only here, not in the app** | Core |
 | `Charu4.Core.Tests` | Unit tests for Core / Scripting / Migrate (also run on Linux) | xUnit |
 | `Charu4.App.Tests` | Tests for App's Win32 Interop (Windows only; links the `Interop` sources) | xUnit, Core |
@@ -32,7 +32,7 @@ Because Core is OS-independent, the logic tests can be run with just `dotnet tes
 
 ```mermaid
 graph TB
-    subgraph UI["Views (WinUI 3)"]
+    subgraph UI["Views (WPF)"]
         Popup[PopupWindow]
         Edit[DataEditWindow]
         Settings[SettingsWindow]
@@ -60,7 +60,7 @@ graph TB
 ```
 
 - **AppController** is the single controller that holds the application-wide state (phase, stock mode, paste target)
-- **MessageWindow** is a hidden Win32 window that receives `WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` and tray notifications and turns them into AppController events. It runs on the WinUI message loop (the UI thread)
+- **MessageWindow** is a hidden Win32 window that receives `WM_HOTKEY` `WM_CLIPBOARDUPDATE` `WM_TIMER` and tray notifications and turns them into AppController events. It runs on the WPF message loop (the UI thread)
 - Processing runs synchronously on the **UI thread** (as in Charu3). Waits after sending keys also use `Thread.Sleep`, so the UI is blocked while pasting, but this is not a problem because the popup is already closed by then.
   The exception is items with C# macros, `$SHELL` or plug-ins: their macros are expanded on a background thread (`RunMacroAsync`) and pasting resumes on the UI thread
 
@@ -257,11 +257,14 @@ checking the processing phase alone cannot exclude Charu4's own changes. Instead
 
 This way, changes made by Charu4 itself, or by the `Ctrl+C` it sends, are not recorded.
 
-## Popup (WinUI 3)
+## Popup (WPF)
 
-- `PopupWindow` is created once at startup and reused with `AppWindow.Show/Hide`. `OverlappedPresenter` gives it a border only, no title bar, always on top, and no taskbar entry
-- The `NodeViewModel` tree is rebuilt from `DataTree` each time it is shown (`TreeView.ItemsSource`). The expand state is synced both ways between `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (the `FolderOpen` bit) and saved
-- Keys are intercepted in `PreviewKeyDown` (Enter/Space/Tab/F1/F2, etc.); typed characters start the filter via `CharacterReceived` (which gives characters accounting for the IME and keyboard layout)
-- Drag and drop uses the TreeView's built-in reordering; `DragItemsCompleted` applies the ViewModel's move result to `DataTree.Insert`. `AllowDrop=false` on data items prevents nesting under anything but folders
-- Closes when it loses focus (`Deactivated` in `Activated`). Suppressed by `_modal` / `_menuOpen` while a dialog or menu is shown
-- On close, after `AppWindow.Hide()`, `AppController.OnPopupClosed` is called via `DispatcherQueue`, so focus returns to the target after the window is gone
+- `PopupWindow` is created once at startup and reused with `Show/Hide`. `WindowStyle=None` + `WindowChrome` give it a border only and no title bar (resizable by the border); `Topmost`, and `WS_EX_TOOLWINDOW` keeps it out of the taskbar and Alt+Tab
+- Position and size are set in physical pixels with `SetWindowPos`. WPF rescales the size when the window moves to a monitor with a different DPI, so it is moved first and sized after
+- The `NodeViewModel` tree is rebuilt from `DataTree` each time it is shown (`TreeView.ItemsSource`). The expand state is synced both ways between `NodeViewModel.IsExpanded` ⇔ `DataItem.IsOpen` (the `FolderOpen` bit) and saved.
+  WPF's `TreeView` cannot set `SelectedItem`, so selection goes through `NodeViewModel.IsSelected` (⇔ `TreeViewItem.IsSelected`)
+- Keys are intercepted in `PreviewKeyDown` (Enter/Space/Tab/F1/F2, etc.); typed characters start the filter via `PreviewTextInput` (which gives characters accounting for the IME and keyboard layout)
+- WPF's `TreeView` has no reordering, so drag and drop is implemented by hand. The top/bottom quarter of an item drops before/after it, the middle of a folder drops at the top of the folder, and the move is applied with `DataTree.MoveTo`. `NodeViewModel.DropHint` draws the drop line/frame
+- Closes when it loses focus (`Deactivated`). Suppressed by `_modal` / `_menuOpen` while a dialog or menu is shown
+- On close, after `Hide()`, `AppController.OnPopupClosed` is called via `Dispatcher.BeginInvoke`, so focus returns to the target after the window is gone
+- Dialogs use the Fluent theme (`Application.ThemeMode="System"`). Controls that WinUI has but WPF lacks are replaced by a placeholder (`Placeholder`, drawn with an Adorner), a number box (TextBox with range clamping) and a color picker (Win32 `ChooseColor`)

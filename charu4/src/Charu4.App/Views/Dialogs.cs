@@ -8,7 +8,7 @@ internal static class Dialogs
 {
     public static void ShowAbout()
     {
-        Win32Dialogs.Show($"{AppController.AppName} Version {AppController.Version}\n\nCharu3 (c) Keizi の C# + WinUI 3 移植版");
+        Win32Dialogs.Show($"{AppController.AppName} Version {AppController.Version}\n\nCharu3 (c) Keizi の C# + WPF 移植版");
     }
 
     /// <summary>データ追加ダイアログ。anchor の直後 (asChild ならフォルダの先頭) に追加。</summary>

@@ -1,9 +1,9 @@
-# Charu4 移植プラン (C# + WinUI 3)
+# Charu4 移植プラン (C# + WPF)
 
 元: Charu3 7.06.07 (MFC/C++)。既存ソースは残したまま `charu4/` 以下に新規実装する。
 
 ## 方針
-- .NET 10 (C# 14) / Windows App SDK 1.8 (WinUI 3) / unpackaged (WinAppSDK 自己完結、.NET は Windows 側の .NET 10 ランタイムを使用)
+- .NET 10 (C# 14) / WPF (Fluent テーマ) / .NET は Windows 側の .NET 10 デスクトップ ランタイムを使用 (当初は WinUI 3 で作り、2026-12 に WPF へ移行)
 - ロジックは UI 非依存の `Charu4.Core` (net10.0) に分離し、Linux 上でも xUnit でテスト可能にする
 - Win32 依存 (ホットキー・クリップボード監視・キー送出・フォーカス・トレイ) は `Charu4.App` 内の `Interop` 層に集約
 - **データ保存は DuckDB** (`DuckDB.NET.Data.Full`)。既定ファイル `Charu4.duckdb`
@@ -44,7 +44,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 ## スコープ外 (初版)
 - ネイティブ DLL プラグイン (RW_* データ変換, `$PLUG-IN<>` マクロ) … x64 から 32bit DLL を呼べないため。マクロ中は無視
 - Win98 用フック DLL、言語 DLL (c3langu)、C3Simple
-- ビットマップのアイコンスキン・枠描画 (WinUI 標準スタイル + 色設定のみ反映)
+- ビットマップのアイコンスキン・枠描画 (WPF の Fluent テーマ + 色設定のみ反映)
 
 ## TODO
 - [x] 1. ソリューション骨格: `Charu4.slnx`, `Charu4.Core`, `Charu4.App` (WinUI 3), `Charu4.Core.Tests`, `Charu4.Migrate`, `.gitignore`, ビルドスクリプト
