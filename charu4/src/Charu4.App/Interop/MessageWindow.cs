@@ -4,7 +4,7 @@ namespace Charu4.Interop;
 
 /// <summary>
 /// ホットキー・クリップボード更新・タイマー・トレイ通知を受け取る非表示の Win32 ウィンドウ。
-/// UI スレッドで生成すること (WinUI のメッセージループで処理される)。
+/// UI スレッドで生成すること (WPF のメッセージループで処理される)。
 /// </summary>
 internal sealed class MessageWindow : IDisposable
 {

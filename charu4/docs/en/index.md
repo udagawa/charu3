@@ -2,7 +2,7 @@
 
 Charu4 is a resident Windows tool that manages frequently used text (snippets) and your clipboard history in a tree,
 lets you call it up with a single hotkey, and pastes into the app you are working in.
-It is a rewrite in **C# + WinUI 3** of **Charu3** (MFC/C++), which has been developed since 2002.
+It is a rewrite in **C# + WPF** of **Charu3** (MFC/C++), which has been developed since 2002.
 
 !!! note "Ported and developed only by AI"
     Charu4 has been ported and developed only by AI (Claude Code). All code, tests and documentation were written by AI,
@@ -27,7 +27,7 @@ It is a rewrite in **C# + WinUI 3** of **Charu3** (MFC/C++), which has been deve
 
 | | Charu3 | Charu4 |
 |---|---|---|
-| Implementation | MFC / C++ | C# / WinUI 3 (.NET 10) |
+| Implementation | MFC / C++ | C# / WPF (.NET 10) |
 | Data | Proprietary binary (`.c3d`) | DuckDB (`Charu4.duckdb`) |
 | Settings | `Charu3.ini` (Shift_JIS) | `Charu4.ini` (UTF-8, Charu4's own format) |
 | Extensions | DLL plug-ins | C# ports of the bundled plug-ins, C# macros (`<charuCS>`), C# plug-ins (`.csx`) |

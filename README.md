@@ -1,7 +1,7 @@
 # Charu4
 
 キー 1 発で呼び出して定型文を貼り付ける Windows 用の入力支援ソフト **Charu3** (MFC/C++) を、
-**C# + WinUI 3** に移植したものです。元の Charu3 のソースは [`charu3/`](charu3/) にあります ([経緯](#経緯))。
+**C# + WPF** に移植したものです。元の Charu3 のソースは [`charu3/`](charu3/) にあります ([経緯](#経緯))。
 
 > [!NOTE]
 > **Charu4 の移植・開発は AI (Claude Code) のみで行っています。** コード・テスト・ドキュメントはすべて AI が書いたもので、
@@ -26,7 +26,7 @@
 
 | フォルダ | 内容 | 状態 |
 |---|---|---|
-| [`charu4/`](charu4/) | **Charu4**: .NET 10 / C# / WinUI 3 への移植版 | 開発中 (`charu4` ブランチ) |
+| [`charu4/`](charu4/) | **Charu4**: .NET 10 / C# / WPF への移植版 | 開発中 (`charu4` ブランチ) |
 | [`charu3/`](charu3/) | **Charu3**: 元のソース (MFC / C++、Visual C++ 6.0 のプロジェクト `Charu3.dsw`) | 参照用。変更しない |
 | [`.github/`](.github/) | GitHub Actions (Charu4 のテスト・マニュアル公開・セキュリティチェック) | |
 
@@ -34,7 +34,7 @@
 charu4/
   src/Charu4.Core       UI 非依存のロジック (データモデル・DuckDB・設定・マクロ)
   src/Charu4.Scripting  C# マクロ実行 (Roslyn Scripting)
-  src/Charu4.App        WinUI 3 アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
+  src/Charu4.App        WPF アプリ (常駐・ポップアップ・ダイアログ・Win32 Interop)
   src/Charu4.Migrate    Charu3 (.c3d / Charu3.ini) と他ソフト形式の移行 CLI (charu4-migrate.exe。.c3d の読み込みもここ)
   samples/plugins       C# プラグイン (.csx) のサンプル
   samples/Charu4.PluginRunner  .csx をアプリなしで実行・検証する CLI (charu4-plugin-run)
@@ -50,7 +50,7 @@ charu4/
   (本体・プラグイン・ドキュメント `Doc/` `e_doc/`・簡易版 `C3Simple`・言語 DLL `c3langu` など) を取り込みました
 - Charu3 は Visual C++ 6.0 + MFC で書かれており、Shift_JIS・Windows 98 向けのフック DLL・32bit の DLL プラグインなど、
   今の環境ではビルドや保守が難しくなっています
-- そこで機能と操作感を引き継ぎつつ、**C# + WinUI 3 で書き直したのが Charu4** です。主な違いは次のとおりです
+- そこで機能と操作感を引き継ぎつつ、**C# + WPF で書き直したのが Charu4** です。主な違いは次のとおりです
     - データは独自形式 (`.c3d`) から **DuckDB** (`Charu4.duckdb`) に、文字コードはデータ・設定・ソースとも **UTF-8** に
     - DLL プラグインは同梱分を C# に移植し、自作プラグインは C# スクリプト (`.csx`) で書く方式に
     - C# マクロ (`<charuCS>`)、画像の履歴、入力しながらの絞り込みなどを追加
@@ -62,8 +62,6 @@ charu4/
 - Windows 10 1809 以降 / Windows 11 (x64)
 - .NET 10 ランタイム (Windows Desktop)
 - ビルドには .NET 10 SDK
-
-Windows App SDK は自己完結 (`WindowsAppSDKSelfContained`) なので別途インストール不要です。
 
 ## ビルド
 

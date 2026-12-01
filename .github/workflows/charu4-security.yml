@@ -37,7 +37,7 @@ jobs:
       - uses: github/codeql-action/init@v4
         with:
           languages: csharp
-          # WinUI のアプリは Linux でビルドできないので、ビルドせずにソースを解析する
+          # WPF のアプリは Linux でビルドできないので、ビルドせずにソースを解析する
           build-mode: none
           queries: security-extended
           config: |

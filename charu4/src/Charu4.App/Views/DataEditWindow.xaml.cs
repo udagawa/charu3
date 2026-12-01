@@ -1,10 +1,9 @@
+using System.Windows;
+using System.Windows.Controls;
 using Charu4.Core.Data;
 using Charu4.Core.Macro;
 using Charu4.Core.Settings;
 using Charu4.Interop;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using VirtualKey = Windows.System.VirtualKey;
 
 namespace Charu4.Views;
 
@@ -36,15 +35,9 @@ public sealed partial class DataEditWindow : Window
         _done = done;
         InitializeComponent();
         Closed += (_, _) => Finish(null);
-        Root.KeyDown += (_, e) =>
-        {
-            if (e.Key == VirtualKey.Escape)
-            {
-                e.Handled = true;
-                Close();
-            }
-        };
 
+        // 先頭の項目は説明 (選べない)。テンプレートが選ばれたら挿入して先頭に戻す
+        MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = "マクロを挿入", IsEnabled = false });
         foreach (var t in app.Settings.MacroTemplates)
         {
             MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t });
@@ -53,9 +46,7 @@ public sealed partial class DataEditWindow : Window
         foreach (var p in Core.Plugins.PluginRegistry.MacroPlugins)
         {
             var t = new MacroTemplate($"プラグイン: {p.Name}", MacroTemplateTarget.Data, $"<charuMACRO>$PLUG-IN<{p.DllNames[0]},>$PLUG-IN</charuMACRO>");
-            var entry = new ComboBoxItem { Content = t.Name, Tag = t };
-            ToolTipService.SetToolTip(entry, p.Description);
-            MacroTemplateCombo.Items.Add(entry);
+            MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t, ToolTip = p.Description });
         }
         foreach (var dir in app.PluginSearchDirectories().Select(d => Path.Combine(d, "plugins")).Where(Directory.Exists))
         {
@@ -66,6 +57,7 @@ public sealed partial class DataEditWindow : Window
                 MacroTemplateCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t });
             }
         }
+        MacroTemplateCombo.SelectedIndex = 0;
         foreach (var (name, _) in Icons)
         {
             IconCombo.Items.Add(name);
@@ -74,6 +66,7 @@ public sealed partial class DataEditWindow : Window
         IconCombo.SelectionChanged += (_, _) => _iconTouched = true;
 
         bool isFolder = item?.IsFolder == true;
+        Placeholder.Set(TitleBox, "空欄ならテキストから自動生成");
         if (item is null)
         {
             KindCombo.Items.Add("ロック項目");
@@ -91,7 +84,7 @@ public sealed partial class DataEditWindow : Window
             MacroTemplateCombo.IsEnabled = false;
             PasteFileButton.IsEnabled = false;
             ValidateButton.IsEnabled = false;
-            TitleBox.PlaceholderText = "";
+            Placeholder.Set(TitleBox, "");
         }
         else
         {
@@ -107,7 +100,7 @@ public sealed partial class DataEditWindow : Window
                 // 画像の項目 (I7): 本文・アイコン・マクロ挿入は使わない
                 IconCombo.IsEnabled = false;
                 DataBox.IsEnabled = false;
-                DataBox.PlaceholderText = "(画像のため本文は編集できません)";
+                Placeholder.Set(DataBox, "(画像のため本文は編集できません)");
                 MacroTemplateCombo.IsEnabled = false;
                 PasteFileButton.IsEnabled = false;
                 ValidateButton.IsEnabled = false;
@@ -137,17 +130,18 @@ public sealed partial class DataEditWindow : Window
         WindowHelper.ShowDialog(this, item is null ? "データの追加" : isFolder ? "フォルダのプロパティ" : "プロパティ", 680, 600);
         if (isFolder)
         {
-            TitleBox.Focus(FocusState.Programmatic);
+            TitleBox.Focus();
         }
         else
         {
-            DataBox.Focus(FocusState.Programmatic);
+            DataBox.Focus();
         }
     }
 
     private void FillDataMacroTemplates(bool isFolder, bool isHistory)
     {
         DataMacroCombo.Items.Clear();
+        DataMacroCombo.Items.Add(new ComboBoxItem { Content = "拡張マクロを挿入", IsEnabled = false });
         foreach (var t in _app.Settings.DataMacroTemplates)
         {
             bool ok = t.Target switch
@@ -163,6 +157,7 @@ public sealed partial class DataEditWindow : Window
                 DataMacroCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t });
             }
         }
+        DataMacroCombo.SelectedIndex = 0;
     }
 
     private static void InsertAtCaret(TextBox box, string text)
@@ -171,7 +166,7 @@ public sealed partial class DataEditWindow : Window
         int len = box.SelectionLength;
         box.Text = box.Text.Remove(pos, len).Insert(pos, text);
         box.SelectionStart = pos + text.Length;
-        box.Focus(FocusState.Programmatic);
+        box.Focus();
     }
 
     private void MacroTemplateCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -179,7 +174,7 @@ public sealed partial class DataEditWindow : Window
         if (MacroTemplateCombo.SelectedItem is ComboBoxItem { Tag: MacroTemplate t })
         {
             InsertAtCaret(DataBox, t.Text);
-            MacroTemplateCombo.SelectedIndex = -1;
+            MacroTemplateCombo.SelectedIndex = 0;
         }
     }
 
@@ -190,12 +185,12 @@ public sealed partial class DataEditWindow : Window
             var text = MacroBox.Text;
             if (text.Length > 0 && !text.EndsWith('\r') && !text.EndsWith('\n'))
             {
-                text += "\r";
+                text += "\r\n";
             }
             MacroBox.Text = text + t.Text;
             MacroBox.SelectionStart = MacroBox.Text.Length;
-            MacroBox.Focus(FocusState.Programmatic);
-            DataMacroCombo.SelectedIndex = -1;
+            MacroBox.Focus();
+            DataMacroCombo.SelectedIndex = 0;
         }
     }
 
@@ -282,7 +277,7 @@ public sealed partial class DataEditWindow : Window
         if (warnings.Count > 0 && !Win32Dialogs.Confirm(
             "拡張マクロに問題があります。このまま保存しますか?\n\n" + string.Join("\n", warnings), WindowHelper.Hwnd(this)))
         {
-            MacroBox.Focus(FocusState.Programmatic);
+            MacroBox.Focus();
             return;
         }
         var tree = _app.Tree;

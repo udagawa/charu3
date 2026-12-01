@@ -1,12 +1,11 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Charu4.Core.Macro;
 using Charu4.Core.Settings;
 using Charu4.Interop;
-using Microsoft.UI.Input;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
-using VirtualKey = Windows.System.VirtualKey;
 
 namespace Charu4.Views;
 
@@ -37,52 +36,62 @@ internal sealed class SettingsWindow : Window
         _pages["ビジュアル"] = BuildVisual;
         _pages["キー設定"] = BuildKeys;
 
-        var nav = new NavigationView
-        {
-            PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
-            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-            IsSettingsVisible = false,
-            IsPaneToggleButtonVisible = false,
-            OpenPaneLength = 160,
-            Content = _page,
-        };
+        // 左のページ一覧
+        var nav = new ListBox { Width = 170, BorderThickness = new Thickness(0), Margin = new Thickness(8, 8, 0, 8) };
         foreach (var (name, glyph) in new[] { ("一般", ""), ("ポップアップ", ""), ("ストックモード", ""), ("ビジュアル", ""), ("キー設定", "") })
         {
-            nav.MenuItems.Add(new NavigationViewItem { Content = name, Tag = name, Icon = new FontIcon { Glyph = glyph } });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 6, 4, 6) };
+            row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+            row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+            var item = new ListBoxItem { Content = row, Tag = name };
+            System.Windows.Automation.AutomationProperties.SetName(item, name);
+            nav.Items.Add(item);
         }
-        nav.SelectionChanged += (_, e) =>
+        nav.SelectionChanged += (_, _) =>
         {
-            if (e.SelectedItem is NavigationViewItem { Tag: string tag })
+            if (nav.SelectedItem is ListBoxItem { Tag: string tag })
             {
                 ShowPage(tag);
             }
         };
 
-        var ok = new Button { Content = "OK", MinWidth = 90, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var ok = new Button { Content = "OK", MinWidth = 90, IsDefault = true };
+        ok.SetResourceReference(StyleProperty, "AccentButtonStyle");
         ok.Click += (_, _) => Commit();
-        var cancel = new Button { Content = "キャンセル", MinWidth = 90 };
+        var cancel = new Button { Content = "キャンセル", MinWidth = 90, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => Close();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12) };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
 
-        var root = new Grid { Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] };
+        var root = new Grid();
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.Children.Add(nav);
+        Grid.SetColumn(_page, 1);
+        root.Children.Add(_page);
         Grid.SetRow(buttons, 1);
+        Grid.SetColumnSpan(buttons, 2);
         root.Children.Add(buttons);
         Content = root;
 
-        nav.SelectedItem = nav.MenuItems[0];
-        WindowHelper.ShowDialog(this, "Charu4 の設定", 760, 680);
+        nav.SelectedIndex = 0;
+        WindowHelper.ShowDialog(this, "Charu4 の設定", 820, 680);
     }
 
     private void ShowPage(string name)
     {
         if (!_built.TryGetValue(name, out var el))
         {
-            el = new ScrollViewer { Content = _pages[name](), Padding = new Thickness(20, 8, 20, 20) };
+            el = new ScrollViewer
+            {
+                Content = _pages[name](),
+                Padding = new Thickness(20, 8, 20, 20),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            };
             _built[name] = el;
         }
         _page.Content = el;
@@ -111,19 +120,39 @@ internal sealed class SettingsWindow : Window
     // 部品
     // =====================================================================
 
+    private static readonly Thickness ItemGap = new(0, 0, 0, 8);
+
     private static StackPanel Panel()
     {
-        return new StackPanel { Spacing = 8, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        return new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+    }
+
+    private static void AddTo(Panel p, UIElement e)
+    {
+        if (e is FrameworkElement fe && fe.Margin == default)
+        {
+            fe.Margin = ItemGap;
+        }
+        p.Children.Add(e);
     }
 
     private static TextBlock Section(string text)
     {
-        return new TextBlock { Text = text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 12, 0, 0) };
+        return new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 12, 0, 8) };
     }
 
     private static TextBlock Note(string text)
     {
         return new TextBlock { Text = text, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+    }
+
+    /// <summary>見出し付きの入力欄。</summary>
+    private static StackPanel Labeled(string header, FrameworkElement control)
+    {
+        var p = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        p.Children.Add(new TextBlock { Text = header, Margin = new Thickness(0, 0, 0, 4) });
+        p.Children.Add(control);
+        return p;
     }
 
     private CheckBox Check(string text, Func<bool> get, Action<bool> set)
@@ -133,53 +162,75 @@ internal sealed class SettingsWindow : Window
         return c;
     }
 
-    private NumberBox Number(string header, Func<int> get, Action<int> set, int min = 0, int max = 100000, string? suffix = null)
+    /// <summary>整数の入力欄。範囲外は丸め、数値でなければ元の値のまま。</summary>
+    private static TextBox NumberBox(int value, int min, int max, double width)
     {
-        var n = new NumberBox
+        var t = new TextBox { Text = value.ToString(), Width = width, HorizontalAlignment = HorizontalAlignment.Left };
+        InputMethod.SetIsInputMethodEnabled(t, false);
+        t.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(c => char.IsDigit(c) || c == '-');
+        t.LostFocus += (_, _) =>
         {
-            Header = suffix is null ? header : $"{header} ({suffix})",
-            Value = get(),
-            Minimum = min,
-            Maximum = max,
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            Width = 220,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        _apply.Add(() =>
-        {
-            if (!double.IsNaN(n.Value))
+            if (int.TryParse(t.Text, out var v))
             {
-                set((int)n.Value);
+                t.Text = Math.Clamp(v, min, max).ToString();
             }
-        });
-        return n;
+        };
+        return t;
     }
 
-    private ComboBox Combo(string header, string[] items, Func<int> get, Action<int> set)
+    private static bool TryNumber(TextBox t, int min, int max, out int value)
     {
-        var c = new ComboBox { Header = header, MinWidth = 220 };
+        if (int.TryParse(t.Text.Trim(), out var v))
+        {
+            value = Math.Clamp(v, min, max);
+            return true;
+        }
+        value = 0;
+        return false;
+    }
+
+    private StackPanel Number(string header, Func<int> get, Action<int> set, int min = 0, int max = 100000, string? suffix = null)
+    {
+        var n = NumberBox(get(), min, max, 220);
+        _apply.Add(() =>
+        {
+            if (TryNumber(n, min, max, out var v))
+            {
+                set(v);
+            }
+        });
+        return Labeled(suffix is null ? header : $"{header} ({suffix})", n);
+    }
+
+    private StackPanel Combo(string header, string[] items, Func<int> get, Action<int> set)
+    {
+        var c = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var i in items)
         {
             c.Items.Add(i);
         }
         c.SelectedIndex = Math.Clamp(get(), 0, items.Length - 1);
         _apply.Add(() => set(Math.Max(c.SelectedIndex, 0)));
-        return c;
+        return Labeled(header, c);
     }
 
-    private TextBox Text(string header, Func<string> get, Action<string> set, double width = 360)
+    private StackPanel Text(string header, Func<string> get, Action<string> set, double width = 360)
     {
-        var t = new TextBox { Header = header, Text = get(), Width = width, HorizontalAlignment = HorizontalAlignment.Left };
+        var t = new TextBox { Text = get(), Width = width, HorizontalAlignment = HorizontalAlignment.Left };
         _apply.Add(() => set(t.Text));
-        return t;
+        return Labeled(header, t);
     }
 
     private static StackPanel Row(params UIElement[] items)
     {
-        var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        foreach (var i in items)
+        var p = new StackPanel { Orientation = Orientation.Horizontal };
+        for (int i = 0; i < items.Length; i++)
         {
-            p.Children.Add(i);
+            if (i > 0 && items[i] is FrameworkElement fe)
+            {
+                fe.Margin = new Thickness(12, 0, 0, 0);
+            }
+            p.Children.Add(items[i]);
         }
         return p;
     }
@@ -190,64 +241,66 @@ internal sealed class SettingsWindow : Window
         public HotKeyModifiers Mod { get; private set; }
         public uint Vk { get; private set; }
 
-        public HotKeyBox(string header, HotKeyModifiers mod, uint vk)
+        public HotKeyBox(HotKeyModifiers mod, uint vk)
         {
-            Header = header;
+            // 派生クラスには TextBox の暗黙スタイル (Fluent) が当たらないので明示する
+            SetResourceReference(StyleProperty, typeof(TextBox));
             Mod = mod;
             Vk = vk;
             IsReadOnly = true;
+            IsReadOnlyCaretVisible = false;
             Width = 220;
             HorizontalAlignment = HorizontalAlignment.Left;
-            PlaceholderText = "ここでキーを押す";
+            InputMethod.SetIsInputMethodEnabled(this, false);
+            Placeholder.Set(this, "ここでキーを押す");
             Refresh();
             PreviewKeyDown += OnKey;
         }
 
-        private static bool Down(VirtualKey k)
+        private void OnKey(object sender, KeyEventArgs e)
         {
-            return InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        }
-
-        private void OnKey(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
-        {
-            var k = e.Key;
-            if (k is VirtualKey.Tab)
+            var k = e.Key switch
+            {
+                Key.System => e.SystemKey,
+                Key.ImeProcessed => e.ImeProcessedKey,
+                _ => e.Key,
+            };
+            if (k is Key.Tab)
             {
                 return;
             }
             e.Handled = true;
-            if (k is VirtualKey.Back or VirtualKey.Delete && !Down(VirtualKey.Control) && !Down(VirtualKey.Menu))
+            var mods = Keyboard.Modifiers;
+            if (k is Key.Back or Key.Delete && !mods.HasFlag(ModifierKeys.Control) && !mods.HasFlag(ModifierKeys.Alt))
             {
                 Mod = HotKeyModifiers.None;
                 Vk = 0;
                 Refresh();
                 return;
             }
-            if (k is VirtualKey.Shift or VirtualKey.Control or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows
-                or VirtualKey.LeftShift or VirtualKey.RightShift or VirtualKey.LeftControl or VirtualKey.RightControl
-                or VirtualKey.LeftMenu or VirtualKey.RightMenu)
+            if (k is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
             {
                 return;
             }
             var m = HotKeyModifiers.None;
-            if (Down(VirtualKey.Control))
+            if (mods.HasFlag(ModifierKeys.Control))
             {
                 m |= HotKeyModifiers.Control;
             }
-            if (Down(VirtualKey.Shift))
+            if (mods.HasFlag(ModifierKeys.Shift))
             {
                 m |= HotKeyModifiers.Shift;
             }
-            if (Down(VirtualKey.Menu))
+            if (mods.HasFlag(ModifierKeys.Alt))
             {
                 m |= HotKeyModifiers.Alt;
             }
-            if (Down(VirtualKey.LeftWindows) || Down(VirtualKey.RightWindows))
+            if (mods.HasFlag(ModifierKeys.Windows))
             {
                 m |= HotKeyModifiers.Win;
             }
             Mod = m;
-            Vk = (uint)k;
+            Vk = (uint)KeyInterop.VirtualKeyFromKey(k);
             Refresh();
         }
 
@@ -257,12 +310,12 @@ internal sealed class SettingsWindow : Window
         }
     }
 
-    private HotKeyBox HotKey(string header, Func<(HotKeyModifiers, uint)> get, Action<HotKeyModifiers, uint> set)
+    private StackPanel HotKey(string header, Func<(HotKeyModifiers, uint)> get, Action<HotKeyModifiers, uint> set)
     {
         var (m, v) = get();
-        var h = new HotKeyBox(header, m, v);
+        var h = new HotKeyBox(m, v);
         _apply.Add(() => set(h.Mod, h.Vk));
-        return h;
+        return Labeled(header, h);
     }
 
     // =====================================================================
@@ -273,22 +326,22 @@ internal sealed class SettingsWindow : Window
     {
         var e = _s.Etc;
         var p = Panel();
-        p.Children.Add(Section("動作"));
-        p.Children.Add(Check("リストから選んだ文字列をクリップボードにも残す", () => e.ToClipboard, v => e.ToClipboard = v));
-        p.Children.Add(Check("コピーした画像も履歴に記録する", () => e.RecordImage, v => e.RecordImage = v));
-        p.Children.Add(Check("選択文字列を UI Automation で取得する (取得できないときはコピーキー)", () => e.SelectionByUia, v => e.SelectionByUia = v));
-        p.Children.Add(Combo("トレイアイコンをクリックしたとき", new[] { "ポップアップを表示", "ストックモード切り替え" }, () => e.IconClickAction, v => e.IconClickAction = v));
-        p.Children.Add(Check("データを保存しない (テスト用)", () => e.DontSave, v => e.DontSave = v));
+        AddTo(p, Section("動作"));
+        AddTo(p, Check("リストから選んだ文字列をクリップボードにも残す", () => e.ToClipboard, v => e.ToClipboard = v));
+        AddTo(p, Check("コピーした画像も履歴に記録する", () => e.RecordImage, v => e.RecordImage = v));
+        AddTo(p, Check("選択文字列を UI Automation で取得する (取得できないときはコピーキー)", () => e.SelectionByUia, v => e.SelectionByUia = v));
+        AddTo(p, Combo("トレイアイコンをクリックしたとき", new[] { "ポップアップを表示", "ストックモード切り替え" }, () => e.IconClickAction, v => e.IconClickAction = v));
+        AddTo(p, Check("データを保存しない (テスト用)", () => e.DontSave, v => e.DontSave = v));
         var startup = new CheckBox { Content = "Windows の起動時に Charu4 を起動する", IsChecked = IsStartupEnabled() };
         _apply.Add(() => SetStartup(startup.IsChecked == true));
-        p.Children.Add(startup);
+        AddTo(p, startup);
 
-        p.Children.Add(Section("タイマー"));
-        p.Children.Add(Number("ストックモードの貼り付け先監視間隔", () => e.ActiveTime, v => e.ActiveTime = v, 0, 60000, "ms"));
+        AddTo(p, Section("タイマー"));
+        AddTo(p, Number("ストックモードの貼り付け先監視間隔", () => e.ActiveTime, v => e.ActiveTime = v, 0, 60000, "ms"));
 
-        p.Children.Add(Section("データ・ログ"));
-        p.Children.Add(Note($"データファイル: {_s.DataFile}\n設定ファイル: {_s.FilePath}"));
-        p.Children.Add(Check("デバッグログを出力する", () => _s.Debug, v => _s.Debug = v));
+        AddTo(p, Section("データ・ログ"));
+        AddTo(p, Note($"データファイル: {_s.DataFile}\n設定ファイル: {_s.FilePath}"));
+        AddTo(p, Check("デバッグログを出力する", () => _s.Debug, v => _s.Debug = v));
         return p;
     }
 
@@ -296,19 +349,19 @@ internal sealed class SettingsWindow : Window
     {
         var pop = _s.Popup;
         var p = Panel();
-        p.Children.Add(Section("ホットキー"));
-        p.Children.Add(Row(
+        AddTo(p, Section("ホットキー"));
+        AddTo(p, Row(
             HotKey("ポップアップ", () => (pop.PopupKeyMod, pop.PopupKey), (m, v) => { pop.PopupKeyMod = m; pop.PopupKey = v; }),
             HotKey("ストックモード切り替え", () => (pop.FifoKeyMod, pop.FifoKey), (m, v) => { pop.FifoKeyMod = m; pop.FifoKey = v; })));
-        p.Children.Add(Note("入力欄をクリックしてキーを押すと設定されます (Back/Delete で解除)。"));
+        AddTo(p, Note("入力欄をクリックしてキーを押すと設定されます (Back/Delete で解除)。"));
 
-        p.Children.Add(Section("表示位置"));
-        p.Children.Add(Combo("ポップアップの出現位置", new[] { "キャレット位置", "マウスカーソル位置", "画面左上", "画面右上", "画面中央", "画面左下", "画面右下" },
+        AddTo(p, Section("表示位置"));
+        AddTo(p, Combo("ポップアップの出現位置", new[] { "キャレット位置", "マウスカーソル位置", "画面左上", "画面右上", "画面中央", "画面左下", "画面右下" },
             () => (int)pop.Position, v => pop.Position = (PopupPosition)v));
 
-        p.Children.Add(Section("ツリー"));
-        p.Children.Add(Check("選択位置を保持する", () => pop.HoldSelect, v => pop.HoldSelect = v));
-        p.Children.Add(Note("文字を入力すると、その場で絞り込みます (タイトル・本文のあいまい検索)。"));
+        AddTo(p, Section("ツリー"));
+        AddTo(p, Check("選択位置を保持する", () => pop.HoldSelect, v => pop.HoldSelect = v));
+        AddTo(p, Note("文字を入力すると、その場で絞り込みます (タイトル・本文のあいまい検索)。"));
         return p;
     }
 
@@ -316,9 +369,9 @@ internal sealed class SettingsWindow : Window
     {
         var f = _s.Stock;
         var p = Panel();
-        p.Children.Add(Note("ストックモード中はコピーした文字列がワンタイム項目として溜まり、貼り付けキーで順番に貼り付けられます。"));
-        p.Children.Add(Note("先にコピーしたものから順に貼り付け、すべて貼り付けるとストックモードを終了します。"));
-        p.Children.Add(Check("同じ文字列を続けてコピーしたら記録しない", () => f.Duplication, v => f.Duplication = v));
+        AddTo(p, Note("ストックモード中はコピーした文字列がワンタイム項目として溜まり、貼り付けキーで順番に貼り付けられます。"));
+        AddTo(p, Note("先にコピーしたものから順に貼り付け、すべて貼り付けるとストックモードを終了します。"));
+        AddTo(p, Check("同じ文字列を続けてコピーしたら記録しない", () => f.Duplication, v => f.Duplication = v));
         return p;
     }
 
@@ -326,12 +379,13 @@ internal sealed class SettingsWindow : Window
     {
         var v = _s.Visual;
         var p = Panel();
-        p.Children.Add(Section("文字"));
-        var fonts = new ComboBox { Header = "フォント", IsEditable = true, Width = 300, Text = v.FontName };
+        AddTo(p, Section("文字"));
+        var fonts = new ComboBox { IsEditable = true, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var name in new[] { "Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic", "BIZ UDPGothic", "Segoe UI", "Consolas" })
         {
             fonts.Items.Add(name);
         }
+        fonts.Text = v.FontName;
         _apply.Add(() =>
         {
             var t = fonts.Text;
@@ -344,12 +398,12 @@ internal sealed class SettingsWindow : Window
                 v.FontName = t;
             }
         });
-        p.Children.Add(Row(fonts, Number("サイズ", () => v.FontSize / 10, x => v.FontSize = x * 10, 6, 48, "pt")));
+        AddTo(p, Row(Labeled("フォント", fonts), Number("サイズ", () => v.FontSize / 10, x => v.FontSize = x * 10, 6, 48, "pt")));
 
-        p.Children.Add(Section("色"));
-        p.Children.Add(ColorRow("背景色", () => v.BackColor, x => v.BackColor = x));
-        p.Children.Add(ColorRow("文字色", () => v.TextColor, x => v.TextColor = x));
-        p.Children.Add(ColorRow("枠の色", () => v.BorderColor, x => v.BorderColor = x));
+        AddTo(p, Section("色"));
+        AddTo(p, ColorRow("背景色", () => v.BackColor, x => v.BackColor = x));
+        AddTo(p, ColorRow("文字色", () => v.TextColor, x => v.TextColor = x));
+        AddTo(p, ColorRow("枠の色", () => v.BorderColor, x => v.BorderColor = x));
         return p;
     }
 
@@ -359,16 +413,18 @@ internal sealed class SettingsWindow : Window
         var swatch = new Border
         {
             Width = 32, Height = 32, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray),
+            BorderBrush = Brushes.Gray,
             Background = new SolidColorBrush(PopupVisual.ToColor(value)),
         };
-        var picker = new ColorPicker { Color = PopupVisual.ToColor(value), IsAlphaEnabled = false, IsMoreButtonVisible = true };
-        picker.ColorChanged += (_, e) =>
+        var button = new Button { Content = label + "...", MinWidth = 120 };
+        button.Click += (_, _) =>
         {
-            value = (e.NewColor.R << 16) | (e.NewColor.G << 8) | e.NewColor.B;
-            swatch.Background = new SolidColorBrush(e.NewColor);
+            if (ColorDialog.Show(WindowHelper.Hwnd(this), value) is { } c)
+            {
+                value = c;
+                swatch.Background = new SolidColorBrush(PopupVisual.ToColor(value));
+            }
         };
-        var button = new DropDownButton { Content = label, MinWidth = 120, Flyout = new Flyout { Content = picker } };
         _apply.Add(() => set(value));
         var p = Row(swatch, button);
         p.VerticalAlignment = VerticalAlignment.Center;
@@ -382,13 +438,13 @@ internal sealed class SettingsWindow : Window
     {
         var k = _s.Keys;
         var p = Panel();
-        p.Children.Add(Section("標準のコピー・貼り付けキー"));
-        p.Children.Add(KeyEditor(k.Default));
-        p.Children.Add(Number("履歴に記録する最大サイズ", () => k.HistoryLimit, x => k.HistoryLimit = x, -1, 1000000, "KB, -1 で無制限"));
+        AddTo(p, Section("標準のコピー・貼り付けキー"));
+        AddTo(p, KeyEditor(k.Default));
+        AddTo(p, Number("履歴に記録する最大サイズ", () => k.HistoryLimit, x => k.HistoryLimit = x, -1, 1000000, "KB, -1 で無制限"));
 
-        p.Children.Add(Section("アプリごとのキー設定"));
-        p.Children.Add(Note("ウィンドウタイトルが一致したアプリでは、こちらのキー設定で貼り付けます。"));
-        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, Height = 160, BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
+        AddTo(p, Section("アプリごとのキー設定"));
+        AddTo(p, Note("ウィンドウタイトルが一致したアプリでは、こちらのキー設定で貼り付けます。"));
+        var list = new ListBox { Height = 160, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
         var items = k.AppKeys.Select(a => a.Clone()).ToList();
         _apply.Add(() => k.AppKeys = items);
         void Reload(int select)
@@ -413,14 +469,14 @@ internal sealed class SettingsWindow : Window
                 return;
             }
             var a = items[i];
-            var title = new TextBox { Header = "ウィンドウタイトル", Text = a.Title, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-            var match = new ComboBox { Header = "一致方法", MinWidth = 140 };
+            var title = new TextBox { Text = a.Title, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
+            var match = new ComboBox { MinWidth = 140 };
             foreach (var m in MatchItems)
             {
                 match.Items.Add(m);
             }
             match.SelectedIndex = Math.Clamp((int)a.Match, 0, 3);
-            var limit = new NumberBox { Header = "履歴に記録する最大サイズ (KB, -1 で無制限)", Value = a.HistoryLimit, Minimum = -1, Width = 200, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+            var limit = NumberBox(a.HistoryLimit, -1, 1000000, 200);
             var before = _apply.Count;
             var keyEditor = KeyEditor(a.Key);
             // KeyEditor が _apply に登録した処理はこの編集欄専用に移す
@@ -430,13 +486,13 @@ internal sealed class SettingsWindow : Window
             {
                 a.Title = title.Text;
                 a.Match = (TitleMatch)Math.Max(match.SelectedIndex, 0);
-                a.HistoryLimit = double.IsNaN(limit.Value) ? -1 : (int)limit.Value;
+                a.HistoryLimit = TryNumber(limit, -1, 1000000, out var lv) ? lv : -1;
                 foreach (var x in added)
                 {
                     x();
                 }
             });
-            var save = new Button { Content = "この内容で更新" };
+            var save = new Button { Content = "この内容で更新", HorizontalAlignment = HorizontalAlignment.Left };
             save.Click += (_, _) =>
             {
                 foreach (var x in applyEditor)
@@ -445,14 +501,22 @@ internal sealed class SettingsWindow : Window
                 }
                 Reload(i);
             };
-            var panel = new StackPanel { Spacing = 8, Padding = new Thickness(12), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray), CornerRadius = new CornerRadius(4) };
-            panel.Children.Add(Row(title, match));
-            panel.Children.Add(keyEditor);
-            panel.Children.Add(limit);
-            panel.Children.Add(save);
-            editorHost.Content = panel;
+            var panel = new StackPanel();
+            AddTo(panel, Row(Labeled("ウィンドウタイトル", title), Labeled("一致方法", match)));
+            AddTo(panel, keyEditor);
+            AddTo(panel, Labeled("履歴に記録する最大サイズ (KB, -1 で無制限)", limit));
+            AddTo(panel, save);
+            editorHost.Content = new Border
+            {
+                Child = panel,
+                Padding = new Thickness(12),
+                BorderThickness = new Thickness(1),
+                BorderBrush = Brushes.Gray,
+                CornerRadius = new CornerRadius(4),
+            };
         }
         list.SelectionChanged += (_, _) => Edit(list.SelectedIndex);
+        Edit(list.SelectedIndex);
         // OK 時に編集中の内容も反映
         _apply.Insert(0, () =>
         {
@@ -462,13 +526,13 @@ internal sealed class SettingsWindow : Window
             }
         });
 
-        var add = new Button { Content = "追加" };
+        var add = new Button { Content = "追加", MinWidth = 70 };
         add.Click += (_, _) =>
         {
             items.Add(new AppKeySetting { Title = "新しいアプリ", Match = TitleMatch.Include });
             Reload(items.Count - 1);
         };
-        var del = new Button { Content = "削除" };
+        var del = new Button { Content = "削除", MinWidth = 70 };
         del.Click += (_, _) =>
         {
             int i = list.SelectedIndex;
@@ -479,23 +543,23 @@ internal sealed class SettingsWindow : Window
                 Reload(Math.Max(i - 1, 0));
             }
         };
-        p.Children.Add(list);
-        p.Children.Add(Row(add, del));
-        p.Children.Add(editorHost);
+        AddTo(p, list);
+        AddTo(p, Row(add, del));
+        AddTo(p, editorHost);
         return p;
     }
 
-    private UIElement KeyEditor(CopyPasteKey key)
+    private StackPanel KeyEditor(CopyPasteKey key)
     {
-        var p = new StackPanel { Spacing = 8 };
-        p.Children.Add(Combo("送信方法", MethodItems, () => key.Method == KeySendMethod.Message ? 1 : 0, v => key.Method = v == 1 ? KeySendMethod.Message : KeySendMethod.Event));
-        p.Children.Add(Row(
+        var p = new StackPanel();
+        AddTo(p, Combo("送信方法", MethodItems, () => key.Method == KeySendMethod.Message ? 1 : 0, v => key.Method = v == 1 ? KeySendMethod.Message : KeySendMethod.Event));
+        AddTo(p, Row(
             HotKey("コピーキー", () => (key.CopyMod, key.CopyVk), (m, v) => { key.CopyMod = m; key.CopyVk = v; }),
             HotKey("貼り付けキー", () => (key.PasteMod, key.PasteVk), (m, v) => { key.PasteMod = m; key.PasteVk = v; })));
-        p.Children.Add(Row(
+        AddTo(p, Row(
             Number("コピー待ち", () => key.CopyWait, v => key.CopyWait = v, 0, 10000, "ms"),
             Number("貼り付け待ち", () => key.PasteWait, v => key.PasteWait = v, 0, 10000, "ms")));
-        p.Children.Add(Row(
+        AddTo(p, Row(
             Text("コピーメッセージ (16進 msg,wParam,lParam)", () => key.CopyMessage.ToString(), v => key.CopyMessage = WindowsMessage.Parse(v, key.CopyMessage), 260),
             Text("貼り付けメッセージ", () => key.PasteMessage.ToString(), v => key.PasteMessage = WindowsMessage.Parse(v, key.PasteMessage), 260)));
         return p;

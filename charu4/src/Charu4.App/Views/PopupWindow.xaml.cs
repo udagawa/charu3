@@ -1,15 +1,15 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Charu4.Core.Data;
 using Charu4.Interop;
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Input;
-using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
-using VirtualKey = Windows.System.VirtualKey;
 
 namespace Charu4.Views;
 
@@ -26,7 +26,11 @@ public sealed partial class PopupWindow : Window
     private bool _altDown;
     private bool _checkMode;
     private bool _destroying;
+    private bool _settingBounds;
     private DataItem? _copySource;
+
+    /// <summary>選択を指示したがコンテナがまだできていないノード (TreeView.SelectedItem に反映されるまでの間)。</summary>
+    private NodeViewModel? _pendingSelect;
 
     // 絞り込み
     private string _filter = "";
@@ -37,27 +41,17 @@ public sealed partial class PopupWindow : Window
     {
         _app = app;
         InitializeComponent();
-        Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Hwnd = new WindowInteropHelper(this).EnsureHandle();
         Tree.ItemsSource = _nodes;
+        Tree.SelectedItemChanged += (_, _) => _pendingSelect = null;
 
-        var presenter = OverlappedPresenter.Create();
-        presenter.SetBorderAndTitleBar(true, false);
-        presenter.IsAlwaysOnTop = true;
-        presenter.IsMaximizable = false;
-        presenter.IsMinimizable = false;
-        presenter.IsResizable = true;
-        AppWindow.SetPresenter(presenter);
-        AppWindow.IsShownInSwitchers = false;
-        AppWindow.Closing += (_, e) =>
-        {
-            if (!_destroying)
-            {
-                e.Cancel = true;
-                Close(false);
-            }
-        };
-        AppWindow.Changed += AppWindow_Changed;
-        Activated += PopupWindow_Activated;
+        // Alt+Tab・タスクバーに出さない
+        var ex = Native.GetWindowLongPtr(Hwnd, Native.GWL_EXSTYLE);
+        Native.SetWindowLongPtr(Hwnd, Native.GWL_EXSTYLE, (ex | Native.WS_EX_TOOLWINDOW) & ~(nint)Native.WS_EX_APPWINDOW);
+
+        Closing += PopupWindow_Closing;
+        Deactivated += PopupWindow_Deactivated;
+        SizeChanged += PopupWindow_SizeChanged;
 
         ApplyVisual();
     }
@@ -65,7 +59,7 @@ public sealed partial class PopupWindow : Window
     private Core.Settings.Charu4Settings Settings => _app.Settings;
     private DataTree DataTree => _app.Tree;
 
-    private NodeViewModel? Selected => Tree.SelectedItem as NodeViewModel;
+    private NodeViewModel? Selected => Tree.SelectedItem as NodeViewModel ?? _pendingSelect;
 
     // =====================================================================
     // 表示・非表示
@@ -73,6 +67,20 @@ public sealed partial class PopupWindow : Window
 
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(nint hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(nint hWnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hWnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 
     /// <summary>指定位置のモニターの拡大率 (96dpi = 1.0)。</summary>
     internal static double ScaleAt(int x, int y)
@@ -125,19 +133,34 @@ public sealed partial class PopupWindow : Window
         SetCheckMode(false);
         ResetFilter();
         Rebuild(select);
-        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, Math.Max(w, 120), Math.Max(h, 80)));
+        SetBounds(x, y, Math.Max(w, 120), Math.Max(h, 80));
         _visible = true;
-        Log.Info($"Popup: 表示 前面={Native.GetClassName(Native.GetForegroundWindow())} SelectId={Settings.SelectId} 選択予定={select?.Id} 実際={Selected?.Item.Id}");
-        AppWindow.Show(true);
+        Log.Info($"Popup: 表示 前面={Native.GetClassName(Native.GetForegroundWindow())} SelectId={Settings.SelectId} 選択予定={select?.Id}");
+        Show();
         Activate();
         FocusInfo.ForceForeground(Hwnd);
         Log.Info($"Popup: 表示後 前面が自分={Native.GetForegroundWindow() == Hwnd}");
         FocusSelected();
     }
 
+    /// <summary>物理ピクセルで位置・サイズを設定。DPI の違うモニターへ移るときに WPF がサイズを換算し直すので、移動してからサイズを決める。</summary>
+    private void SetBounds(int x, int y, int w, int h)
+    {
+        _settingBounds = true;
+        try
+        {
+            SetWindowPos(Hwnd, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            SetWindowPos(Hwnd, 0, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        finally
+        {
+            _settingBounds = false;
+        }
+    }
+
     internal void CancelPopup()
     {
-        Close(false);
+        ClosePopup(false);
     }
 
     internal void ReloadTree()
@@ -170,8 +193,17 @@ public sealed partial class PopupWindow : Window
         }
     }
 
+    private void PopupWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (!_destroying)
+        {
+            e.Cancel = true;
+            ClosePopup(false);
+        }
+    }
+
     /// <summary>ポップアップを閉じて結果を本体に渡す (旧 enterData / closePopup)。</summary>
-    private void Close(bool ok, NodeViewModel? enter = null)
+    private void ClosePopup(bool ok, NodeViewModel? enter = null)
     {
         if (!_visible)
         {
@@ -195,45 +227,46 @@ public sealed partial class PopupWindow : Window
         {
             Rebuild(selected?.Item); // 次回表示用にツリー表示に戻す
         }
-        AppWindow.Hide();
+        Hide();
         var result = new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>());
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => _app.OnPopupClosed(result));
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _app.OnPopupClosed(result));
     }
 
-    private void PopupWindow_Activated(object sender, WindowActivatedEventArgs args)
+    private void PopupWindow_Deactivated(object? sender, EventArgs e)
     {
-        Log.Info($"Popup: Activated {args.WindowActivationState} visible={_visible} alt={Native.IsKeyDown(Native.VK_MENU)}");
-        if (args.WindowActivationState == WindowActivationState.Deactivated && _visible && !_modal && !_menuOpen)
+        Log.Info($"Popup: Deactivated visible={_visible} alt={Native.IsKeyDown(Native.VK_MENU)}");
+        if (!_visible || _modal || _menuOpen)
         {
-            // 表示直後に、前面のまま Deactivated が来ることがある (HK-01: 一瞬出て消える)。
-            // 少し後に本当に前面が他のウィンドウへ移っているときだけ閉じる
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            return;
+        }
+        // 表示直後に、前面のまま Deactivated が来ることがある (HK-01: 一瞬出て消える)。
+        // 少し後に本当に前面が他のウィンドウへ移っているときだけ閉じる
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!_visible || _modal || _menuOpen)
             {
-                if (!_visible || _modal || _menuOpen)
-                {
-                    return;
-                }
-                var fg = Native.GetForegroundWindow();
-                if (fg == Hwnd)
-                {
-                    Log.Info("Popup: Deactivated だが前面のままなので閉じない");
-                    return;
-                }
-                Log.Info($"Popup: 非アクティブになったので閉じる (前面のクラス: {Native.GetClassName(fg)})");
-                Close(false);
-            });
-        }
+                return;
+            }
+            var fg = Native.GetForegroundWindow();
+            if (fg == Hwnd)
+            {
+                Log.Info("Popup: Deactivated だが前面のままなので閉じない");
+                return;
+            }
+            Log.Info($"Popup: 非アクティブになったので閉じる (前面のクラス: {Native.GetClassName(fg)})");
+            ClosePopup(false);
+        });
     }
 
-    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    private void PopupWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (args.DidSizeChange && _visible)
+        if (!_visible || _settingBounds || !GetWindowRect(Hwnd, out var r))
         {
-            var pos = sender.Position;
-            double scale = ScaleAt(pos.X, pos.Y);
-            Settings.PopupWidth = (int)(sender.Size.Width / scale);
-            Settings.PopupHeight = (int)(sender.Size.Height / scale);
+            return;
         }
+        double scale = ScaleAt(r.Left, r.Top);
+        Settings.PopupWidth = (int)((r.Right - r.Left) / scale);
+        Settings.PopupHeight = (int)((r.Bottom - r.Top) / scale);
     }
 
     // =====================================================================
@@ -245,6 +278,7 @@ public sealed partial class PopupWindow : Window
         HideToolTip();
         _map.Clear();
         _nodes.Clear();
+        _pendingSelect = null;
         bool filtering = _filter.Length > 0;
         var items = filtering ? DataTree.Filter(_filter) : DataTree.Roots.ToList();
         foreach (var it in items)
@@ -252,17 +286,15 @@ public sealed partial class PopupWindow : Window
             _nodes.Add(Build(it, null));
         }
         // 絞り込み中は平らな一覧なので並べ替え・D&D は無効
-        Tree.CanDragItems = !filtering;
-        Tree.CanReorderItems = !filtering;
         Tree.AllowDrop = !filtering;
         FilterEmpty.Visibility = filtering && _nodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (select is not null && _map.TryGetValue(select, out var vm))
         {
-            Tree.SelectedItem = vm;
+            SetSelected(vm);
         }
         else if (_nodes.Count > 0)
         {
-            Tree.SelectedItem = _nodes[0];
+            SetSelected(_nodes[0]);
         }
     }
 
@@ -277,6 +309,22 @@ public sealed partial class PopupWindow : Window
         return vm;
     }
 
+    /// <summary>選択だけを変える (フォーカスは動かさない)。WPF の TreeView は SelectedItem を設定できないのでノードの IsSelected で選ぶ。</summary>
+    private void SetSelected(NodeViewModel vm)
+    {
+        var old = Selected;
+        if (old is not null && !ReferenceEquals(old, vm))
+        {
+            old.IsSelected = false;
+        }
+        _pendingSelect = vm;
+        vm.IsSelected = true;
+        if (ReferenceEquals(Tree.SelectedItem, vm))
+        {
+            _pendingSelect = null;
+        }
+    }
+
     private void Select(NodeViewModel? vm)
     {
         if (vm is null)
@@ -287,7 +335,7 @@ public sealed partial class PopupWindow : Window
         {
             p.IsExpanded = true;
         }
-        Tree.SelectedItem = vm;
+        SetSelected(vm);
         FocusSelected();
     }
 
@@ -299,6 +347,38 @@ public sealed partial class PopupWindow : Window
         }
     }
 
+    /// <summary>ノードのコンテナ (TreeViewItem)。親から順にたどる。まだできていなければ null。</summary>
+    private TreeViewItem? ContainerOf(NodeViewModel? vm)
+    {
+        if (vm is null)
+        {
+            return null;
+        }
+        var path = new Stack<NodeViewModel>();
+        for (var p = vm; p is not null; p = p.Parent)
+        {
+            path.Push(p);
+        }
+        ItemsControl parent = Tree;
+        TreeViewItem? tvi = null;
+        foreach (var n in path)
+        {
+            tvi = parent.ItemContainerGenerator.ContainerFromItem(n) as TreeViewItem;
+            if (tvi is null)
+            {
+                return null;
+            }
+            parent = tvi;
+        }
+        return tvi;
+    }
+
+    /// <summary>項目の 1 行分 (子を含まない見出し部分) の要素。</summary>
+    private static FrameworkElement HeaderOf(TreeViewItem tvi)
+    {
+        return tvi.Template?.FindName("PART_Header", tvi) as FrameworkElement ?? tvi;
+    }
+
     private void FocusSelected()
     {
         FocusSelected(0);
@@ -306,29 +386,29 @@ public sealed partial class PopupWindow : Window
 
     /// <summary>
     /// 選択項目にキーボードフォーカスを移す。フォルダの中の項目は、表示直後や展開直後にはまだコンテナが
-    /// できていないことがあるので、レイアウトを更新して何回か取り直す (POP-07: ツリーにフォーカスすると
-    /// 先頭の項目が選ばれたように見えてしまう)。
+    /// できていないことがあるので、レイアウトを更新して何回か取り直す (POP-07)。
     /// </summary>
     private void FocusSelected(int attempt)
     {
         const int MaxAttempts = 10;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             var vm = Selected;
             if (vm is null || !_visible)
             {
-                Tree.Focus(FocusState.Keyboard);
+                Tree.Focus();
                 return;
             }
-            if (Tree.ContainerFromItem(vm) is not TreeViewItem tvi)
+            var tvi = ContainerOf(vm);
+            if (tvi is null)
             {
                 Tree.UpdateLayout();
-                tvi = (Tree.ContainerFromItem(vm) as TreeViewItem)!;
+                tvi = ContainerOf(vm);
             }
             if (tvi is not null)
             {
-                tvi.StartBringIntoView();
-                tvi.Focus(FocusState.Keyboard);
+                tvi.BringIntoView();
+                tvi.Focus();
                 if (attempt > 0)
                 {
                     Log.Info($"Popup: FocusSelected {attempt + 1} 回目で項目へ");
@@ -341,7 +421,7 @@ public sealed partial class PopupWindow : Window
                 return;
             }
             Log.Info($"Popup: FocusSelected コンテナが見つからない id={vm.Item.Id}");
-            Tree.Focus(FocusState.Keyboard);
+            Tree.Focus();
         });
     }
 
@@ -380,6 +460,41 @@ public sealed partial class PopupWindow : Window
         _app.NotifyTreeEdited();
     }
 
+    /// <summary>イベントの発生元を含む項目のコンテナ。</summary>
+    private static TreeViewItem? ItemFromSource(object? source)
+    {
+        for (var d = source as DependencyObject; d is not null; d = ParentOf(d))
+        {
+            if (d is TreeViewItem tvi)
+            {
+                return tvi;
+            }
+            if (d is TreeView)
+            {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject d)
+    {
+        return d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+    }
+
+    /// <summary>発生元が展開ボタン (▶) の中か。</summary>
+    private static bool IsInToggleButton(object? source)
+    {
+        for (var d = source as DependencyObject; d is not null and not TreeViewItem; d = ParentOf(d))
+        {
+            if (d is ToggleButton)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // =====================================================================
     // 決定・チェック
     // =====================================================================
@@ -388,7 +503,7 @@ public sealed partial class PopupWindow : Window
     {
         if (vm.Item.IsData || (_checkMode && vm.IsChecked))
         {
-            Close(true, vm);
+            ClosePopup(true, vm);
         }
         else
         {
@@ -431,39 +546,43 @@ public sealed partial class PopupWindow : Window
         }
     }
 
-    private void Item_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    private void Tree_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is NodeViewModel vm && vm.Item.IsData)
+        if (e.ChangedButton != MouseButton.Left || IsInToggleButton(e.OriginalSource))
+        {
+            return;
+        }
+        if (ItemFromSource(e.OriginalSource)?.DataContext is NodeViewModel vm && vm.Item.IsData)
         {
             e.Handled = true;
-            Close(true, vm);
+            ClosePopup(true, vm);
         }
     }
 
     // =====================================================================
     // ツールチップ
-    // WinUI の ToolTipService はキーボードでフォーカスが移っただけで開くため使わない。
     // Charu3 と同じく、マウスを乗せて ToolTipDelay ms 経ったときだけ開く
+    // (ToolTipService はキーボードでフォーカスが移っただけでも開くため使わない)
     // =====================================================================
 
-    private DispatcherQueueTimer? _tipTimer;
-    private TreeViewItem? _tipTarget;
+    private DispatcherTimer? _tipTimer;
+    private FrameworkElement? _tipTarget;
     private ToolTip? _tip;
 
-    private void Item_PointerEntered(object sender, PointerRoutedEventArgs e)
+    private void Item_MouseEnter(object sender, MouseEventArgs e)
     {
         HideToolTip();
-        if (sender is not TreeViewItem tvi || _modal || _menuOpen)
+        if (sender is not FrameworkElement fe || _modal || _menuOpen || _dragging)
         {
             return;
         }
-        _tipTarget = tvi;
+        _tipTarget = fe;
         _tipTimer ??= CreateTipTimer();
         _tipTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(Settings.ToolTipDelay, 0));
         _tipTimer.Start();
     }
 
-    private void Item_PointerExited(object sender, PointerRoutedEventArgs e)
+    private void Item_MouseLeave(object sender, MouseEventArgs e)
     {
         if (ReferenceEquals(sender, _tipTarget))
         {
@@ -471,18 +590,22 @@ public sealed partial class PopupWindow : Window
         }
     }
 
-    private DispatcherQueueTimer CreateTipTimer()
+    private DispatcherTimer CreateTipTimer()
     {
-        var timer = DispatcherQueue.CreateTimer();
-        timer.IsRepeating = false;
+        var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher);
         timer.Tick += (_, _) =>
         {
+            timer.Stop();
             if (!_visible || _modal || _menuOpen || _tipTarget?.DataContext is not NodeViewModel vm || vm.ToolTip is not { } content)
             {
                 return;
             }
-            _tip = new ToolTip { Content = content };
-            ToolTipService.SetToolTip(_tipTarget, _tip);
+            _tip = new ToolTip
+            {
+                Content = content is string s ? new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap, MaxWidth = 600 } : content,
+                PlacementTarget = _tipTarget,
+                Placement = PlacementMode.Mouse,
+            };
             _tip.IsOpen = true;
         };
         return timer;
@@ -496,15 +619,11 @@ public sealed partial class PopupWindow : Window
             _tip.IsOpen = false;
             _tip = null;
         }
-        if (_tipTarget is not null)
-        {
-            ToolTipService.SetToolTip(_tipTarget, null);
-            _tipTarget = null;
-        }
+        _tipTarget = null;
     }
 
     /// <summary>アイコンをクリックしたらワンタイム項目をロック (旧 OnClickMyTree)。</summary>
-    private void Icon_Tapped(object sender, TappedRoutedEventArgs e)
+    private void Icon_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is NodeViewModel vm && vm.Item.IsOneTime)
         {
@@ -518,27 +637,33 @@ public sealed partial class PopupWindow : Window
     // キー操作
     // =====================================================================
 
-    private static bool Down(VirtualKey key)
+    private static Key RealKey(KeyEventArgs e)
     {
-        return InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        return e.Key switch
+        {
+            Key.System => e.SystemKey,
+            Key.ImeProcessed => e.ImeProcessedKey,
+            _ => e.Key,
+        };
     }
 
-    private void Tree_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    private void Tree_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (_modal || !_visible)
         {
             return;
         }
         HideToolTip();
-        _altDown = e.Key == VirtualKey.Menu;
-        bool shift = Down(VirtualKey.Shift), ctrl = Down(VirtualKey.Control);
+        var key = RealKey(e);
+        _altDown = key is Key.LeftAlt or Key.RightAlt;
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         var cur = Selected;
         var visible = VisibleNodes(_nodes).ToList();
         int idx = cur is null ? -1 : visible.IndexOf(cur);
 
-        switch (e.Key)
+        switch (key)
         {
-            case VirtualKey.Escape:
+            case Key.Escape:
                 e.Handled = true;
                 if (_filter.Length > 0)
                 {
@@ -546,17 +671,17 @@ public sealed partial class PopupWindow : Window
                 }
                 else
                 {
-                    Close(false);
+                    ClosePopup(false);
                 }
                 return;
-            case VirtualKey.Enter:
+            case Key.Enter:
                 e.Handled = true;
                 if (cur is not null)
                 {
                     Enter(cur);
                 }
                 return;
-            case VirtualKey.Space:
+            case Key.Space:
                 e.Handled = true;
                 if (visible.Count == 0)
                 {
@@ -576,48 +701,52 @@ public sealed partial class PopupWindow : Window
                     Select(visible[idx < 0 || idx + 1 >= visible.Count ? 0 : idx + 1]);
                 }
                 return;
-            case VirtualKey.Tab:
+            case Key.Tab:
                 e.Handled = true;
                 ToggleCheck(cur);
                 return;
-            case VirtualKey.Delete:
+            case Key.Delete:
                 e.Handled = true;
                 DeleteSelected();
                 return;
-            case VirtualKey.Z when ctrl:
+            case Key.Z when ctrl:
                 e.Handled = true;
                 UndoDelete();
                 return;
-            case VirtualKey.F1:
+            case Key.F1:
                 e.Handled = true;
                 ShowInfo(cur);
                 return;
-            case VirtualKey.F2:
+            case Key.F2:
                 e.Handled = true;
                 Rename(cur);
                 return;
-            case VirtualKey.Application:
+            case Key.Apps:
                 e.Handled = true;
-                ShowMenu(cur, null);
+                ShowMenu(cur, false);
                 return;
-            case VirtualKey.Up:
-            case VirtualKey.Down:
+            case Key.F10 when shift:
+                e.Handled = true;
+                ShowMenu(cur, false);
+                return;
+            case Key.Up:
+            case Key.Down:
                 if (shift && cur is not null)
                 {
                     // Shift+↑↓: 次の (子を持つ) フォルダへ
-                    int step = e.Key == VirtualKey.Down ? 1 : -1;
+                    e.Handled = true;
+                    int step = key == Key.Down ? 1 : -1;
                     for (int i = idx + step; i >= 0 && i < visible.Count; i += step)
                     {
                         if (visible[i].Children.Count > 0)
                         {
-                            e.Handled = true;
                             Select(visible[i]);
                             break;
                         }
                     }
                 }
                 return;
-            case VirtualKey.Left:
+            case Key.Left:
                 if (shift && cur is not null)
                 {
                     e.Handled = true;
@@ -632,26 +761,32 @@ public sealed partial class PopupWindow : Window
         }
     }
 
-    private void Tree_KeyUp(object sender, KeyRoutedEventArgs e)
+    private void Tree_PreviewKeyUp(object sender, KeyEventArgs e)
     {
         // Alt 単独押しでメニュー (旧 WM_SYSKEYUP)
-        if (e.Key == VirtualKey.Menu && _altDown && _visible && !_modal)
+        var key = RealKey(e);
+        if (key is Key.LeftAlt or Key.RightAlt)
         {
-            _altDown = false;
-            e.Handled = true;
-            ShowMenu(Selected, null);
+            e.Handled = true; // 既定のメニュー操作 (SC_KEYMENU) をさせない
+            if (_altDown && _visible && !_modal)
+            {
+                _altDown = false;
+                ShowMenu(Selected, false);
+            }
         }
     }
 
     /// <summary>文字を入力したら絞り込みを始める (I8)。</summary>
-    private void Tree_CharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
+    private void Tree_PreviewTextInput(object sender, TextCompositionEventArgs e)
     {
-        if (_modal || !_visible || char.IsControl(args.Character) || args.Character == ' ' || Down(VirtualKey.Control) || Down(VirtualKey.Menu))
+        var text = e.Text;
+        if (_modal || !_visible || text.Length == 0 || text.Any(char.IsControl) || text == " "
+            || Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
         {
             return;
         }
-        args.Handled = true;
-        StartFilter(args.Character.ToString());
+        e.Handled = true;
+        StartFilter(text);
     }
 
     // =====================================================================
@@ -661,10 +796,10 @@ public sealed partial class PopupWindow : Window
     /// <summary>文字入力で絞り込みを開始。以降の入力は FilterBox (IME 可) が受ける。</summary>
     private void StartFilter(string first)
     {
-        FilterBox.Visibility = Visibility.Visible;
-        FilterBox.Text = FilterBox.Text + first;
+        FilterPanel.Visibility = Visibility.Visible;
+        FilterBox.Text += first;
         FilterBox.SelectionStart = FilterBox.Text.Length;
-        FilterBox.Focus(FocusState.Keyboard);
+        FilterBox.Focus();
     }
 
     /// <summary>絞り込みを解除してツリー表示に戻す (選択中の項目は維持)。</summary>
@@ -681,17 +816,18 @@ public sealed partial class PopupWindow : Window
     {
         _filter = "";
         FilterBox.Text = "";
-        FilterBox.Visibility = Visibility.Collapsed;
+        FilterPanel.Visibility = Visibility.Collapsed;
         FilterEmpty.Visibility = Visibility.Collapsed;
     }
 
     private void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        var text = FilterBox.Text;
+        FilterPlaceholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!_visible)
         {
             return;
         }
-        var text = FilterBox.Text;
         if (text.Length == 0)
         {
             if (_filter.Length == 0)
@@ -709,7 +845,7 @@ public sealed partial class PopupWindow : Window
         Rebuild(null);
     }
 
-    private void FilterBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    private void FilterBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (_modal || !_visible)
         {
@@ -718,31 +854,28 @@ public sealed partial class PopupWindow : Window
         int idx = Selected is { } cur ? _nodes.IndexOf(cur) : -1;
         switch (e.Key)
         {
-            case VirtualKey.Escape:
+            case Key.Escape:
                 e.Handled = true;
                 EndFilter();
                 return;
-            case VirtualKey.Enter:
+            case Key.Enter:
                 e.Handled = true;
                 if (Selected is { } vm)
                 {
                     Enter(vm);
                 }
                 return;
-            case VirtualKey.Down:
-            case VirtualKey.Up:
+            case Key.Down:
+            case Key.Up:
                 e.Handled = true;
                 if (_nodes.Count > 0)
                 {
-                    int next = e.Key == VirtualKey.Down ? Math.Min(idx + 1, _nodes.Count - 1) : Math.Max(idx - 1, 0);
-                    Tree.SelectedItem = _nodes[next];
-                    if (Tree.ContainerFromItem(_nodes[next]) is TreeViewItem tvi)
-                    {
-                        tvi.StartBringIntoView();
-                    }
+                    int next = e.Key == Key.Down ? Math.Min(idx + 1, _nodes.Count - 1) : Math.Max(idx - 1, 0);
+                    SetSelected(_nodes[next]);
+                    ContainerOf(_nodes[next])?.BringIntoView();
                 }
                 return;
-            case VirtualKey.Tab:
+            case Key.Tab:
                 e.Handled = true;
                 ToggleCheck(Selected);
                 return;
@@ -750,67 +883,238 @@ public sealed partial class PopupWindow : Window
     }
 
     // =====================================================================
-    // ドラッグ＆ドロップ
+    // ドラッグ＆ドロップ (WPF の TreeView には並べ替えの機能がないので自前で行う)
     // =====================================================================
 
-    private void Tree_DragItemsCompleted(TreeView sender, TreeViewDragItemsCompletedEventArgs args)
+    private const string DragFormat = "Charu4.NodeViewModel";
+    private Point _dragStart;
+    private NodeViewModel? _dragCandidate;
+    private bool _dragging;
+    private NodeViewModel? _dropTarget;
+    private ScrollViewer? _scroll;
+
+    private void Tree_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        var parentVm = args.NewParentItem as NodeViewModel;
-        foreach (var o in args.Items)
+        _dragCandidate = null;
+        if (_filter.Length > 0 || IsInToggleButton(e.OriginalSource) || e.OriginalSource is DependencyObject d && FindAncestor<CheckBox>(d) is not null)
         {
-            if (o is not NodeViewModel vm)
-            {
-                continue;
-            }
-            var list = parentVm?.Children ?? _nodes;
-            int index = list.IndexOf(vm);
-            var parent = parentVm?.Item;
-            if (index < 0 || (parent is not null && (!parent.IsFolder || DataTree.IsAncestorOrSelf(vm.Item, parent))))
-            {
-                continue;
-            }
-            DataTree.Insert(vm.Item, parent, index);
+            return;
         }
-        AfterEdit((args.Items.FirstOrDefault() as NodeViewModel)?.Item);
+        if (ItemFromSource(e.OriginalSource)?.DataContext is NodeViewModel vm)
+        {
+            _dragCandidate = vm;
+            _dragStart = e.GetPosition(Tree);
+        }
+    }
+
+    private void Tree_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragCandidate is null || _dragging || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+        var pos = e.GetPosition(Tree);
+        if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+        var vm = _dragCandidate;
+        _dragCandidate = null;
+        HideToolTip();
+        _dragging = true;
+        try
+        {
+            DragDrop.DoDragDrop(Tree, new DataObject(DragFormat, vm), DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragging = false;
+            ClearDropHint();
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (var p = d; p is not null; p = ParentOf(p))
+        {
+            if (p is T t)
+            {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>ドロップ先とその位置。移動できないときは null。</summary>
+    private (NodeViewModel Target, DropHint Hint)? DropPosition(DragEventArgs e)
+    {
+        if (e.Data.GetData(DragFormat) is not NodeViewModel dragged)
+        {
+            return null;
+        }
+        var tvi = ItemFromSource(e.OriginalSource);
+        if (tvi?.DataContext is not NodeViewModel target || DataTree.IsAncestorOrSelf(dragged.Item, target.Item))
+        {
+            return null;
+        }
+        var header = HeaderOf(tvi);
+        double y = e.GetPosition(header).Y, h = Math.Max(header.ActualHeight, 1);
+        DropHint hint;
+        if (target.Item.IsFolder)
+        {
+            hint = y < h * 0.25 ? DropHint.Before : y > h * 0.75 && !target.IsExpanded ? DropHint.After : DropHint.Into;
+        }
+        else
+        {
+            hint = y < h / 2 ? DropHint.Before : DropHint.After;
+        }
+        return (target, hint);
+    }
+
+    private void Tree_DragOver(object sender, DragEventArgs e)
+    {
+        var drop = DropPosition(e);
+        ClearDropHint();
+        if (drop is { } d)
+        {
+            d.Target.DropHint = d.Hint;
+            _dropTarget = d.Target;
+            e.Effects = DragDropEffects.Move;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+        e.Handled = true;
+        AutoScroll(e);
+    }
+
+    /// <summary>ドラッグ中に上端・下端に近づいたらスクロール。</summary>
+    private void AutoScroll(DragEventArgs e)
+    {
+        _scroll ??= FindDescendant<ScrollViewer>(Tree);
+        if (_scroll is null)
+        {
+            return;
+        }
+        double y = e.GetPosition(Tree).Y;
+        const double Edge = 16;
+        if (y < Edge)
+        {
+            _scroll.LineUp();
+        }
+        else if (y > Tree.ActualHeight - Edge)
+        {
+            _scroll.LineDown();
+        }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is T t)
+            {
+                return t;
+            }
+            if (FindDescendant<T>(c) is { } r)
+            {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private void Tree_DragLeave(object sender, DragEventArgs e)
+    {
+        ClearDropHint();
+    }
+
+    private void ClearDropHint()
+    {
+        if (_dropTarget is not null)
+        {
+            _dropTarget.DropHint = DropHint.None;
+            _dropTarget = null;
+        }
+    }
+
+    private void Tree_Drop(object sender, DragEventArgs e)
+    {
+        var drop = DropPosition(e);
+        ClearDropHint();
+        e.Handled = true;
+        if (drop is not { } d || e.Data.GetData(DragFormat) is not NodeViewModel dragged)
+        {
+            return;
+        }
+        var target = d.Target.Item;
+        bool moved;
+        if (d.Hint == DropHint.Into)
+        {
+            moved = DataTree.MoveTo(dragged.Item, target, 0);
+        }
+        else
+        {
+            var siblings = target.Parent?.Children ?? DataTree.Roots;
+            int index = siblings.IndexOf(target) + (d.Hint == DropHint.After ? 1 : 0);
+            moved = DataTree.MoveTo(dragged.Item, target.Parent, index);
+        }
+        if (moved)
+        {
+            if (d.Hint == DropHint.Into)
+            {
+                target.IsOpen = true;
+            }
+            AfterEdit(dragged.Item);
+        }
     }
 
     // =====================================================================
     // メニュー (旧 IDR_LISTMENU)
     // =====================================================================
 
-    private void Tree_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    private void Tree_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         HideToolTip();
+        if (ItemFromSource(e.OriginalSource) is { DataContext: NodeViewModel vm } tvi)
+        {
+            SetSelected(vm);
+            tvi.Focus();
+        }
+    }
+
+    private void Tree_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
         if (_modal)
         {
             return;
         }
-        var vm = (e.OriginalSource as FrameworkElement)?.DataContext as NodeViewModel;
-        if (vm is not null)
-        {
-            Tree.SelectedItem = vm;
-        }
         e.Handled = true;
-        ShowMenu(vm, e.GetPosition(Tree));
+        var vm = ItemFromSource(e.OriginalSource)?.DataContext as NodeViewModel;
+        ShowMenu(vm, true);
     }
 
-    private void ShowMenu(NodeViewModel? vm, Windows.Foundation.Point? at)
+    private void ShowMenu(NodeViewModel? vm, bool atMouse)
     {
+        HideToolTip();
         var item = vm?.Item;
-        var menu = new MenuFlyout();
-        MenuFlyoutItem Add(IList<MenuFlyoutItemBase> items, string text, Action action, bool enabled = true, string? accel = null)
+        var menu = new ContextMenu();
+        MenuItem Add(ItemCollection items, string text, Action action, bool enabled = true, string? accel = null)
         {
-            var mi = new MenuFlyoutItem { Text = text, IsEnabled = enabled };
+            var mi = new MenuItem { Header = text, IsEnabled = enabled };
             if (accel is not null)
             {
-                mi.KeyboardAcceleratorTextOverride = accel;
+                mi.InputGestureText = accel;
             }
             mi.Click += (_, _) => action();
             items.Add(mi);
             return mi;
         }
 
-        var icon = new MenuFlyoutSubItem { Text = "アイコンを変更(I)", IsEnabled = item?.IsData == true };
+        var icon = new MenuItem { Header = "アイコンを変更(_I)", IsEnabled = item?.IsData == true };
         foreach (var (name, kind) in new[]
         {
             ("ロック項目", IconKind.Default), ("日付 時間系", IconKind.Date), ("ファイル実行", IconKind.Exe),
@@ -822,15 +1126,15 @@ public sealed partial class PopupWindow : Window
         }
         menu.Items.Add(icon);
 
-        var sub = new MenuFlyoutSubItem { Text = "項目処理(S)" };
-        Add(sub.Items, "ロックする(L)", () => ChangeKind(vm, DataKind.Lock), item?.IsOneTime == true);
-        Add(sub.Items, "ワンタイム項目にする(N)", () => ChangeKind(vm, DataKind.OneTime), item?.IsLock == true);
-        sub.Items.Add(new MenuFlyoutSeparator());
-        Add(sub.Items, "インポート(I)...", () => Import(vm));
-        Add(sub.Items, "エクスポート(X)...", () => RunModal(() => _app.ExportItem(item!)), item is not null);
+        var sub = new MenuItem { Header = "項目処理(_S)" };
+        Add(sub.Items, "ロックする(_L)", () => ChangeKind(vm, DataKind.Lock), item?.IsOneTime == true);
+        Add(sub.Items, "ワンタイム項目にする(_N)", () => ChangeKind(vm, DataKind.OneTime), item?.IsLock == true);
+        sub.Items.Add(new Separator());
+        Add(sub.Items, "インポート(_I)...", () => Import(vm));
+        Add(sub.Items, "エクスポート(_X)...", () => RunModal(() => _app.ExportItem(item!)), item is not null);
         menu.Items.Add(sub);
 
-        Add(menu.Items, _checkMode ? "複数ペーストを解除(H)" : "複数ペースト(H)", () =>
+        Add(menu.Items, _checkMode ? "複数ペーストを解除(_H)" : "複数ペースト(_H)", () =>
         {
             if (_checkMode)
             {
@@ -841,19 +1145,19 @@ public sealed partial class PopupWindow : Window
                 ToggleCheck(vm);
             }
         }, true, "Tab");
-        menu.Items.Add(new MenuFlyoutSeparator());
-        Add(menu.Items, "データを追加(A)...", () => AddData(vm));
-        Add(menu.Items, "新規フォルダを作る(N)", () => NewFolder(vm));
-        Add(menu.Items, "データをコピー(C)", () => _copySource = item, item is not null);
-        Add(menu.Items, "データを貼り付け(P)", () => PasteCopy(vm), _copySource is not null);
-        menu.Items.Add(new MenuFlyoutSeparator());
-        Add(menu.Items, "削除(D)", DeleteSelected, item is not null, "Del");
-        Add(menu.Items, "フォルダの内容をクリア(F)", () => ClearFolder(vm), item?.IsFolder == true);
-        Add(menu.Items, "削除を元に戻す(U)", UndoDelete, DataTree.CanUndo, "Ctrl+Z");
-        Add(menu.Items, "名前の変更(M)", () => Rename(vm), item is not null, "F2");
-        menu.Items.Add(new MenuFlyoutSeparator());
-        Add(menu.Items, "設定(O)...", OpenSettings);
-        Add(menu.Items, "プロパティ(R)...", () => EditData(vm), item is not null);
+        menu.Items.Add(new Separator());
+        Add(menu.Items, "データを追加(_A)...", () => AddData(vm));
+        Add(menu.Items, "新規フォルダを作る(_N)", () => NewFolder(vm));
+        Add(menu.Items, "データをコピー(_C)", () => _copySource = item, item is not null);
+        Add(menu.Items, "データを貼り付け(_P)", () => PasteCopy(vm), _copySource is not null);
+        menu.Items.Add(new Separator());
+        Add(menu.Items, "削除(_D)", DeleteSelected, item is not null, "Del");
+        Add(menu.Items, "フォルダの内容をクリア(_F)", () => ClearFolder(vm), item?.IsFolder == true);
+        Add(menu.Items, "削除を元に戻す(_U)", UndoDelete, DataTree.CanUndo, "Ctrl+Z");
+        Add(menu.Items, "名前の変更(_M)", () => Rename(vm), item is not null, "F2");
+        menu.Items.Add(new Separator());
+        Add(menu.Items, "設定(_O)...", OpenSettings);
+        Add(menu.Items, "プロパティ(_R)...", () => EditData(vm), item is not null);
 
         _menuOpen = true;
         menu.Closed += (_, _) =>
@@ -864,22 +1168,25 @@ public sealed partial class PopupWindow : Window
                 FocusSelected();
             }
         };
-        FrameworkElement target = Tree;
-        Windows.Foundation.Point pos;
-        if (at is { } p)
+        if (atMouse)
         {
-            pos = p;
+            menu.PlacementTarget = Tree;
+            menu.Placement = PlacementMode.MousePoint;
         }
-        else if (vm is not null && Tree.ContainerFromItem(vm) is TreeViewItem tvi)
+        else if (ContainerOf(vm) is { } tvi)
         {
-            target = tvi;
-            pos = new Windows.Foundation.Point(8, tvi.ActualHeight);
+            menu.PlacementTarget = HeaderOf(tvi);
+            menu.Placement = PlacementMode.Bottom;
+            menu.HorizontalOffset = 8;
         }
         else
         {
-            pos = new Windows.Foundation.Point(8, 8);
+            menu.PlacementTarget = Tree;
+            menu.Placement = PlacementMode.Relative;
+            menu.HorizontalOffset = 8;
+            menu.VerticalOffset = 8;
         }
-        menu.ShowAt(target, new FlyoutShowOptions { Position = pos });
+        menu.IsOpen = true;
     }
 
     // =====================================================================
@@ -950,7 +1257,7 @@ public sealed partial class PopupWindow : Window
         AfterEdit(f);
         if (_map.TryGetValue(f, out var nvm))
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Rename(nvm));
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Rename(nvm));
         }
     }
 
@@ -1069,63 +1376,97 @@ public sealed partial class PopupWindow : Window
         });
     }
 
+    /// <summary>項目の下に出す小さなポップアップ (名前の変更・内容表示)。閉じたらツリーにフォーカスを戻す。</summary>
+    private Popup ShowFlyout(TreeViewItem tvi, UIElement content, PlacementMode placement, Action? closed = null)
+    {
+        var border = new Border
+        {
+            Child = content,
+            Padding = new Thickness(6),
+            BorderThickness = new Thickness(1),
+        };
+        border.SetResourceReference(Border.BackgroundProperty, SystemColors.WindowBrushKey);
+        border.SetResourceReference(Border.BorderBrushProperty, SystemColors.ActiveBorderBrushKey);
+        var popup = new Popup
+        {
+            Child = border,
+            PlacementTarget = HeaderOf(tvi),
+            Placement = placement,
+            StaysOpen = false,
+            AllowsTransparency = false,
+        };
+        border.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                popup.IsOpen = false;
+            }
+        };
+        _menuOpen = true;
+        popup.Closed += (_, _) =>
+        {
+            _menuOpen = false;
+            closed?.Invoke();
+            FocusSelected();
+        };
+        popup.IsOpen = true;
+        return popup;
+    }
+
     /// <summary>F2: 名前の変更 (インライン)。</summary>
     private void Rename(NodeViewModel? vm)
     {
-        if (vm is null || Tree.ContainerFromItem(vm) is not TreeViewItem tvi)
+        if (vm is null || ContainerOf(vm) is not { } tvi)
         {
             return;
         }
         var box = new TextBox { Text = vm.Item.Title, MinWidth = 180, AcceptsReturn = false };
-        var fly = new Flyout { Content = box, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         bool commit = false;
-        box.KeyDown += (_, e) =>
+        Popup? popup = null;
+        box.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter)
+            if (e.Key == Key.Enter)
             {
                 commit = true;
                 e.Handled = true;
-                fly.Hide();
+                popup!.IsOpen = false;
             }
         };
-        fly.Opened += (_, _) =>
+        popup = ShowFlyout(tvi, box, PlacementMode.Bottom, () =>
         {
-            box.Focus(FocusState.Keyboard);
-            box.SelectAll();
-        };
-        fly.Closed += (_, _) =>
-        {
-            _menuOpen = false;
             if (commit && box.Text.Length > 0 && box.Text != vm.Item.Title)
             {
                 DataTree.Edit(vm.Item, i => i.Title = box.Text);
                 vm.Refresh();
                 _app.NotifyTreeEdited();
             }
-            FocusSelected();
-        };
-        _menuOpen = true;
-        fly.ShowAt(tvi);
+        });
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            box.Focus();
+            box.SelectAll();
+        });
     }
 
     /// <summary>F1: 内容表示。</summary>
     private void ShowInfo(NodeViewModel? vm)
     {
-        if (vm is null || Tree.ContainerFromItem(vm) is not TreeViewItem tvi || vm.ToolTip is not string text)
+        if (vm is null || ContainerOf(vm) is not { } tvi || vm.ToolTip is not string text)
         {
             return;
         }
-        var fly = new Flyout
+        var box = new TextBox
         {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, IsTextSelectionEnabled = true },
-            Placement = FlyoutPlacementMode.Right,
+            Text = text,
+            IsReadOnly = true,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 480,
+            MaxHeight = 400,
+            BorderThickness = new Thickness(0),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
-        _menuOpen = true;
-        fly.Closed += (_, _) =>
-        {
-            _menuOpen = false;
-            FocusSelected();
-        };
-        fly.ShowAt(tvi);
+        ShowFlyout(tvi, box, PlacementMode.Right);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => box.Focus());
     }
 }
