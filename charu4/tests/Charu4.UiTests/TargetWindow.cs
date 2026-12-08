@@ -171,6 +171,20 @@ public sealed class TargetWindow : IDisposable
         Assert.Fail($"クリップボードを設定できません。開いているウィンドウ: {Describe(GetOpenClipboardWindow())}");
     }
 
+    /// <summary>画像 (w×h の単色) をクリップボードに置く。</summary>
+    public void SetClipboardImage(int w, int h)
+    {
+        Invoke(() =>
+        {
+            using var bmp = new System.Drawing.Bitmap(w, h);
+            using (var g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.Clear(System.Drawing.Color.CornflowerBlue);
+            }
+            WinForms.Clipboard.SetImage(bmp);
+        });
+    }
+
     public string GetClipboard()
     {
         return Invoke(() =>
