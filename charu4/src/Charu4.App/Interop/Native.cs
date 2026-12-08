@@ -61,6 +61,36 @@ internal static class Native
 
     public delegate nint WndProc(nint hWnd, uint msg, nuint wParam, nint lParam);
 
+    private const uint QS_SENDMESSAGE = 0x0040, PM_NOREMOVE = 0x0000, PM_QS_SENDMESSAGE = QS_SENDMESSAGE << 16;
+    private const uint MWMO_INPUTAVAILABLE = 0x0004;
+
+    [DllImport("user32.dll")]
+    private static extern uint MsgWaitForMultipleObjectsEx(uint nCount, nint[]? pHandles, uint dwMilliseconds, uint dwWakeMask, uint dwFlags);
+
+    [DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+    private static extern bool PeekMessage(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+    /// <summary>
+    /// UI スレッドで待つ。待っている間も、他のスレッド・プロセスから SendMessage で送られたメッセージだけは処理する
+    /// (キュー上のメッセージ (入力・タイマー等) は処理しないので再入しない)。
+    /// クリップボードの所有者が Charu4 のとき、貼り付け先のコピー (EmptyClipboard) は所有者に WM_DESTROYCLIPBOARD を
+    /// SendMessage するので、Thread.Sleep で止まっていると相手のコピーが終わらない。
+    /// </summary>
+    public static void SleepPumpingSent(int ms)
+    {
+        var until = Environment.TickCount64 + Math.Max(ms, 0);
+        while (true)
+        {
+            var rest = until - Environment.TickCount64;
+            if (rest <= 0)
+            {
+                return;
+            }
+            MsgWaitForMultipleObjectsEx(0, null, (uint)rest, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE);
+            PeekMessage(out _, 0, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct WNDCLASSEX
     {

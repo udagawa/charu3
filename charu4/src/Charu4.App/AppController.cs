@@ -1351,12 +1351,15 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         // CopyWait ごとにクリップボードを見る (最大 CopyPolls 回)
         for (int i = 0; i < CopyPolls; i++)
         {
-            Thread.Sleep(Math.Max(key.CopyWait, 10));
+            // 貼り付け先のコピーが Charu4 (今のクリップボードの所有者) に送る WM_DESTROYCLIPBOARD を処理しながら待つ
+            Native.SleepPumpingSent(Math.Max(key.CopyWait, 10));
             if (Native.GetClipboardSequenceNumber() != seqBefore && _clip.TryGetText(out var s) && s.Length > 0)
             {
+                Log.Info($"GetSelectionByCopy: {s.Length} 文字 ({i + 1} 回目)");
                 return s;
             }
         }
+        Log.Info("GetSelectionByCopy: 取得できず");
         return "";
     }
 
