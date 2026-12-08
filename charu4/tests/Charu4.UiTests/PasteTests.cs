@@ -130,7 +130,7 @@ public class PasteTests
         s.AssertNoErrorInLog();
     }
 
-    /// <summary>MAC-09: キーマクロ (Enter・Tab 2 個)。</summary>
+    /// <summary>MAC-10: キーマクロ (Enter・Tab 2 個)。</summary>
     [UiFact]
     public void KeyMacro_SendsKeys()
     {
