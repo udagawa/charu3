@@ -177,7 +177,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     {
         var t = new DataTree();
         var h = t.Add(new DataItem { Kind = DataKind.History, Title = "履歴", Macro = "Count=20\r\nLock=yes" });
-        t.Add(new DataItem { Kind = DataKind.Lock, Title = "今日の日付", Data = "<charuMACRO>$Y/$M/$D</charuMACRO>", Icon = IconKind.Date }, h);
+        t.Add(new DataItem { Kind = DataKind.Lock, Title = "今日の日付", Data = "<charuMACRO>$Y/$M/$D</charuMACRO>", Icon = IconKind.Date }, h, asChild: true);
         return t;
     }
 
