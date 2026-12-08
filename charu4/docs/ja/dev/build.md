@@ -74,8 +74,22 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # キー送信�
 - キー送信を使うテストは、手元のデスクトップを勝手に操作しないよう `CHARU4_UI_TESTS=1` のときだけ実行します。
   GitHub Actions (`.github/workflows/charu4-test.yml`) では windows-latest で全部実行し、スキップせず失敗にします
 
-`AppController` (ポップアップ・ストックモードなどの流れ) と WPF の画面は自動テストがありません。変更したら実機で次を確認してください:
-ポップアップ表示位置、貼り付け (メモ帳・ブラウザ・ターミナル)、`$SEL`、履歴記録、ストックモード、項目ホットキー。
+### 画面の E2E テスト
+
+`tests/Charu4.UiTests` は、ビルド済みの `Charu4.exe` を外から UI Automation ([FlaUI](https://github.com/FlaUI/FlaUI)) で操作するテストです。
+exe を一時フォルダにコピーしてポータブル運用で起動し (利用者の `%APPDATA%\Charu4` には触れません)、専用のホットキー (`Ctrl+Alt+Shift+F23` など) で
+ポップアップを開いて、テストのプロセス内に作った貼り付け先のウィンドウ (WinForms のテキストボックス) に貼り付けます。
+
+```powershell
+.\build.ps1                                                # 先に同じ構成で本体をビルドする
+$env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.UiTests  # 5 分ほど。実行中は PC を操作しない
+```
+
+- 実際にキーを送り、フォーカスを奪うので、`CHARU4_UI_TESTS=1` のときだけ実行します。CI では実行しません (ローカル専用)
+- Charu4 が起動中だと (多重起動防止のため) 失敗します。終了してから実行してください
+- `CHARU4_EXE` で別の exe (Release など) を指定できます
+- 対象のケースは各テストのコメントと `charu4/MANUAL-TEST.md` の 1.5 を見てください。
+  トレイアイコン・見た目・IME・実際のアプリ (メモ帳・Word・ブラウザ・ターミナル) での貼り付けなどは手動で確認します
 
 ## ドキュメント
 

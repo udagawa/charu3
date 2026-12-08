@@ -74,8 +74,22 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.App.Tests   # also tests th
 - Tests that send keys run only with `CHARU4_UI_TESTS=1`, so they never drive your desktop unexpectedly.
   GitHub Actions (`.github/workflows/charu4-test.yml`) runs them all on windows-latest and fails instead of skipping
 
-`AppController` (popup / stock mode flows) and the WPF screens still have no automated tests. After changes, check on a real machine:
-popup position, pasting (Notepad, browser, terminal), `$SEL`, history recording, stock mode, item hotkeys.
+### End-to-end UI tests
+
+`tests/Charu4.UiTests` drives the built `Charu4.exe` from outside with UI Automation ([FlaUI](https://github.com/FlaUI/FlaUI)).
+It copies the exe to a temporary folder and starts it in portable mode (your `%APPDATA%\Charu4` is never touched), opens the popup with
+dedicated hotkeys (such as `Ctrl+Alt+Shift+F23`), and pastes into a target window (a WinForms text box) created inside the test process.
+
+```powershell
+.\build.ps1                                                # build the app first, with the same configuration
+$env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.UiTests  # about 5 minutes; do not use the PC while it runs
+```
+
+- They really send keys and take the focus, so they run only with `CHARU4_UI_TESTS=1`. They are not run in CI (local only)
+- They fail while Charu4 is running (single-instance check). Exit it first
+- Set `CHARU4_EXE` to test another exe (e.g. a Release build)
+- See each test's comments and section 1.5 of `charu4/MANUAL-TEST.md` for the covered cases.
+  The tray icon, visuals, IME and pasting into real apps (Notepad, Word, browser, terminal) are still checked by hand
 
 ## Documentation
 
