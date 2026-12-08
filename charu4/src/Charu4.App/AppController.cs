@@ -842,6 +842,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 if (data.Length > 0 && _clip.SetText(data))
                 {
                     _clipBackup = data;
+                    _clip.WaitOthersDone();
                 }
             }
             // ユーザーが押している修飾キーはそのまま、貼り付けキーを送る
@@ -1282,6 +1283,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         foreach (var key in Settings.Keys.ResolveAll(_focus.ActiveTitle, _keySet))
         {
             _clip.SetImage(dib, item.Image!);
+            _clip.WaitOthersDone();
             SendPasteKey(key);
         }
         _clipBackup = "";
@@ -1299,6 +1301,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             _clipBackup = text;
         }
         _clip.SetText(text);
+        _clip.WaitOthersDone();
         SendPasteKey(key);
     }
 
@@ -1337,6 +1340,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     private string GetSelectionByCopy(CopyPasteKey key)
     {
         _clip.SetText("");
+        _clip.WaitOthersDone();
         uint seqBefore = Native.GetClipboardSequenceNumber();
         foreach (var k in Settings.Keys.ResolveAll(_focus.ActiveTitle, key))
         {

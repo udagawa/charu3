@@ -50,6 +50,32 @@ internal sealed class ClipboardService : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// クリップボードを書き換えた後、他のプロセスが中身を読み終えるまで待つ (最初に settleMs、その後は開けるようになるまで最大 maxMs)。
+    /// 書き換えると、監視しているアプリ (リモート デスクトップ / WSLg の msrdc.exe・クリップボード管理ソフトなど) がすぐに読みに来る。
+    /// その間に貼り付け・コピーのキーを送ると、貼り付け先がクリップボードを開けずに何もしないことがある。
+    /// 待つ間も SendMessage で送られたメッセージは処理する (相手が所有者の Charu4 に問い合わせることがあるため)。
+    /// </summary>
+    public void WaitOthersDone(int settleMs = 30, int maxMs = 300)
+    {
+        Native.SleepPumpingSent(settleMs);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < maxMs)
+        {
+            if (Native.OpenClipboard(_owner))
+            {
+                Native.CloseClipboard();
+                if (sw.ElapsedMilliseconds > 0)
+                {
+                    Log.Info($"Clipboard: 他のプロセスが開いていたので {sw.ElapsedMilliseconds}ms 待った");
+                }
+                return;
+            }
+            Native.SleepPumpingSent(5);
+        }
+        Log.Info($"Clipboard: {maxMs}ms 待っても他のプロセスが開いたまま");
+    }
+
     // パスワードマネージャー等が「履歴・監視アプリに渡さない」ことを示す形式
     // https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats
     private static readonly uint FmtExcludeMonitor = Native.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing");
