@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using System.Runtime.InteropServices;
 using FlaUI.Core.WindowsAPI;
 using WinForms = System.Windows.Forms;
 
@@ -87,8 +88,33 @@ public sealed class TargetWindow : IDisposable
 
     public void SetClipboard(string text)
     {
+        // WinForms の Clipboard (OLE) は設定とフラッシュで更新通知が 2 回出るので、Win32 API で 1 回だけ設定する。
         // 本体がクリップボードを開いていると失敗するので再試行する
-        Invoke(() => WinForms.Clipboard.SetDataObject(text, true, 20, 100));
+        var hwnd = Handle;
+        for (int i = 0; i < 50; i++)
+        {
+            if (OpenClipboard(hwnd))
+            {
+                try
+                {
+                    EmptyClipboard();
+                    var bytes = System.Text.Encoding.Unicode.GetBytes(text + "\0");
+                    var h = Marshal.AllocHGlobal(bytes.Length);
+                    Marshal.Copy(bytes, 0, h, bytes.Length);
+                    if (SetClipboardData(13 /* CF_UNICODETEXT */, h) == 0)
+                    {
+                        Marshal.FreeHGlobal(h);
+                    }
+                    return;
+                }
+                finally
+                {
+                    CloseClipboard();
+                }
+            }
+            Thread.Sleep(100);
+        }
+        Assert.Fail($"クリップボードを設定できません。開いているウィンドウ: {Describe(GetOpenClipboardWindow())}");
     }
 
     public string GetClipboard()
@@ -152,6 +178,21 @@ public sealed class TargetWindow : IDisposable
             }
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint GetOpenClipboardWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool OpenClipboard(nint hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool CloseClipboard();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool EmptyClipboard();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint SetClipboardData(uint format, nint h);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint hwnd);
