@@ -21,7 +21,8 @@ internal enum Phase
 }
 
 /// <summary>ポップアップを閉じたときの結果。</summary>
-internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<DataItem> Checked);
+/// <param name="CopyOnly">Shift+Enter (Shift+ダブルクリック): 貼り付けずにクリップボードへコピーするだけ。</param>
+internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<DataItem> Checked, bool CopyOnly = false);
 
 /// <summary>
 /// アプリ本体 (旧 CCharu3App)。常駐・ホットキー・履歴記録・ストックモード・貼り付けを担当する。
@@ -932,7 +933,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             return;
         }
         Phase = Phase.Lock;
-        bool isPaste = !Native.IsKeyDown(Native.VK_SHIFT);
+        bool isPaste = !result.CopyOnly;
         Log.Info("OnPopupClosed: 開始");
         try
         {
