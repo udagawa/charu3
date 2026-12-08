@@ -44,7 +44,7 @@ public sealed class AppSession : IDisposable
     public const string StockHotKey = "Ctrl+Alt+Shift+F22";
 
     public string Dir { get; }
-    public Application App { get; }
+    public Application App { get; private set; }
     public UIA3Automation Automation { get; } = new();
     public string LogPath => Path.Combine(Dir, "charu4.log");
     private readonly Stopwatch _watch = Stopwatch.StartNew();
@@ -53,7 +53,8 @@ public sealed class AppSession : IDisposable
 
     /// <param name="seed">起動前にデータ (Charu4.duckdb) を作る。null なら本体の初期データ (履歴 / 今日の日付)。</param>
     /// <param name="ini">Charu4.ini に追記する行 ("[Section]" や "Key=Value")。</param>
-    public AppSession(Action<DataTree>? seed = null, string ini = "")
+    /// <param name="plugins">起動前に plugins\ にコピーする samples\plugins のファイル名。</param>
+    public AppSession(Action<DataTree>? seed = null, string ini = "", string[]? plugins = null)
     {
         // 本体は多重起動を防ぐので、利用者の Charu4 が動いていると起動できない
         if (Mutex.TryOpenExisting($"Charu4_SingleInstance_{Environment.UserName}", out var m))
@@ -74,20 +75,65 @@ public sealed class AppSession : IDisposable
             seed(tree);
             new DuckDbDataStore(Path.Combine(Dir, DuckDbDataStore.DefaultFileName)).Save(tree);
         }
+        if (plugins is { Length: > 0 })
+        {
+            var pluginDir = Directory.CreateDirectory(Path.Combine(Dir, "plugins")).FullName;
+            foreach (var p in plugins)
+            {
+                File.Copy(Path.Combine(RepoRoot, "samples", "plugins", p), Path.Combine(pluginDir, p));
+            }
+        }
+        ExePath = Path.Combine(Dir, Path.GetFileName(exe));
+        App = Launch();
+    }
 
-        App = Application.Launch(new ProcessStartInfo(Path.Combine(Dir, Path.GetFileName(exe))) { WorkingDirectory = Dir });
+    public string ExePath { get; }
+
+    /// <summary>charu4 フォルダ (Charu4.slnx のある所)。</summary>
+    public static string RepoRoot
+    {
+        get
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Charu4.slnx")))
+            {
+                dir = dir.Parent;
+            }
+            Assert.True(dir is not null, "Charu4.slnx が見つかりません");
+            return dir!.FullName;
+        }
+    }
+
+    private Application Launch()
+    {
+        var app = Application.Launch(new ProcessStartInfo(ExePath) { WorkingDirectory = Dir });
         // 起動処理 (データ読み込み・ホットキー登録) が終わってメッセージループに入るまで待つ
-        App.WaitWhileBusy(TimeSpan.FromSeconds(15));
+        app.WaitWhileBusy(TimeSpan.FromSeconds(15));
         Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(Dir, "Charu4.duckdb")), TimeSpan.FromSeconds(15)).Result,
             "Charu4.duckdb が作られません (起動に失敗?)");
+        Thread.Sleep(300);
+        return app;
+    }
+
+    /// <summary>
+    /// 強制終了して起動し直す (タスクマネージャーでの強制終了と同じ)。データは変更の約 3 秒後とポップアップを閉じたときに保存される。
+    /// </summary>
+    public void Restart()
+    {
+        App.Kill();
+        Assert.True(Retry.WhileFalse(() => App.HasExited, TimeSpan.FromSeconds(5)).Result, "終了しません");
+        App.Dispose();
+        // 多重起動防止の Mutex は所有プロセスの終了で解放される
+        App = Launch();
     }
 
     /// <summary>ホットキーでポップアップを開き、そのウィンドウを返す。</summary>
     public Window OpenPopup()
     {
+        WaitIdle();
         PressPopupHotKey();
         var popup = Retry.WhileNull(FindPopup, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result;
-        Assert.True(popup is not null, "ポップアップが表示されません");
+        Assert.True(popup is not null, "ポップアップが表示されません\n" + ReadLog());
         return popup!;
     }
 
@@ -274,6 +320,51 @@ public sealed class AppSession : IDisposable
         return r.ReadToEnd();
     }
 
+    /// <summary>
+    /// 前のポップアップの後処理 (貼り付け・クリップボードの復元・保存) が終わるまで待つ。その間のホットキーは本体が無視する。
+    /// ログの「Popup: 閉じる」と「OnPopupClosed: 保存」の行数が揃えば終わっている。
+    /// </summary>
+    public void WaitIdle(int timeoutMs = 15000)
+    {
+        static int Count(string log, string s)
+        {
+            int n = 0;
+            for (int i = log.IndexOf(s, StringComparison.Ordinal); i >= 0; i = log.IndexOf(s, i + s.Length, StringComparison.Ordinal))
+            {
+                n++;
+            }
+            return n;
+        }
+        Assert.True(Retry.WhileFalse(() =>
+        {
+            var log = ReadLog();
+            return Count(log, "Popup: 閉じる") == Count(log, "OnPopupClosed: 保存");
+        }, TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(50)).Result, "前の貼り付けが終わりません\n" + ReadLog());
+        Thread.Sleep(50);
+    }
+
+    /// <summary>貼り付け先のテキストが expected になるのを待つ。違えばログ付きで失敗させる。</summary>
+    public void AssertText(TargetWindow target, string expected, int timeoutMs = 5000)
+    {
+        var text = target.WaitText(t => t == expected, timeoutMs);
+        Assert.True(text == expected, $"期待「{expected}」実際「{text}」\n{ReadLog()}");
+    }
+
+    /// <summary>ログに text を含む行が出るまで待つ。</summary>
+    public void WaitLog(string text, int timeoutMs = 5000)
+    {
+        Assert.True(Retry.WhileFalse(() => ReadLog().Contains(text), TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(100)).Result,
+            $"ログに「{text}」が出ません:\n{ReadLog()}");
+    }
+
+    /// <summary>ポップアップを開き、絞り込みで title を選んで Enter (貼り付け)。</summary>
+    public void Paste(string filter, string? title = null)
+    {
+        var p = new PopupView(this, OpenPopup());
+        p.Filter(filter, title ?? filter);
+        Press(VirtualKeyShort.ENTER);
+    }
+
     /// <summary>ログに [ERROR] が出ていない (ST-13)。</summary>
     public void AssertNoErrorInLog()
     {
@@ -311,18 +402,12 @@ public sealed class AppSession : IDisposable
             Assert.True(File.Exists(env), $"CHARU4_EXE のファイルがありません: {env}");
             return env;
         }
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Charu4.slnx")))
-        {
-            dir = dir.Parent;
-        }
-        Assert.True(dir is not null, "Charu4.slnx が見つかりません");
 #if DEBUG
         const string config = "Debug";
 #else
         const string config = "Release";
 #endif
-        var exe = Path.Combine(dir!.FullName, "src", "Charu4.App", "bin", "Windows_NT", "x64", config,
+        var exe = Path.Combine(RepoRoot, "src", "Charu4.App", "bin", "Windows_NT", "x64", config,
             "net10.0-windows10.0.19041.0", "Charu4.exe");
         Assert.True(File.Exists(exe), $"Charu4.exe がありません。先に .\\build.ps1 {config} でビルドしてください: {exe}");
         return exe;

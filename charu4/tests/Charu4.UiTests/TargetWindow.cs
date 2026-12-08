@@ -52,6 +52,9 @@ public sealed class TargetWindow : IDisposable
         set => Invoke(() => _box.Text = value);
     }
 
+    /// <summary>選択中の文字列 (UI スレッドから呼ぶ)。</summary>
+    public string SelectedText => _box.SelectedText;
+
     /// <summary>選択範囲 (start から length 文字) を設定する。</summary>
     public void Select(int start, int length)
     {
@@ -84,7 +87,8 @@ public sealed class TargetWindow : IDisposable
 
     public void SetClipboard(string text)
     {
-        Invoke(() => WinForms.Clipboard.SetText(text));
+        // 本体がクリップボードを開いていると失敗するので再試行する
+        Invoke(() => WinForms.Clipboard.SetDataObject(text, true, 20, 100));
     }
 
     public string GetClipboard()
