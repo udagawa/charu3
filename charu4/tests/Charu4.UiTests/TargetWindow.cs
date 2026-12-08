@@ -20,14 +20,14 @@ public sealed class TargetWindow : IDisposable
     private WinForms.Form _form = null!;
     private WinForms.TextBox _box = null!;
 
-    public TargetWindow()
+    public TargetWindow(string caption = Caption)
     {
         using var ready = new ManualResetEventSlim();
         _thread = new Thread(() =>
         {
             _form = new WinForms.Form
             {
-                Text = Caption,
+                Text = caption,
                 StartPosition = WinForms.FormStartPosition.Manual,
                 Location = new System.Drawing.Point(40, 40),
                 Size = new System.Drawing.Size(500, 300),
@@ -86,7 +86,10 @@ public sealed class TargetWindow : IDisposable
         return Text;
     }
 
-    public void SetClipboard(string text)
+    public void SetClipboard(string text) => SetClipboard(text, null, null);
+
+    /// <summary>テキストと、追加の形式 (名前で登録する形式とその中身) をクリップボードに置く。</summary>
+    public void SetClipboard(string text, string? extraFormat, byte[]? extraData)
     {
         // WinForms の Clipboard (OLE) は設定とフラッシュで更新通知が 2 回出るので、Win32 API で 1 回だけ設定する。
         // 本体がクリップボードを開いていると失敗するので再試行する
@@ -104,6 +107,15 @@ public sealed class TargetWindow : IDisposable
                     if (SetClipboardData(13 /* CF_UNICODETEXT */, h) == 0)
                     {
                         Marshal.FreeHGlobal(h);
+                    }
+                    if (extraFormat is not null && extraData is not null)
+                    {
+                        var x = Marshal.AllocHGlobal(Math.Max(extraData.Length, 1));
+                        Marshal.Copy(extraData, 0, x, extraData.Length);
+                        if (SetClipboardData(RegisterClipboardFormatW(extraFormat), x) == 0)
+                        {
+                            Marshal.FreeHGlobal(x);
+                        }
                     }
                     return;
                 }
@@ -181,6 +193,9 @@ public sealed class TargetWindow : IDisposable
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern nint GetOpenClipboardWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterClipboardFormatW(string name);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool OpenClipboard(nint hwnd);
