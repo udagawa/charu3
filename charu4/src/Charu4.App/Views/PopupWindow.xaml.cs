@@ -725,8 +725,9 @@ public sealed partial class PopupWindow : Window
                 Rename(cur);
                 return;
             case Key.Apps:
+                // 離したときに開く (Tree_PreviewKeyUp)。押したときに開くと、離したときに Windows が送る
+                // WM_CONTEXTMENU で開いたメニューがすぐ閉じる
                 e.Handled = true;
-                ShowMenu(cur, false);
                 return;
             case Key.F10 when shift:
                 e.Handled = true;
@@ -768,6 +769,16 @@ public sealed partial class PopupWindow : Window
     {
         // Alt 単独押しでメニュー (旧 WM_SYSKEYUP)
         var key = RealKey(e);
+        if (key == Key.Apps)
+        {
+            // Handled にして DefWindowProc に渡さない (WM_CONTEXTMENU を出させない)
+            e.Handled = true;
+            if (_visible && !_modal)
+            {
+                ShowMenu(Selected, false);
+            }
+            return;
+        }
         if (key is Key.LeftAlt or Key.RightAlt)
         {
             e.Handled = true; // 既定のメニュー操作 (SC_KEYMENU) をさせない
@@ -1163,8 +1174,10 @@ public sealed partial class PopupWindow : Window
         Add(menu.Items, "プロパティ(_R)...", () => EditData(vm), item is not null);
 
         _menuOpen = true;
+        Log.Info($"Popup: メニュー表示 マウス位置={atMouse}");
         menu.Closed += (_, _) =>
         {
+            Log.Info("Popup: メニューを閉じた");
             _menuOpen = false;
             if (_visible && !_modal)
             {
