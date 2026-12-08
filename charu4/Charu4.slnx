@@ -13,5 +13,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Charu4.Core.Tests/Charu4.Core.Tests.csproj" />
     <Project Path="tests/Charu4.App.Tests/Charu4.App.Tests.csproj" />
+    <Project Path="tests/Charu4.UiTests/Charu4.UiTests.csproj" />
   </Folder>
 </Solution>

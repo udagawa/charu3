@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using FlaUI.UIA3;
+
+namespace Charu4.UiTests;
+
+/// <summary>画面を操作するテスト。CHARU4_UI_TESTS=1 のときだけ実行 (手元のデスクトップを勝手に操作しないため)。</summary>
+public sealed class UiFactAttribute : FactAttribute
+{
+    public UiFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("CHARU4_UI_TESTS") != "1")
+        {
+            Skip = "画面を操作するテスト。CHARU4_UI_TESTS=1 で実行";
+        }
+    }
+}
+
+/// <summary>ホットキーやフォーカスは OS 全体で 1 つなので、E2E テストは並列に動かさない。</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class E2ECollection
+{
+    public const string Name = "E2E";
+}
+
+/// <summary>
+/// Charu4.exe を一時フォルダにコピーし、ポータブル運用 (exe と同じフォルダの Charu4.ini) で起動する。
+/// 利用者の設定・データ (%APPDATA%\Charu4) には触れない。Dispose で終了し、フォルダを消す。
+/// </summary>
+public sealed class AppSession : IDisposable
+{
+    /// <summary>ポップアップのホットキー。普段使われない組み合わせ (App.Tests は F24 を使う)。</summary>
+    public const string PopupHotKey = "Ctrl+Alt+Shift+F23";
+
+    public string Dir { get; }
+    public Application App { get; }
+    public UIA3Automation Automation { get; } = new();
+    public string LogPath => Path.Combine(Dir, "charu4.log");
+    private readonly Stopwatch _watch = Stopwatch.StartNew();
+    /// <summary>起動からの経過時間 (遅い箇所を調べる用)。</summary>
+    public TimeSpan Elapsed => _watch.Elapsed;
+
+    public AppSession()
+    {
+        // 本体は多重起動を防ぐので、利用者の Charu4 が動いていると起動できない
+        if (Mutex.TryOpenExisting($"Charu4_SingleInstance_{Environment.UserName}", out var m))
+        {
+            m.Dispose();
+            Assert.Fail("Charu4 が起動中です。終了してから実行してください。");
+        }
+
+        var exe = FindExe();
+        Dir = Path.Combine(Path.GetTempPath(), "charu4-uitest-" + Guid.NewGuid().ToString("N")[..8]);
+        CopyDir(Path.GetDirectoryName(exe)!, Dir);
+        // StockKey は空 (未登録) にして、Ctrl+無変換 を奪わない
+        File.WriteAllText(Path.Combine(Dir, "Charu4.ini"),
+            $"[General]\r\nDebug=1\r\n[Popup]\r\nHotKey={PopupHotKey}\r\nStockKey=\r\n", new UTF8Encoding(false));
+
+        App = Application.Launch(new ProcessStartInfo(Path.Combine(Dir, Path.GetFileName(exe))) { WorkingDirectory = Dir });
+        // 起動処理 (データ読み込み・ホットキー登録) が終わってメッセージループに入るまで待つ
+        App.WaitWhileBusy(TimeSpan.FromSeconds(15));
+        Assert.True(Retry.WhileFalse(() => File.Exists(Path.Combine(Dir, "Charu4.duckdb")), TimeSpan.FromSeconds(15)).Result,
+            "Charu4.duckdb が作られません (起動に失敗?)");
+    }
+
+    /// <summary>ホットキーでポップアップを開き、そのウィンドウを返す。</summary>
+    public Window OpenPopup()
+    {
+        PressPopupHotKey();
+        var popup = Retry.WhileNull(FindPopup, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Result;
+        Assert.True(popup is not null, "ポップアップが表示されません");
+        return popup!;
+    }
+
+    /// <summary><see cref="PopupHotKey"/> を押す。</summary>
+    public static void PressPopupHotKey()
+    {
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.F23);
+    }
+
+    /// <summary>表示中のポップアップ (なければ null)。</summary>
+    public Window? FindPopup()
+    {
+        return App.GetAllTopLevelWindows(Automation)
+            .FirstOrDefault(w => w.Title == "Charu4" && IsWindowVisible(w.Properties.NativeWindowHandle.Value));
+    }
+
+    /// <summary>キーを 1 つ押して、処理されるまで待つ。</summary>
+    public static void Press(VirtualKeyShort key)
+    {
+        Keyboard.Type(key);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>ウィンドウが非表示になるまで待つ。</summary>
+    public static bool WaitHidden(Window w, int timeoutMs = 3000)
+    {
+        var hwnd = w.Properties.NativeWindowHandle.Value;
+        return Retry.WhileTrue(() => IsWindowVisible(hwnd), TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(50)).Result;
+    }
+
+    /// <summary>ログ (Debug=1) の全文。本体が書き込み中でも読めるよう共有で開く。</summary>
+    public string ReadLog()
+    {
+        if (!File.Exists(LogPath))
+        {
+            return "";
+        }
+        using var fs = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var r = new StreamReader(fs, Encoding.UTF8);
+        return r.ReadToEnd();
+    }
+
+    /// <summary>ログに [ERROR] が出ていない (ST-13)。</summary>
+    public void AssertNoErrorInLog()
+    {
+        var errors = ReadLog().Split('\n').Where(l => l.Contains("[ERROR]")).ToList();
+        Assert.True(errors.Count == 0, "ログに [ERROR]:\n" + string.Join("\n", errors));
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            App.Kill();
+        }
+        catch
+        {
+            // 既に終了している
+        }
+        App.Dispose();
+        Automation.Dispose();
+        try
+        {
+            Retry.WhileException(() => Directory.Delete(Dir, true), TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            // 消せなくてもテストの結果には関係しない (一時フォルダ)
+        }
+    }
+
+    /// <summary>CHARU4_EXE、なければ同じ構成の build.ps1 の出力。</summary>
+    private static string FindExe()
+    {
+        if (Environment.GetEnvironmentVariable("CHARU4_EXE") is { Length: > 0 } env)
+        {
+            Assert.True(File.Exists(env), $"CHARU4_EXE のファイルがありません: {env}");
+            return env;
+        }
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Charu4.slnx")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.True(dir is not null, "Charu4.slnx が見つかりません");
+#if DEBUG
+        const string config = "Debug";
+#else
+        const string config = "Release";
+#endif
+        var exe = Path.Combine(dir!.FullName, "src", "Charu4.App", "bin", "Windows_NT", "x64", config,
+            "net10.0-windows10.0.19041.0", "Charu4.exe");
+        Assert.True(File.Exists(exe), $"Charu4.exe がありません。先に .\\build.ps1 {config} でビルドしてください: {exe}");
+        return exe;
+    }
+
+    /// <summary>ビルド出力をコピーする。ビルドした PC で前に動かしたときの設定・データ・ログは持ち込まない。</summary>
+    private static void CopyDir(string src, string dst)
+    {
+        string[] skip = { "Charu4.ini", "Charu4.duckdb", "Charu4.duckdb.wal", "charu4.log" };
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src))
+        {
+            if (!skip.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
+            {
+                File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
+            }
+        }
+        foreach (var d in Directory.GetDirectories(src))
+        {
+            CopyDir(d, Path.Combine(dst, Path.GetFileName(d)));
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint hwnd);
+}
