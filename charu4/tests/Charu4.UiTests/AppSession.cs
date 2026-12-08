@@ -66,7 +66,7 @@ public sealed class AppSession : IDisposable
         var exe = FindExe();
         Dir = Path.Combine(Path.GetTempPath(), "charu4-uitest-" + Guid.NewGuid().ToString("N")[..8]);
         CopyDir(Path.GetDirectoryName(exe)!, Dir);
-        // StockKey は空 (未登録) にして、Ctrl+無変換 を奪わない
+        // ストックモードキーも専用のキーにして、Ctrl+無変換 を奪わない
         File.WriteAllText(Path.Combine(Dir, "Charu4.ini"),
             $"[General]\r\nDebug=1\r\n[Popup]\r\nHotKey={PopupHotKey}\r\nStockKey={StockHotKey}\r\n{ini}\r\n", new UTF8Encoding(false));
         if (seed is not null)
@@ -143,7 +143,7 @@ public sealed class AppSession : IDisposable
     /// <summary><see cref="PopupHotKey"/> を押す。</summary>
     public static void PressPopupHotKey()
     {
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.F23);
+        Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.F23);
     }
 
     /// <summary><see cref="StockHotKey"/> を押す。</summary>
@@ -153,10 +153,23 @@ public sealed class AppSession : IDisposable
         Wait.UntilInputIsProcessed();
     }
 
-    /// <summary>修飾キー付きでキーを押す (Ctrl+C など)。</summary>
+    /// <summary>
+    /// 修飾キー付きでキーを押す (Ctrl+C など)。人の操作と同じく、押してから離すまでに少し間を置く
+    /// (一瞬で押して離すと、ホットキーを受けた本体の処理より先に修飾キーが離れることがある)。
+    /// </summary>
     public static void Chord(params VirtualKeyShort[] keys)
     {
-        Keyboard.TypeSimultaneously(keys);
+        foreach (var k in keys)
+        {
+            Keyboard.Press(k);
+            Thread.Sleep(20);
+        }
+        Thread.Sleep(30);
+        foreach (var k in keys.Reverse())
+        {
+            Keyboard.Release(k);
+            Thread.Sleep(20);
+        }
         Wait.UntilInputIsProcessed();
     }
 
@@ -230,6 +243,24 @@ public sealed class AppSession : IDisposable
     {
         return Retry.WhileFalse(() => FindInApp(cf => cf.ByClassName("#32770")) is null,
             TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(100)).Result;
+    }
+
+    /// <summary>
+    /// Shift+矢印キー。FlaUI の TypeSimultaneously だと、矢印が拡張キーとして送られずテンキー扱いになり、
+    /// Windows が Shift を一時的に離した入力に変えてしまう。
+    /// </summary>
+    public static void ShiftArrow(VirtualKeyShort arrow)
+    {
+        ushort vk = (ushort)arrow;
+        var inputs = new[]
+        {
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = 0x10 } },
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwFlags = 1 } },
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwFlags = 1 | 2 } },
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = 0x10, dwFlags = 2 } },
+        };
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        Wait.UntilInputIsProcessed();
     }
 
     /// <summary>アプリケーションキー (拡張キー)。</summary>
@@ -350,7 +381,7 @@ public sealed class AppSession : IDisposable
     public void AssertText(TargetWindow target, string expected, int timeoutMs = 5000)
     {
         var text = target.WaitText(t => t == expected, timeoutMs);
-        Assert.True(text == expected, $"期待「{expected}」実際「{text}」\n{ReadLog()}");
+        Assert.True(text == expected, $"期待「{expected}」実際「{text}」\n{ReadLog()}\n--- 貼り付け先が受け取ったもの\n{target.Events}");
     }
 
     /// <summary>ログに text を含む行が出るまで待つ。</summary>
