@@ -224,7 +224,7 @@ public class MacroTests
             target.Select(0, input.Length);
             s.Paste(item);
             Assert.True(Retry.WhileFalse(() => target.Text == expected, TimeSpan.FromSeconds(5)).Result,
-                $"{item}: 「{input}」→「{target.Text}」(期待「{expected}」)\n{s.ReadLog()}");
+                $"{item}: 「{input}」→「{target.Text}」(期待「{expected}」)\n{s.ReadLog()}\n--- 貼り付け先\n{target.Events}");
         }
 
         // 廃止タイプは通知する (PLG-05)。結果が空のときは貼り付けないので、選択範囲はそのまま残る (仕様書は「空に置き換わる」)

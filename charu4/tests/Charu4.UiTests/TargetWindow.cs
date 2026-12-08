@@ -19,6 +19,48 @@ public sealed class TargetWindow : IDisposable
     private readonly BlockingCollection<Action> _start = new();
     private WinForms.Form _form = null!;
     private WinForms.TextBox _box = null!;
+    private readonly ConcurrentQueue<string> _events = new();
+
+    /// <summary>テキストボックスが受け取ったキー・貼り付け (失敗したときの調査用)。</summary>
+    public string Events => string.Join("\n", _events);
+
+    /// <summary>受け取ったキー・WM_PASTE を記録するテキストボックス。</summary>
+    private sealed class LoggingTextBox(ConcurrentQueue<string> events) : WinForms.TextBox
+    {
+        protected override void WndProc(ref WinForms.Message m)
+        {
+            string? name = m.Msg switch
+            {
+                0x0100 => $"KEYDOWN {(WinForms.Keys)(int)m.WParam}",
+                0x0102 => $"CHAR {(int)m.WParam:X}",
+                0x0302 => "WM_PASTE",
+                0x0301 => "WM_COPY",
+                0x0007 => "SETFOCUS",
+                0x0008 => "KILLFOCUS",
+                _ => null,
+            };
+            if (m.Msg == 0x0302)
+            {
+                // 貼り付けの時点のクリップボード: 開けるか・テキストがあるか
+                bool text = IsClipboardFormatAvailable(13);
+                bool open = OpenClipboard(Handle);
+                if (open)
+                {
+                    CloseClipboard();
+                }
+                name += $" 開ける={open} テキスト={text} 開いている={Describe(GetOpenClipboardWindow())} seq={GetClipboardSequenceNumber()}";
+            }
+            if (name is not null)
+            {
+                events.Enqueue($"{DateTime.Now:HH:mm:ss.fff} {name}");
+            }
+            base.WndProc(ref m);
+            if (m.Msg == 0x0302)
+            {
+                events.Enqueue($"{DateTime.Now:HH:mm:ss.fff} 貼り付け後 長さ={TextLength}");
+            }
+        }
+    }
 
     public TargetWindow(string caption = Caption)
     {
@@ -34,7 +76,7 @@ public sealed class TargetWindow : IDisposable
                 // 他のウィンドウの後ろに出るとクリックが届かないので最前面にする (ポップアップはこれより後に最前面で出る)
                 TopMost = true,
             };
-            _box = new WinForms.TextBox { Multiline = true, AcceptsTab = true, AcceptsReturn = true, Dock = WinForms.DockStyle.Fill, HideSelection = false };
+            _box = new LoggingTextBox(_events) { Multiline = true, AcceptsTab = true, AcceptsReturn = true, Dock = WinForms.DockStyle.Fill, HideSelection = false };
             _form.Controls.Add(_box);
             _form.Shown += (_, _) => ready.Set();
             WinForms.Application.Run(_form);
@@ -196,6 +238,12 @@ public sealed class TargetWindow : IDisposable
 
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterClipboardFormatW(string name);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsClipboardFormatAvailable(uint format);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool OpenClipboard(nint hwnd);
