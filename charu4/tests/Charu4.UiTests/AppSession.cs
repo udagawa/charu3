@@ -120,7 +120,10 @@ public sealed class AppSession : IDisposable
     /// </summary>
     public void Restart()
     {
-        App.Kill();
+        if (!App.HasExited)
+        {
+            App.Kill();
+        }
         Assert.True(Retry.WhileFalse(() => App.HasExited, TimeSpan.FromSeconds(5)).Result, "終了しません");
         App.Dispose();
         // 多重起動防止の Mutex は所有プロセスの終了で解放される
