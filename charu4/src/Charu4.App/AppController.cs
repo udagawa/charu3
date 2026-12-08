@@ -946,6 +946,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 UpdateKeySet(_focus.ActiveWindow);
                 _focus.Restore();
                 Thread.Sleep(30);
+                Log.Info($"OnPopupClosed: 前面が貼り付け先={Native.GetForegroundWindow() == _focus.ActiveWindow}");
                 var items = result.Checked.Count > 0 ? result.Checked : new[] { result.Selected! };
                 string sel = items.Any(NeedsSelection) ? GetSelection(_keySet) : "";
                 foreach (var item in items)
