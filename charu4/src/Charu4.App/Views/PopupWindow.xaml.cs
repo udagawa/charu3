@@ -228,7 +228,10 @@ public sealed partial class PopupWindow : Window
             Rebuild(selected?.Item); // 次回表示用にツリー表示に戻す
         }
         Hide();
-        var result = new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>());
+        // Shift は Enter / ダブルクリックを処理している今の状態で見る。閉じた後 (OnPopupClosed) に
+        // GetAsyncKeyState で見ると、Shift を素早く離したときに「コピーのみ」にならず貼り付けてしまう
+        bool copyOnly = ok && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        var result = new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>(), copyOnly);
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _app.OnPopupClosed(result));
     }
 
