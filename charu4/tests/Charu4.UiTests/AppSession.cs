@@ -132,6 +132,129 @@ public sealed class AppSession : IDisposable
         Wait.UntilInputIsProcessed();
     }
 
+    /// <summary>タイトルが title の (表示中の) ウィンドウを待つ。</summary>
+    public Window WaitWindow(string title, int timeoutMs = 5000)
+    {
+        var w = Retry.WhileNull(() => App.GetAllTopLevelWindows(Automation)
+            .FirstOrDefault(w => w.Title == title && IsWindowVisible(w.Properties.NativeWindowHandle.Value)),
+            TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(100)).Result;
+        Assert.True(w is not null, $"「{title}」のウィンドウが出ません。出ているもの: {string.Join(", ", App.GetAllTopLevelWindows(Automation).Select(x => x.Title))}");
+        return w!;
+    }
+
+    /// <summary>
+    /// 本体のウィンドウ (とその子孫) から探す。所有されたウィンドウ (MessageBox・WPF の Popup) は UI Automation では
+    /// デスクトップ直下ではなく所有者のウィンドウの子に見える。
+    /// </summary>
+    public AutomationElement? FindInApp(Func<FlaUI.Core.Conditions.ConditionFactory, FlaUI.Core.Conditions.ConditionBase> cond)
+    {
+        try
+        {
+            var c = cond(Automation.ConditionFactory);
+            foreach (var w in App.GetAllTopLevelWindows(Automation))
+            {
+                if (w.FindFirst(FlaUI.Core.Definitions.TreeScope.Subtree, c) is { } e)
+                {
+                    return e;
+                }
+            }
+        }
+        catch
+        {
+            // 探している間にウィンドウが閉じた
+        }
+        return null;
+    }
+
+    /// <summary>本体の MessageBox (Win32 のダイアログ #32770) を待ち、本文を返す。</summary>
+    public (Window Box, string Text) WaitMessageBox(int timeoutMs = 5000)
+    {
+        var box = Retry.WhileNull(() => FindInApp(cf => cf.ByClassName("#32770")),
+            TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(100)).Result?.AsWindow();
+        Assert.True(box is not null, "メッセージボックスが出ません");
+        var text = string.Join("\n", box!.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)).Select(t => t.Name));
+        return (box, text);
+    }
+
+    /// <summary>メッセージボックスが閉じるまで待つ。</summary>
+    public bool WaitMessageBoxClosed(int timeoutMs = 3000)
+    {
+        return Retry.WhileFalse(() => FindInApp(cf => cf.ByClassName("#32770")) is null,
+            TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(100)).Result;
+    }
+
+    /// <summary>アプリケーションキー (拡張キー)。</summary>
+    public static void PressApps() => PressVk(0x5D, extended: true);
+
+    /// <summary>Alt 単独 (左 Alt)。FlaUI の ALT は拡張キー (右 Alt) で送られる。</summary>
+    public static void PressAlt() => PressVk(0x12, extended: false);
+
+    /// <summary>メッセージボックスのボタン ("はい" "いいえ" "OK" など。アクセスキー付きの名前でも前方一致で探す) を押す。</summary>
+    public static void ClickButton(AutomationElement parent, string name)
+    {
+        var b = Retry.WhileNull(() => parent.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button))
+            .FirstOrDefault(e => e.Name == name || e.Name.StartsWith(name + "(", StringComparison.Ordinal)), TimeSpan.FromSeconds(3)).Result;
+        Assert.True(b is not null, $"ボタン「{name}」がありません");
+        b!.AsButton().Invoke();
+    }
+
+    /// <summary>表示中のコンテキストメニュー (WPF の ContextMenu は独立したポップアップのウィンドウ)。</summary>
+    public AutomationElement WaitContextMenu()
+    {
+        var menu = Retry.WhileNull(() => FindInApp(cf => cf.ByClassName("ContextMenu")),
+            TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(100)).Result;
+        Assert.True(menu is not null, "メニューが出ません");
+        return menu!;
+    }
+
+    /// <summary>メニュー項目の名前 (アクセスキーの "_" は UIA の名前では消える)。</summary>
+    public static string[] MenuItemNames(AutomationElement menu)
+    {
+        return menu.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)).Select(e => e.Name).ToArray();
+    }
+
+    public static void InvokeMenuItem(AutomationElement menu, string prefix)
+    {
+        var mi = menu.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem))
+            .FirstOrDefault(e => e.Name.StartsWith(prefix, StringComparison.Ordinal));
+        Assert.True(mi is not null, $"メニュー「{prefix}」がありません: {string.Join(", ", MenuItemNames(menu))}");
+        mi!.AsMenuItem().Invoke();
+    }
+
+    /// <summary>仮想キーを SendInput で押して離す。FlaUI の Keyboard は Apps キーなどに拡張キーのフラグを付けないので、こちらを使う。</summary>
+    public static void PressVk(ushort vk, bool extended)
+    {
+        uint flags = extended ? 1u : 0u; // KEYEVENTF_EXTENDEDKEY
+        var inputs = new[]
+        {
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwFlags = flags } },
+            new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwFlags = flags | 2 /* KEYUP */ } },
+        };
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        Wait.UntilInputIsProcessed();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public nint dwExtraInfo;
+    }
+
+    /// <summary>INPUT (キーボードのみ使う。union の大きさは MOUSEINPUT に合わせる)。</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT
+    {
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(8)] public KEYBDINPUT ki;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+
     /// <summary>ウィンドウが非表示になるまで待つ。</summary>
     public static bool WaitHidden(Window w, int timeoutMs = 3000)
     {
