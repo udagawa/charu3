@@ -49,6 +49,33 @@ public sealed class PopupView(AppSession s, Window window)
         }
     }
 
+    /// <summary>選択中の項目のタイトル (絞り込み中はフォーカスが入力欄にあるので、選択で見る)。</summary>
+    public string? SelectedName()
+    {
+        try
+        {
+            return Tree.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
+                .FirstOrDefault(e => e.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true)?.Name;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void WaitSelected(string title)
+    {
+        Assert.True(Retry.WhileFalse(() => SelectedName() == title, Timeout).Result,
+            $"「{title}」が選択されていません (選択: {SelectedName()})");
+    }
+
+    /// <summary>文字を打って絞り込み、title の項目が選ばれるのを待つ。</summary>
+    public void Filter(string text, string title)
+    {
+        AppSession.Type(text);
+        WaitSelected(title);
+    }
+
     public void WaitFocus(string title)
     {
         Assert.True(Retry.WhileFalse(() => FocusedName() == title, Timeout).Result,

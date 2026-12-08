@@ -11,6 +11,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <RootNamespace>Charu4.UiTests</RootNamespace>
+    <!-- 貼り付け先のウィンドウ (TargetWindow) に使う -->
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
@@ -21,5 +23,12 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Xunit.Abstractions" />
+    <!-- FlaUI の Application / Window などと名前がぶつかるので、WinForms は別名で使う -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- テストデータを本体と同じ形式 (DuckDB) で用意する -->
+    <ProjectReference Include="..\..\src\Charu4.Core\Charu4.Core.csproj" />
   </ItemGroup>
 </Project>

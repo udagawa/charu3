@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Charu4.Core.Data;
+using Charu4.Core.Storage;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
@@ -38,6 +40,9 @@ public sealed class AppSession : IDisposable
     /// <summary>ポップアップのホットキー。普段使われない組み合わせ (App.Tests は F24 を使う)。</summary>
     public const string PopupHotKey = "Ctrl+Alt+Shift+F23";
 
+    /// <summary>ストックモードのホットキー (Ctrl+無変換 を奪わない)。</summary>
+    public const string StockHotKey = "Ctrl+Alt+Shift+F22";
+
     public string Dir { get; }
     public Application App { get; }
     public UIA3Automation Automation { get; } = new();
@@ -46,7 +51,9 @@ public sealed class AppSession : IDisposable
     /// <summary>起動からの経過時間 (遅い箇所を調べる用)。</summary>
     public TimeSpan Elapsed => _watch.Elapsed;
 
-    public AppSession()
+    /// <param name="seed">起動前にデータ (Charu4.duckdb) を作る。null なら本体の初期データ (履歴 / 今日の日付)。</param>
+    /// <param name="ini">Charu4.ini に追記する行 ("[Section]" や "Key=Value")。</param>
+    public AppSession(Action<DataTree>? seed = null, string ini = "")
     {
         // 本体は多重起動を防ぐので、利用者の Charu4 が動いていると起動できない
         if (Mutex.TryOpenExisting($"Charu4_SingleInstance_{Environment.UserName}", out var m))
@@ -60,7 +67,13 @@ public sealed class AppSession : IDisposable
         CopyDir(Path.GetDirectoryName(exe)!, Dir);
         // StockKey は空 (未登録) にして、Ctrl+無変換 を奪わない
         File.WriteAllText(Path.Combine(Dir, "Charu4.ini"),
-            $"[General]\r\nDebug=1\r\n[Popup]\r\nHotKey={PopupHotKey}\r\nStockKey=\r\n", new UTF8Encoding(false));
+            $"[General]\r\nDebug=1\r\n[Popup]\r\nHotKey={PopupHotKey}\r\nStockKey={StockHotKey}\r\n{ini}\r\n", new UTF8Encoding(false));
+        if (seed is not null)
+        {
+            var tree = new DataTree();
+            seed(tree);
+            new DuckDbDataStore(Path.Combine(Dir, DuckDbDataStore.DefaultFileName)).Save(tree);
+        }
 
         App = Application.Launch(new ProcessStartInfo(Path.Combine(Dir, Path.GetFileName(exe))) { WorkingDirectory = Dir });
         // 起動処理 (データ読み込み・ホットキー登録) が終わってメッセージループに入るまで待つ
@@ -82,6 +95,27 @@ public sealed class AppSession : IDisposable
     public static void PressPopupHotKey()
     {
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.F23);
+    }
+
+    /// <summary><see cref="StockHotKey"/> を押す。</summary>
+    public static void PressStockHotKey()
+    {
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.SHIFT, VirtualKeyShort.F22);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>修飾キー付きでキーを押す (Ctrl+C など)。</summary>
+    public static void Chord(params VirtualKeyShort[] keys)
+    {
+        Keyboard.TypeSimultaneously(keys);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>文字列を入力する。</summary>
+    public static void Type(string text)
+    {
+        Keyboard.Type(text);
+        Wait.UntilInputIsProcessed();
     }
 
     /// <summary>表示中のポップアップ (なければ null)。</summary>
