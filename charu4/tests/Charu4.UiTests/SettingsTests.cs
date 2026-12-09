@@ -113,7 +113,7 @@ public class SettingsTests
         try
         {
             using var s = new AppSession(TestData.Items(("alpha", "a")),
-                "[Popup]\r\nStockKey=Ctrl+Alt+Shift+F16\r\n[App1]\r\nTitle=UiTestApp\r\nMatch=Include\r\nPaste=Ctrl+V\r\n[Templates]\r\nMacro16=テスト@D@テスト本文");
+                "[Popup]\r\nStockKey=Ctrl+Alt+Shift+F16\r\n[App1]\r\nTitle=UiTestApp\r\nMatch=Include\r\nPaste=Ctrl+V\r\n[Templates]\r\nMacro16=テスト@D@テスト本文"); // gitleaks:allow (ホットキーの設定)
             s.WaitLog("RegisterHotKey 失敗"); // HK-05
 
             var dlg = OpenSettings(s, "キー設定");
