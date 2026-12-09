@@ -6,12 +6,11 @@ It is a rewrite in **C# + WPF** of **Charu3** (MFC/C++), which has been develope
 
 !!! note "Ported and developed only by AI"
     Charu4 has been ported and developed only by AI (Claude Code). All code, tests and documentation were written by AI,
-    with no human code review or testing on a real machine.
+    with no human code review.
 
-!!! warning "Not yet run or tested"
-    Charu4 has never been launched on a real Windows machine. App behavior such as hotkeys, pasting,
-    clipboard monitoring and the popup has not been verified. Only the build and the Core unit tests
-    (data, macros, storage, etc.) are known to pass. Back up important data before using it.
+!!! warning "Under development"
+    Besides unit tests, the UI is covered by automated tests where possible, but it has not yet been tested by hand.
+    Back up important data before using it.
 
 ## Features
 
