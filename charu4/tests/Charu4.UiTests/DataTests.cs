@@ -240,8 +240,8 @@ public class DataTests
                 f.Item("hf1", "1");
                 f.Item("hf2", "2");
             }, open: false);
-            b.Item("dc", "古い本文", "DirectCopyKey=ctrl+alt+shift+F19");
-            b.Folder("dcfolder", "DirectCopyKey=ctrl+alt+shift+F18", f => { }, open: true);
+            b.Item("dc", "古い本文", "DirectCopyKey=ctrl+alt+shift+F19"); // gitleaks:allow (ホットキーの設定)
+            b.Folder("dcfolder", "DirectCopyKey=ctrl+alt+shift+F18", f => { }, open: true); // gitleaks:allow
         }));
         using var target = new TargetWindow();
         target.Activate();
