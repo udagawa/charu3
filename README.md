@@ -72,7 +72,7 @@ cd charu4
 .\build.ps1 Release    # Release
 ```
 
-出力: `charu4\src\Charu4.App\bin\Windows_NT\x64\<構成>\net10.0-windows10.0.19041.0\Charu4.exe`
+出力: `charu4\dist\Charu4.exe` (ビルドが終わると `bin\` の出力一式を `charu4\dist\` にコピーします。dist に置いた `Charu4.ini`・`Charu4.duckdb`・ログは残ります)
 
 Visual Studio 2022/2026 で `charu4\Charu4.slnx` を開いてもビルドできます (スタートアッププロジェクトは `Charu4.App`、プラットフォーム x64)。
 

@@ -36,7 +36,7 @@ Charu4 は AI のみで開発され、UI も自動テストできる部分はテ
    cd charu4
    .\build.ps1            # Debug
    ```
-   出力: `charu4\src\Charu4.App\bin\Windows_NT\x64\Debug\net10.0-windows10.0.19041.0\Charu4.exe`
+   出力: `charu4\dist\Charu4.exe` (ビルドのたびに上書きされます。dist に置いた ini・データ・ログは残ります)
    (以下、このフォルダを **`<EXE>`** と書きます)
 3. **ポータブル運用にする** (テストのデータを `%APPDATA%` に混ぜないため): `<EXE>` に `Charu4.ini` を UTF-8 で作り、次の 2 行だけ書く
    ```ini
