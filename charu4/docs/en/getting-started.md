@@ -24,12 +24,12 @@ To start it automatically with Windows, turn on **Start Charu4 when Windows star
 
 | Condition | Location |
 |---|---|
-| `Charu4.ini` exists in the same folder as `Charu4.exe` | The exe folder ("portable mode", e.g. carried on a USB drive) |
+| `Charu4.toml` exists in the same folder as `Charu4.exe` | The exe folder ("portable mode", e.g. carried on a USB drive) |
 | Otherwise | `%APPDATA%\Charu4\` |
 
 Stored files:
 
-- `Charu4.ini` — Settings (UTF-8)
+- `Charu4.toml` — Settings (UTF-8)
 - `Charu4.duckdb` — Snippets, history, and other data
 - `charu4.log` — Debug log (only when enabled in Settings)
 
@@ -65,5 +65,5 @@ Tray menu:
 
 ## First launch
 
-- Without `Charu4.ini`, Charu4 starts with the defaults. Without a data file, it creates a "History" folder (`Count=20` `Lock=yes`: keeps 20 items, saved as locked items) containing a sample date macro
+- Without `Charu4.toml`, Charu4 starts with the defaults. Without a data file, it creates a "History" folder (`Count=20` `Lock=yes`: keeps 20 items, saved as locked items) containing a sample date macro
 - Charu3 settings and data are not read automatically. Convert them first with `charu4-migrate.exe` ([Migration](migration.md))

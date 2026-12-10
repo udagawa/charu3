@@ -13,7 +13,7 @@ Paths are relative to `charu4/src/`.
 | Position (caret/mouse/corners/center) | `AppController.GetPopupPos`, `Interop/FocusInfo.Capture` | Converts `rcCaret` from `GetGUIThreadInfo` to screen coordinates; falls back to the mouse position. Work area from `GetMonitorInfo` |
 | Off-screen correction, DPI scaling of size | `Interop/ScreenHelper.Revise`, `PopupWindow.ScaleAt` | Always kept within the work area; the caret offset is fixed (X −20, Y 0). `GetDpiForMonitor` converts 96-dpi-based sizes to physical pixels |
 | Tree display, remembering expand state | `Views/PopupWindow.xaml(.cs)`, `Views/NodeViewModel.cs` | `TreeView` + ViewModel. `IsExpanded` is synced to `DataItem.IsOpen` (always remembered) |
-| Remember selection | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | Saves the selected ID to the ini on close and selects that item next time |
+| Remember selection | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | Saves the selected ID to the settings file on close and selects that item next time |
 | Paste with Enter/double-click | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | See "Paste flow" below |
 | Copy only with `Shift+Enter` | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | If `Shift` is held, only puts the macro-expanded result on the clipboard |
 | Space/Shift+↑↓/Shift+← navigation | `PopupWindow.Tree_PreviewKeyDown` | Moves through the display-order list (`VisibleNodes`) according to the expand state |
@@ -50,7 +50,7 @@ Paths are relative to `charu4/src/`.
 | Image history | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | Only when there is no text: reads PNG / CF_DIBV5 / CF_DIB and stores PNG. Pastes as CF_DIB + PNG |
 | Auto-save | `AppController.ScheduleSave` (timer 608), `SaveData` | Saves to DuckDB in one batch 3 seconds after a change |
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` only. Other files point to `DataImporter.MigrateToolName` |
-| Migration from Charu3 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Charu3Ini`, `Legacy.UpgradeRecords/ConvertIni`, `Storage/DataImporter.Migrate` | Not in the app. `.c3d` → DuckDB, `Charu3.ini` → `Charu4.ini`. `Legacy` converts `$WR` and lists uses of removed features as warnings |
+| Migration from Charu3 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Charu3Ini`, `Legacy.UpgradeRecords/ConvertIni`, `Storage/DataImporter.Migrate` | Not in the app. `.c3d` → DuckDB, `Charu3.ini` → `Charu4.toml`. `Legacy` converts `$WR` and lists uses of removed features as warnings |
 | Migration from other tools | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | Not in the app. Opening an unsupported format in the app points to `DataImporter.MigrateToolName` |
 | History exclusion (password managers) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | Not recorded if `ExcludeClipboardContentFromMonitorProcessing` etc. is present |
 | Confirmation on import | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | Counts `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` and asks |

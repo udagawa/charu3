@@ -18,10 +18,10 @@ graph LR
 
 | プロジェクト | 役割 | 依存 |
 |---|---|---|
-| `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET |
+| `Charu4.Core` | データモデル・ツリー操作・DuckDB 保存・設定・マクロ展開。**Windows API に依存しない** | DuckDB.NET, Tomlyn |
 | `Charu4.Scripting` | C# マクロ (`<charuCS>`) の実行 | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | 常駐・トレイ・ホットキー・クリップボード監視・キー送信・ポップアップ・ダイアログ | WPF (Fluent テーマ) |
-| `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB、`Charu3.ini` → `Charu4.ini` の移行 CLI (`charu4-migrate.exe`)。`.c3d` の読み込み (`C3dReader`)・他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植)・削った機能の置き換えと警告 (`Legacy`) は **本体に入れずここだけ** に置く | Core |
+| `Charu4.Migrate` | `.c3d` / 他ソフト形式 → DuckDB、`Charu3.ini` → `Charu4.toml` の移行 CLI (`charu4-migrate.exe`)。`.c3d` の読み込み (`C3dReader`)・他ソフト形式 (`Formats/`、旧 `RW_*.dll` の移植)・削った機能の置き換えと警告 (`Legacy`) は **本体に入れずここだけ** に置く | Core |
 | `Charu4.Core.Tests` | Core / Scripting / Migrate の単体テスト (Linux でも実行可能) | xUnit |
 | `Charu4.App.Tests` | App の Win32 Interop (クリップボード・キー送信・ホットキー) のテスト (Windows のみ) | xUnit |
 
@@ -74,7 +74,7 @@ sequenceDiagram
     P->>A: Application.Start
     A->>A: DispatcherShutdownMode = OnExplicitShutdown<br/>(ウィンドウ無しで常駐)
     A->>C: Start()
-    C->>C: Charu4Settings.LoadOrCreate (ini の場所決定)
+    C->>C: Charu4Settings.LoadOrCreate (設定ファイルの場所決定)
     C->>C: MessageWindow / Clipboard / HotKey / Tray 作成
     C->>C: LoadData (DuckDB、無ければ初期データを作成)
     C->>C: PopupWindow 作成 (非表示)
@@ -185,11 +185,14 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version (
 
 ## 設定
 
-`Charu4Settings` が Charu4 独自の書式 (`[General]` `[Popup]` `[Keys]` `[App1]` など。ホットキーは `Ctrl+Shift+F1`、色は `#RRGGBB`) で読み書きします。`Charu3.ini` (`[PouupSetting]` などの元の綴り) は移行ツールの `Charu3Ini` だけが読みます。
+`Charu4Settings` が `Charu4.toml` (TOML。`[general]` `[popup]` `[keys]` `[[app]]` `[[template.macro]]` など。ホットキーは `"Ctrl+Shift+F1"`、色は `"#RRGGBB"`) を読み書きします。`Charu3.ini` (`[PouupSetting]` などの元の綴り) は移行ツールの `Charu3Ini` だけが読みます。
 
-- `IniFile` は自前実装。読み込み時に UTF-8 として不正なバイト列なら cp932 とみなし、保存は常に UTF-8 (BOM なし)
+- `TomlDoc` が Tomlyn の構文木 (コメント・空白を含む) を直接書き換えます。保存は「設定ファイルを読み直す → 値が変わったキーだけ差し替える → 変わっていれば書き込む」なので、利用者が書いたコメント・並び・知らないキーは残ります。新しいキーはテーブルの末尾、新しいテーブルは決まった位置 (`[[app]]` は `[keys]` の後など) に足します
+- 構文エラーがあると `LoadError` に入れて既定値で動き、`Save` / `SaveEnv` は書き込まずに false を返します (本体はトレイ通知)
+- 値の型が違うキーは既定値。UTF-8 (BOM なし)・改行 LF で保存。複数行の文字列 (テンプレート) は `'''…'''` で書き、読むときに CRLF に戻します
+- `IniFile` (cp932 も読める INI) は Charu3.ini を読むために移行ツールだけにあります
 - 設定画面は `Clone()` したコピーを編集し、OK で差し替え (キャンセル時に影響しない)
-- 保存場所は `LoadOrCreate` で決定 (exe フォルダに `Charu4.ini` があればポータブル、無ければ `%APPDATA%\Charu4`)
+- 保存場所は `LoadOrCreate` で決定 (exe フォルダに `Charu4.toml` があればポータブル、無ければ `%APPDATA%\Charu4`)
 - Charu4 で削った設定のキーは読み書きしない。`Charu3.ini` からの変換と警告は `Charu4.Migrate/Legacy.ConvertIni`
 
 ## マクロエンジン

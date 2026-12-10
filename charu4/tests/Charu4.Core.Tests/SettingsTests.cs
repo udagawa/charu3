@@ -5,13 +5,13 @@ namespace Charu4.Core.Tests;
 
 public class SettingsTests : IDisposable
 {
-    private readonly string _dir = Directory.CreateTempSubdirectory("charu4ini").FullName;
+    private readonly string _dir = Directory.CreateTempSubdirectory("charu4settings").FullName;
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
     [Fact]
     public void Defaults_WhenEmpty()
     {
-        var s = Charu4Settings.FromIni(new IniFile(), _dir);
+        var s = Charu4Settings.FromToml(new TomlDoc(), _dir);
         Assert.Equal(88u, s.Popup.PopupKey);
         Assert.Equal(HotKeyModifiers.Alt, s.Popup.PopupKeyMod);
         Assert.Equal('V', (char)s.Keys.Default.PasteVk);
@@ -23,19 +23,19 @@ public class SettingsTests : IDisposable
     [Fact]
     public void DataFile_InsideIniDir_IsSavedRelative()
     {
-        var ini = Path.Combine(_dir, "Charu4.ini");
+        var ini = Path.Combine(_dir, "Charu4.toml");
         File.WriteAllText(ini, "");
         var s = Charu4Settings.Load(ini, _dir);
         s.DataFile = Path.Combine(_dir, "data", "my.duckdb");
         s.Save();
-        Assert.Contains("DataFile=" + Path.Combine("data", "my.duckdb"), File.ReadAllText(ini));
+        Assert.Equal(Path.Combine("data", "my.duckdb"), TomlDoc.Load(ini).Table("data")!.GetString("data_file"));
 
         // フォルダごと移動しても読める
         var moved = Directory.CreateTempSubdirectory("charu4moved").FullName;
         try
         {
-            File.Copy(ini, Path.Combine(moved, "Charu4.ini"));
-            var m = Charu4Settings.Load(Path.Combine(moved, "Charu4.ini"), moved);
+            File.Copy(ini, Path.Combine(moved, "Charu4.toml"));
+            var m = Charu4Settings.Load(Path.Combine(moved, "Charu4.toml"), moved);
             Assert.Equal(Path.Combine(moved, "data", "my.duckdb"), m.DataFile);
             Assert.Equal(m.DataFile, m.Clone().DataFile);
         }
@@ -48,13 +48,13 @@ public class SettingsTests : IDisposable
     [Fact]
     public void DataFile_OutsideIniDir_IsSavedAbsolute()
     {
-        var ini = Path.Combine(_dir, "Charu4.ini");
+        var ini = Path.Combine(_dir, "Charu4.toml");
         File.WriteAllText(ini, "");
         var s = Charu4Settings.Load(ini, _dir);
         var other = Path.GetFullPath(Path.Combine(_dir, "..", "elsewhere.duckdb"));
         s.DataFile = other;
         s.Save();
-        Assert.Contains("DataFile=" + other, File.ReadAllText(ini));
+        Assert.Equal(other, TomlDoc.Load(ini).Table("data")!.GetString("data_file"));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class SettingsTests : IDisposable
             """;
         var src = Path.Combine(_dir, "Charu3.ini");
         File.WriteAllBytes(src, Encoding.GetEncoding(932).GetBytes(legacy));
-        var dst = Path.Combine(_dir, "appdata", "Charu4.ini");
+        var dst = Path.Combine(_dir, "appdata", "Charu4.toml");
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
 
         var warnings = Charu4.Migrate.Legacy.ConvertIni(src, dst);
@@ -95,9 +95,10 @@ public class SettingsTests : IDisposable
         Assert.DoesNotContain(warnings, w => w.Contains("CaretHoseiX") || w.Contains("NoClear"));
 
         var text = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(dst)); // UTF-8 として正しいこと
-        Assert.Contains("[App1]\r\nTitle=秀丸", text);
-        Assert.Contains("HotKey=Ctrl+Shift+C", text);
-        Assert.DoesNotContain("PouupSetting", text); // Charu4.ini は Charu4 の書式
+        Assert.Contains("[[app]]\ntitle = \"秀丸\"", text);
+        Assert.Contains("hotkey = \"Ctrl+Shift+C\"", text);
+        Assert.DoesNotContain("PouupSetting", text); // Charu4.toml は Charu4 の書式
+        Assert.False(TomlDoc.Parse(text).HasErrors);
 
         var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
         Assert.Equal(67u, s.Popup.PopupKey);
@@ -122,25 +123,26 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Charu4Ini_IsReadable_AndRoundTrips()
+    public void Charu4Toml_IsReadable_AndRoundTrips()
     {
-        var ini = Path.Combine(_dir, "Charu4.ini");
-        File.WriteAllText(ini, """
-            [Popup]
-            HotKey=Ctrl+Alt+NUM+
-            StockKey=
-            [Visual]
-            BackColor=#102030
-            [Keys]
-            Paste=Shift+INSERT
-            [App1]
-            Title=ターミナル
-            Match=Backward
-            Method=Message
-            [App2]
-            Title=Excel
+        var path = Path.Combine(_dir, "Charu4.toml");
+        File.WriteAllText(path, """
+            [popup]
+            hotkey = "Ctrl+Alt+NUM+"
+            stock_key = ""
+            [visual]
+            back_color = "#102030"
+            [keys]
+            paste = "Shift+INSERT"
+            [[app]]
+            title = "ターミナル"
+            match = "Backward"
+            method = "Message"
+            [[app]]
+            title = "Excel"
             """);
-        var s = Charu4Settings.Load(ini, _dir);
+        var s = Charu4Settings.Load(path, _dir);
+        Assert.Null(s.LoadError);
         Assert.Equal(HotKeyModifiers.Control | HotKeyModifiers.Alt, s.Popup.PopupKeyMod);
         Assert.Equal(0x6Bu, s.Popup.PopupKey);
         Assert.Equal(0u, s.Popup.FifoKey);
@@ -151,15 +153,160 @@ public class SettingsTests : IDisposable
         Assert.Equal(KeySendMethod.Message, s.Keys.AppKeys[0].Key.Method);
 
         s.Keys.AppKeys.RemoveAt(1);
-        s.Save();
-        var text = File.ReadAllText(ini);
-        Assert.DoesNotContain("[App2]", text);
-        var re = Charu4Settings.Load(ini, _dir);
+        Assert.True(s.Save());
+        var text = File.ReadAllText(path);
+        Assert.DoesNotContain("Excel", text);
+        var re = Charu4Settings.Load(path, _dir);
+        Assert.Null(re.LoadError);
         Assert.Equal(s.Popup.PopupKey, re.Popup.PopupKey);
         Assert.Equal(s.Popup.PopupKeyMod, re.Popup.PopupKeyMod);
         Assert.Equal(0x102030, re.Visual.BackColor);
         Assert.Single(re.Keys.AppKeys);
         Assert.Equal("ターミナル", re.Keys.AppKeys[0].Title);
+        Assert.Equal(s.MacroTemplates, re.MacroTemplates);
+        Assert.Equal(s.DataMacroTemplates, re.DataMacroTemplates);
+    }
+
+    [Fact]
+    public void Save_KeepsComments_AndUnknownKeys()
+    {
+        var path = Path.Combine(_dir, "Charu4.toml");
+        File.WriteAllText(path, """
+            # 自分用のメモ
+            [general]
+            to_clipboard = false   # 行末のコメント
+            my_key = "そのまま"
+
+            # ポップアップ
+            [popup]
+            hotkey = "Alt+X"
+
+            # アプリごと
+            [[app]]
+            title = "A"   # A のコメント
+
+            # B の前のコメント
+            [[app]]
+            title = "B"
+
+            # 最後のコメント
+            [template]
+            """);
+        var s = Charu4Settings.Load(path, _dir);
+        s.Etc.ToClipboard = true;
+        s.Keys.AppKeys[0].Title = "A2";
+        s.Keys.AppKeys.Add(new AppKeySetting { Title = "C" });
+        Assert.True(s.Save());
+        var text = File.ReadAllText(path);
+        Assert.Contains("# 自分用のメモ\n[general]\nto_clipboard = true   # 行末のコメント\nmy_key = \"そのまま\"\n", text);
+        Assert.Contains("# ポップアップ\n[popup]\nhotkey = \"Alt+X\"", text);
+        Assert.Contains("title = \"A2\"   # A のコメント", text);
+        Assert.Contains("# B の前のコメント\n[[app]]\ntitle = \"B\"", text);
+        Assert.Contains("# 最後のコメント\n[template]", text);
+        Assert.False(TomlDoc.Parse(text).HasErrors);
+
+        // 並び: 既存の [[app]] の後ろに足す
+        Assert.True(text.IndexOf("title = \"B\"", StringComparison.Ordinal) < text.IndexOf("title = \"C\"", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("title = \"C\"", StringComparison.Ordinal) < text.IndexOf("# 最後のコメント", StringComparison.Ordinal));
+
+        // 消しても他のコメントは残る
+        var re = Charu4Settings.Load(path, _dir);
+        Assert.Equal(new[] { "A2", "B", "C" }, re.Keys.AppKeys.Select(a => a.Title));
+        re.Keys.AppKeys.RemoveAt(1);
+        Assert.True(re.Save());
+        text = File.ReadAllText(path);
+        Assert.DoesNotContain("\"B\"", text);
+        Assert.Contains("# 自分用のメモ", text);
+        Assert.Contains("# 最後のコメント\n[template]", text);
+        Assert.Equal(new[] { "A2", "C" }, Charu4Settings.Load(path, _dir).Keys.AppKeys.Select(a => a.Title));
+    }
+
+    [Fact]
+    public void Save_WritesOnlyWhenChanged()
+    {
+        var path = Path.Combine(_dir, "Charu4.toml");
+        var s = Charu4Settings.LoadOrCreate(_dir, _dir);
+        Assert.True(s.Save()); // 初回は作る
+        var first = File.ReadAllText(path);
+        Assert.False(TomlDoc.Parse(first).HasErrors);
+
+        // 手で書き換えた後、変わっていなければ書き込まない
+        File.WriteAllText(path, "# 手で書いた\n" + first);
+        var stamp = new DateTime(2020, 1, 1);
+        File.SetLastWriteTime(path, stamp);
+        var re = Charu4Settings.Load(path, _dir);
+        Assert.True(re.Save());
+        Assert.True(re.SaveEnv());
+        Assert.Equal(stamp, File.GetLastWriteTime(path));
+
+        re.PopupWidth = 400;
+        Assert.True(re.SaveEnv());
+        Assert.NotEqual(stamp, File.GetLastWriteTime(path));
+        Assert.StartsWith("# 手で書いた\n", File.ReadAllText(path));
+        Assert.Equal(400, Charu4Settings.Load(path, _dir).PopupWidth);
+    }
+
+    [Fact]
+    public void SyntaxError_UsesDefaults_AndDoesNotOverwrite()
+    {
+        var path = Path.Combine(_dir, "Charu4.toml");
+        const string broken = "[popup]\nhotkey = \"Ctrl+F1\"\nwidth = \n";
+        File.WriteAllText(path, broken);
+        var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));
+        Assert.NotNull(s.LoadError);
+        Assert.Contains("Charu4.toml(3,", s.LoadError);
+        Assert.Equal(HotKeyModifiers.Alt, s.Popup.PopupKeyMod); // 既定値
+        s.PopupWidth = 999;
+        Assert.False(s.Save());
+        Assert.False(s.SaveEnv());
+        Assert.Equal(broken, File.ReadAllText(path));
+
+        // 起動後に壊れた場合も上書きしない
+        File.WriteAllText(path, "");
+        var ok = Charu4Settings.Load(path, _dir);
+        File.WriteAllText(path, broken);
+        Assert.False(ok.Save());
+        Assert.Equal(broken, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Templates_AreTableArrays_WithMultilineText()
+    {
+        var path = Path.Combine(_dir, "Charu4.toml");
+        File.WriteAllText(path, "");
+        var s = Charu4Settings.Load(path, _dir);
+        s.MacroTemplates = new()
+        {
+            new("複数行", MacroTemplateTarget.Data, "<charuCS>\r\nvar a = \"x\\y\";\r\na\r\n</charuCS>"),
+            new("1 行", MacroTemplateTarget.All, "C:\\path \"q\""),
+        };
+        s.DataMacroTemplates = new() { new("履歴数", MacroTemplateTarget.HistoryFolder, "Count=") };
+        Assert.True(s.Save());
+        var text = File.ReadAllText(path);
+        Assert.Contains("[[template.macro]]\nname = \"複数行\"\ntarget = \"data\"\ntext = '''\n<charuCS>\nvar a = \"x\\y\";\na\n</charuCS>'''\n", text);
+        Assert.Contains("text = 'C:\\path \"q\"'", text);
+        Assert.Contains("[[template.data_macro]]\nname = \"履歴数\"\ntarget = \"history\"", text);
+        Assert.True(text.IndexOf("[[template.macro]]", StringComparison.Ordinal) < text.IndexOf("[[template.data_macro]]", StringComparison.Ordinal));
+
+        var re = Charu4Settings.Load(path, _dir);
+        Assert.Equal(s.MacroTemplates, re.MacroTemplates); // 改行は CRLF に戻る
+        Assert.Equal(s.DataMacroTemplates, re.DataMacroTemplates);
+
+        // 保存し直しても変わらない
+        File.SetLastWriteTime(path, new DateTime(2020, 1, 1));
+        Assert.True(re.Save());
+        Assert.Equal(new DateTime(2020, 1, 1), File.GetLastWriteTime(path));
+    }
+
+    [Fact]
+    public void SettingsFile_WrongTypes_UseDefaults()
+    {
+        var path = Path.Combine(_dir, "Charu4.toml");
+        File.WriteAllText(path, "[general]\nrecord_image = 0\n[popup]\nwidth = \"300\"\n");
+        var s = Charu4Settings.Load(path, _dir);
+        Assert.Null(s.LoadError);
+        Assert.True(s.Etc.RecordImage);
+        Assert.Equal(250, s.PopupWidth);
     }
 
     [Fact]
@@ -179,7 +326,7 @@ public class SettingsCloneTests
     [Fact]
     public void Clone_IsDeepAndEqual()
     {
-        var s = Charu4Settings.FromIni(new IniFile(), "/tmp");
+        var s = Charu4Settings.FromToml(new TomlDoc(), "/tmp");
         s.Keys.AppKeys.Add(new AppKeySetting { Title = "X" });
         s.Popup.PopupKey = 70;
         var c = s.Clone();

@@ -40,5 +40,5 @@
 
 ## Charu3 の設定・データが読み込まれない
 
-Charu4 は `Charu3.ini` や `.c3d` を直接読みません。移行ツール `charu4-migrate.exe` で `Charu4.ini` / `Charu4.duckdb` に変換し、
+Charu4 は `Charu3.ini` や `.c3d` を直接読みません。移行ツール `charu4-migrate.exe` で `Charu4.toml` / `Charu4.duckdb` に変換し、
 `Charu4.exe` と同じフォルダか `%APPDATA%\Charu4\` に置いてください ([Charu3 からの移行](migration.md))。

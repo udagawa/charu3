@@ -19,10 +19,10 @@ graph LR
 
 | Project | Role | Depends on |
 |---|---|---|
-| `Charu4.Core` | Data model, tree operations, DuckDB storage, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET |
+| `Charu4.Core` | Data model, tree operations, DuckDB storage, settings, macro expansion. **No dependency on the Windows API** | DuckDB.NET, Tomlyn |
 | `Charu4.Scripting` | Runs C# macros (`<charuCS>`) | Microsoft.CodeAnalysis.CSharp.Scripting |
 | `Charu4.App` | Resident process, tray, hotkeys, clipboard monitoring, key input, popup, dialogs | WPF (Fluent theme) |
-| `Charu4.Migrate` | Migration CLI (`charu4-migrate.exe`): `.c3d` / other tools' formats → DuckDB and `Charu3.ini` → `Charu4.ini`. `C3dReader`, other tools' formats (`Formats/`, ports of the old `RW_*.dll`) and `Legacy` (replacing removed features and warning about them) live **only here, not in the app** | Core |
+| `Charu4.Migrate` | Migration CLI (`charu4-migrate.exe`): `.c3d` / other tools' formats → DuckDB and `Charu3.ini` → `Charu4.toml`. `C3dReader`, other tools' formats (`Formats/`, ports of the old `RW_*.dll`) and `Legacy` (replacing removed features and warning about them) live **only here, not in the app** | Core |
 | `Charu4.Core.Tests` | Unit tests for Core / Scripting / Migrate (also run on Linux) | xUnit |
 | `Charu4.App.Tests` | Tests for App's Win32 Interop (Windows only; links the `Interop` sources) | xUnit, Core |
 
@@ -75,7 +75,7 @@ sequenceDiagram
     P->>A: Application.Start
     A->>A: DispatcherShutdownMode = OnExplicitShutdown<br/>(stay resident without a window)
     A->>C: Start()
-    C->>C: Charu4Settings.LoadOrCreate (decide ini location)
+    C->>C: Charu4Settings.LoadOrCreate (decide settings file location)
     C->>C: Create MessageWindow / Clipboard / HotKey / Tray
     C->>C: LoadData (DuckDB, or create the initial tree if missing)
     C->>C: Create PopupWindow (hidden)
@@ -186,11 +186,14 @@ repeated: kind(1) icon(1) id(4) parentId(4) created(time_t) edited(time_t)
 
 ## Settings
 
-`Charu4Settings` reads and writes Charu4's own format (`[General]` `[Popup]` `[Keys]` `[App1]` etc.; hotkeys like `Ctrl+Shift+F1`, colors as `#RRGGBB`). `Charu3.ini` (with original spellings such as `[PouupSetting]`) is read only by the migration tool's `Charu3Ini`.
+`Charu4Settings` reads and writes `Charu4.toml` (TOML: `[general]` `[popup]` `[keys]` `[[app]]` `[[template.macro]]` etc.; hotkeys like `"Ctrl+Shift+F1"`, colors as `"#RRGGBB"`). `Charu3.ini` (with original spellings such as `[PouupSetting]`) is read only by the migration tool's `Charu3Ini`.
 
-- `IniFile` is a custom implementation. On load, invalid UTF-8 byte sequences are treated as cp932; it always saves as UTF-8 (no BOM)
+- `TomlDoc` edits Tomlyn's syntax tree (including comments and whitespace) in place. Saving re-reads the file, replaces only the keys whose values changed, and writes only if something changed, so the user's comments, ordering and unknown keys are kept. New keys go at the end of their table; new tables go in a fixed place (`[[app]]` after `[keys]`, etc.)
+- On a syntax error the settings go to `LoadError` and defaults are used; `Save` / `SaveEnv` write nothing and return false (the app shows a tray notification)
+- A key with the wrong value type uses its default. Saved as UTF-8 (no BOM) with LF line endings. Multi-line strings (templates) are written as `'''…'''` and read back with CRLF
+- `IniFile` (INI that can also read cp932) exists only in the migration tool, for reading Charu3.ini
 - The settings window edits a `Clone()`d copy and swaps it in on OK (cancel has no effect)
-- The location is decided in `LoadOrCreate` (portable if `Charu4.ini` is in the exe folder, otherwise `%APPDATA%\Charu4`)
+- The location is decided in `LoadOrCreate` (portable if `Charu4.toml` is in the exe folder, otherwise `%APPDATA%\Charu4`)
 - Keys of removed settings are neither read nor written. Converting `Charu3.ini` and warning about removed settings is done by `Charu4.Migrate/Legacy.ConvertIni`
 
 ## Macro engine

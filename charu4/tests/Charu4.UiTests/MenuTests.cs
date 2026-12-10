@@ -309,7 +309,7 @@ public class MenuTests
             (2, (r, wa) => Math.Abs(r.Left - wa.Left) <= 2 && Math.Abs(r.Top - wa.Top) <= 2),
         })
         {
-            using var s = new AppSession(TestData.Items(("alpha", "a")), $"[Popup]\r\nPosition={pos}");
+            using var s = new AppSession(TestData.Items(("alpha", "a")), $"[popup]\nposition = {pos}");
             Mouse.MoveTo(new System.Drawing.Point(300, 300));
             var popup = s.OpenPopup();
             var r = popup.BoundingRectangle;

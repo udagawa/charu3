@@ -5,7 +5,7 @@ using Charu4.Migrate.Formats;
 // Charu3 のデータ (*.c3d)・設定 (Charu3.ini) や他ソフトのデータを Charu4 へ移行するツール (charu4-migrate.exe)。
 // 移行の処理 (旧形式の読み込み・削った機能の置き換えと警告) は本体に組み込まず、このツールだけで扱う。
 //   charu4-migrate <input.c3d> <output.duckdb> [--merge] [--force] [--format 形式名]
-//   charu4-migrate --ini <Charu3.ini> [Charu4.ini]
+//   charu4-migrate --ini <Charu3.ini> [Charu4.toml]
 
 string? formatName = null;
 var rest = new List<string>();
@@ -27,7 +27,7 @@ bool force = args.Contains("--force") || args.Contains("-y");
 if (args.Contains("--ini") && positional.Count >= 1)
 {
     var src = positional[0];
-    var dst = positional.Count >= 2 ? positional[1] : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(src)) ?? ".", Charu4.Core.Settings.Charu4Settings.IniFileName);
+    var dst = positional.Count >= 2 ? positional[1] : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(src)) ?? ".", Charu4.Core.Settings.Charu4Settings.FileName);
     if (!File.Exists(src))
     {
         Console.Error.WriteLine($"入力ファイルがありません: {src}");
@@ -65,7 +65,7 @@ if (positional.Count < 1 || args.Contains("--help") || args.Contains("-h"))
 {
     Console.WriteLine($"""
         使い方: charu4-migrate <input.c3d> [output.duckdb] [--merge] [--force] [--format 形式名]
-                charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
+                charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 
           input.c3d       Charu3 のデータファイル (Charu3Data1.0 / 1.1)
                           他ソフトの形式も可 (--format 参照)
@@ -74,7 +74,7 @@ if (positional.Count < 1 || args.Contains("--help") || args.Contains("-h"))
           --force, -y     既存 DB を確認なしで上書きする
           --format 形式名  入力の形式を指定する ({string.Join(" / ", FormatRegistry.All.Select(f => f.FormatName))})
                           省略時は拡張子から自動判別
-          --ini           Charu3.ini を Charu4.ini (UTF-8) に変換する (出力省略時は同じフォルダの Charu4.ini)
+          --ini           Charu3.ini を Charu4.toml (UTF-8) に変換する (出力省略時は同じフォルダの Charu4.toml)
         ※ ワンタイム項目は移行されません (Charu3 でも保存対象外)
         ※ Charu4 で削った機能 (和暦 $WH・修飾キー 2 度押し・効果音など) を使っていれば警告を出します。
           和暦 $WR は $WY に置き換えます

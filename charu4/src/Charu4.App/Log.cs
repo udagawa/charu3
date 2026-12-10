@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Charu4;
 
-/// <summary>デバッグログ (設定 Debug=1 のとき UTF-8 でファイルに追記)。</summary>
+/// <summary>デバッグログ (設定 debug = true のとき UTF-8 でファイルに追記)。</summary>
 internal static class Log
 {
     private static readonly object Gate = new();

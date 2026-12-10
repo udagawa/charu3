@@ -13,19 +13,19 @@ Charu4 本体は Charu3 のファイルを読みません (起動時の取り込
 
 1. `charu4-migrate --ini Charu3.ini` で設定を変換する
 2. `charu4-migrate Charu3.c3d` でデータを変換する
-3. できた `Charu4.ini` と `Charu4.duckdb` を、`Charu4.exe` と同じフォルダ (ポータブル運用) か `%APPDATA%\Charu4\` に置く
+3. できた `Charu4.toml` と `Charu4.duckdb` を、`Charu4.exe` と同じフォルダ (ポータブル運用) か `%APPDATA%\Charu4\` に置く
 
 ## 設定
 
 ```
-charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
+charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 ```
 
-- Shift_JIS (cp932) の `Charu3.ini` を UTF-8 の `Charu4.ini` に変換します。出力を省略すると入力と同じフォルダの `Charu4.ini`
-- `Charu4.ini` は Charu4 独自の書式です ([設定ファイルを直接編集する](settings.md#設定ファイルを直接編集する))。Charu4 が読むのは `Charu4.ini` だけで、`Charu3.ini` は読みません
-- `DataFile` が `.duckdb` 以外 (`.c3d` など) を指していれば、`Charu4.ini` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
+- Shift_JIS (cp932) の `Charu3.ini` を UTF-8 の `Charu4.toml` に変換します。出力を省略すると入力と同じフォルダの `Charu4.toml`
+- `Charu4.toml` は TOML です ([設定ファイルを直接編集する](settings.md#設定ファイルを直接編集する))。Charu4 が読むのは `Charu4.toml` だけで、`Charu3.ini` は読みません
+- `DataFile` (Charu3.ini の項目) が `.duckdb` 以外 (`.c3d` など) を指していれば、`Charu4.toml` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
 - 入力と出力が同じファイルのときはエラーになります
-- `--force` (`-y`) で既存の `Charu4.ini` を確認なしで上書き
+- `--force` (`-y`) で既存の `Charu4.toml` を確認なしで上書き
 
 ## データ
 

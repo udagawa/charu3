@@ -26,7 +26,7 @@ public class MoreTests
             s.AssertNoErrorInLog();
         }
 
-        using (var s = new AppSession(TestData.Build(b => b.HistoryFolder()), "[General]\r\nRecordImage=0"))
+        using (var s = new AppSession(TestData.Build(b => b.HistoryFolder()), "[general]\nrecord_image = false"))
         using (var target = new TargetWindow())
         {
             target.SetClipboardImage(64, 48);

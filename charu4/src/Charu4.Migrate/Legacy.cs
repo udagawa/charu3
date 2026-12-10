@@ -92,7 +92,7 @@ public static class Legacy
     };
 
     /// <summary>
-    /// Charu3.ini (cp932 可) を Charu4.ini (UTF-8) に変換する。データファイルが .c3d なら出力先は Charu4.duckdb にする。
+    /// Charu3.ini (cp932 可) を Charu4.toml (UTF-8) に変換する。データファイルが .c3d なら出力先は Charu4.duckdb にする。
     /// 戻り値は警告の一覧。
     /// </summary>
     public static List<string> ConvertIni(string charu3Ini, string charu4Ini)

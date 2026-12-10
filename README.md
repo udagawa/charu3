@@ -18,7 +18,7 @@
 - `$PLUG-IN<>`: Charu3 同梱の DLL プラグインのうち input, repDic, convText, URLencode, postMsg を C# に移植。
   countText などの単純なものと自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、`charu4/samples/plugins`)
 - データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール (`charu4-migrate.exe`) で変換
-- 設定は `Charu4.ini` (UTF-8、Charu4 独自の書式でテキストエディタでも編集できる)。Charu3.ini は移行ツールで Charu4.ini に変換
+- 設定は `Charu4.toml` (UTF-8 の TOML。テキストエディタで編集でき、コメントは保存しても残る)。Charu3.ini は移行ツールで Charu4.toml に変換
 - 本体はシンプルに保つため、使われていなさそうな機能は削っています ([`charu4/PLAN.md`](charu4/PLAN.md) の「機能の削減案」)
 
 ## リポジトリの構成
@@ -72,7 +72,7 @@ cd charu4
 .\build.ps1 Release    # Release
 ```
 
-出力: `charu4\dist\Charu4.exe` (ビルドが終わると `bin\` の出力一式を `charu4\dist\` にコピーします。dist に置いた `Charu4.ini`・`Charu4.duckdb`・ログは残ります)
+出力: `charu4\dist\Charu4.exe` (ビルドが終わると `bin\` の出力一式を `charu4\dist\` にコピーします。dist に置いた `Charu4.toml`・`Charu4.duckdb`・ログは残ります)
 
 Visual Studio 2022/2026 で `charu4\Charu4.slnx` を開いてもビルドできます (スタートアッププロジェクトは `Charu4.App`、プラットフォーム x64)。
 
@@ -105,8 +105,8 @@ dotnet test tests/Charu4.Core.Tests
 
 設定ファイルとデータの場所:
 
-- exe と同じフォルダに `Charu4.ini` があればそこ (ポータブル運用)
-- 無ければ `%APPDATA%\Charu4\` (`Charu4.ini`, `Charu4.duckdb`)
+- exe と同じフォルダに `Charu4.toml` があればそこ (ポータブル運用)
+- 無ければ `%APPDATA%\Charu4\` (`Charu4.toml`, `Charu4.duckdb`)
 
 ## Charu3 からの移行
 
@@ -115,7 +115,7 @@ dotnet test tests/Charu4.Core.Tests
 ```bash
 cd charu4
 dotnet run --project src/Charu4.Migrate -- <Charu3.c3d> [Charu4.duckdb] [--merge] [--force]   # データ
-dotnet run --project src/Charu4.Migrate -- --ini <Charu3.ini> [Charu4.ini] [--force]           # 設定
+dotnet run --project src/Charu4.Migrate -- --ini <Charu3.ini> [Charu4.toml] [--force]           # 設定
 ```
 
 - `Charu3Data1.0` (Shift_JIS) / `Charu3Data1.1` (UTF-16) の両方に対応 (time_t 32/64bit 自動判定)。Charu3.ini は cp932 → UTF-8 に変換

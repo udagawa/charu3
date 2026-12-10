@@ -71,61 +71,80 @@ Example: paste with `Ctrl+Shift+V` in Windows Terminal
 
 ## Editing the settings file directly
 
-`Charu4.ini` (UTF-8) can also be edited in a text editor. Exit Charu4 before editing.
-The format is Charu4's own (it differs from Charu3's `Charu3.ini`; convert an old `Charu3.ini` to `Charu4.ini` with the [migration tool](migration.md#settings)).
+`Charu4.toml` (UTF-8) can also be edited in a text editor. Exit Charu4 before editing.
+The format is [TOML](https://toml.io/en/v1.0.0) (it differs from Charu3's `Charu3.ini`; convert an old `Charu3.ini` to `Charu4.toml` with the [migration tool](migration.md#settings)).
 
-```ini
-[General]
-; also keep the chosen text on the clipboard (1/0)
-ToClipboard=0
-; record copied images in history
-RecordImage=1
-; get the selection via UI Automation
-SelectionByUIA=1
-; tray icon click (0: popup, 1: toggle stock mode)
-TrayClick=0
-; stock mode target watch interval (ms)
-StockWatchMs=400
-Debug=0
-LogFile=charu4.log
-[Data]
-; may be relative to the Charu4.ini folder
-DataFile=Charu4.duckdb
-[Popup]
-; hotkeys are "Modifiers+Key" (empty = none)
-HotKey=Alt+X
-StockKey=Ctrl+NONCONVERT
-; 0: caret 1: mouse 2: top-left 3: top-right 4: center 5: bottom-left 6: bottom-right
-Position=0
-HoldSelect=1
-Width=250
-Height=350
-[Stock]
-; don't record the same text copied twice in a row
-SkipDuplicate=1
-[Visual]
-Font=Yu Gothic UI
-; 1/10 pt
-FontSize=100
-; colors are #RRGGBB
-BackColor=#FFFFE0
-[Keys]
-; Key: send keys / Message: send messages
-Method=Key
-Copy=Ctrl+C
-Paste=Ctrl+V
-CopyWait=50
-PasteWait=50
-; per-app key settings (App1, App2, ...)
-[App1]
-Title=Terminal
-; Forward / Backward / Include / Phrase (exact)
-Match=Include
-Copy=Ctrl+Shift+C
-Paste=Ctrl+Shift+V
-[Templates]
-; D: data, F: folder, R: history folder, A: all
-Macro01=name@D@body
+```toml
+[general]
+# also keep the chosen text on the clipboard
+to_clipboard = false
+# record copied images in history
+record_image = true
+# get the selection via UI Automation
+selection_by_uia = true
+# tray icon click (0: popup, 1: toggle stock mode)
+tray_click = 0
+# stock mode target watch interval (ms)
+stock_watch_ms = 400
+debug = false
+log_file = "charu4.log"
+
+[data]
+# may be relative to the Charu4.toml folder
+data_file = "Charu4.duckdb"
+
+[popup]
+# hotkeys are "Modifiers+Key" (empty = none)
+hotkey = "Alt+X"
+stock_key = "Ctrl+NONCONVERT"
+# 0: caret 1: mouse 2: top-left 3: top-right 4: center 5: bottom-left 6: bottom-right
+position = 0
+hold_select = true
+width = 250
+height = 350
+
+[stock]
+# don't record the same text copied twice in a row
+skip_duplicate = true
+
+[visual]
+font = "Yu Gothic UI"
+# 1/10 pt
+font_size = 100
+# colors are #RRGGBB
+back_color = "#FFFFE0"
+
+[keys]
+# Key: send keys / Message: send messages
+method = "Key"
+copy = "Ctrl+C"
+paste = "Ctrl+V"
+copy_wait = 50
+paste_wait = 50
+
+# per-app key settings (repeat [[app]] as needed)
+[[app]]
+title = "Terminal"
+# Forward / Backward / Include / Phrase (exact)
+match = "Include"
+copy = "Ctrl+Shift+C"
+paste = "Ctrl+Shift+V"
+
+# macro templates (repeat [[template.macro]] as needed; if there are none, the default templates are used)
+[[template.macro]]
+name = "C#: date"
+# data / folder / history (history folder) / all
+target = "data"
+# multi-line text goes in '''
+text = '''
+<charuCS>
+DateTime.Now.ToString("yyyy/MM/dd")
+</charuCS>'''
+
+# templates for extended macros are [[template.data_macro]] (same format)
 ```
 
-Lines starting with `;` or `#` are comments (Charu4 removes them when it saves). Comments cannot follow a value on the same line.
+- Everything from `#` to the end of the line is a comment. When Charu4 saves, your comments and ordering are kept (only changed values are rewritten). Deleting a per-app key setting or a template in the settings dialog removes the comments inside that entry
+- Strings go in `"…"`. If a string contains `\` or `"`, `'…'` lets you write it as is (e.g. `data_file = 'D:\Charu4\my.duckdb'`)
+- Missing entries use their defaults. An entry with the wrong type (e.g. `width = "300"`) also uses its default
+- If the file has a syntax error (an unclosed `"`, nothing after `=`, …), Charu4 shows a notification at startup and runs with the default settings. It does not overwrite the settings file in that case. The location (line, column) of the error is shown in the notification and the debug log. Restart Charu4 after fixing it

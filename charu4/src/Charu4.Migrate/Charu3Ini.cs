@@ -4,7 +4,7 @@ namespace Charu4.Migrate;
 
 /// <summary>
 /// Charu3.ini (cp932 可) の読み込み。セクション名・キー名は Charu3 のまま (PouupSetting などの綴りも元のとおり)。
-/// 本体の Charu4.ini は別の書式なので、このツールだけで扱う。Charu4 で削った設定は読まない (警告は <see cref="Legacy"/>)。
+/// 本体の設定は Charu4.toml なので、このツールだけで扱う。Charu4 で削った設定は読まない (警告は <see cref="Legacy"/>)。
 /// </summary>
 public static class Charu3Ini
 {

@@ -97,7 +97,7 @@ public class PasteTests
     [UiFact]
     public void Sel_ReplacesSelection_ByCopy()
     {
-        using var s = new AppSession(TestData.Items(Items), "[General]\r\nSelectionByUIA=0");
+        using var s = new AppSession(TestData.Items(Items), "[general]\nselection_by_uia = false");
         using var target = new TargetWindow();
         target.SetClipboard("元の内容");
         target.Text = "xx abc yy";

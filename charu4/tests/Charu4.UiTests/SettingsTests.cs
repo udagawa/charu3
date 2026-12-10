@@ -10,7 +10,7 @@ namespace Charu4.UiTests;
 [Collection(E2ECollection.Name)]
 public class SettingsTests
 {
-    private static string Ini(AppSession s) => File.ReadAllText(Path.Combine(s.Dir, "Charu4.ini"));
+    private static string Toml(AppSession s) => File.ReadAllText(Path.Combine(s.Dir, "Charu4.toml"));
 
     /// <summary>ポップアップのメニューから設定画面を開き、page のページを表示する。</summary>
     private static Window OpenSettings(AppSession s, string page)
@@ -62,9 +62,9 @@ public class SettingsTests
         Assert.NotNull(Retry.WhileNull(s.FindPopup, TimeSpan.FromSeconds(5)).Result);
         AppSession.Press(VirtualKeyShort.ESCAPE);
 
-        var ini = Ini(s);
-        Assert.Contains("HotKey=Ctrl+Shift+Alt+F17", ini);
-        Assert.Contains("StockKey=\r\n", ini);
+        var toml = Toml(s);
+        Assert.Contains("hotkey = \"Ctrl+Shift+Alt+F17\"", toml);
+        Assert.Contains("stock_key = \"\"\n", toml);
         s.AssertNoErrorInLog();
     }
 
@@ -73,8 +73,8 @@ public class SettingsTests
     public void Checkbox_OkSaves_CancelDiscards()
     {
         using var s = new AppSession(TestData.Items(("alpha", "alpha text")));
-        Assert.Contains("ToClipboard=0", Ini(s));
-        Assert.Contains("RecordImage=1", Ini(s));
+        Assert.Contains("to_clipboard = false", Toml(s));
+        Assert.Contains("record_image = true", Toml(s));
 
         // キャンセル (SET-03)
         var dlg = OpenSettings(s, "一般");
@@ -83,7 +83,7 @@ public class SettingsTests
         Assert.True(AppSession.WaitHidden(dlg));
         AppSession.Press(VirtualKeyShort.ESCAPE);
         s.WaitIdle();
-        Assert.Contains("RecordImage=1", Ini(s));
+        Assert.Contains("record_image = true", Toml(s));
 
         // OK (SET-02) → 「リストから選んだ文字列をクリップボードにも残す」が効く (PST-03)
         dlg = OpenSettings(s, "一般");
@@ -92,7 +92,7 @@ public class SettingsTests
         Assert.True(AppSession.WaitHidden(dlg));
         AppSession.Press(VirtualKeyShort.ESCAPE);
         s.WaitIdle();
-        Assert.True(Retry.WhileFalse(() => Ini(s).Contains("ToClipboard=1"), TimeSpan.FromSeconds(3)).Result);
+        Assert.True(Retry.WhileFalse(() => Toml(s).Contains("to_clipboard = true"), TimeSpan.FromSeconds(3)).Result);
 
         using var target = new TargetWindow();
         target.SetClipboard("元の内容");
@@ -104,16 +104,16 @@ public class SettingsTests
         s.AssertNoErrorInLog();
     }
 
-    /// <summary>SET-07 / SET-09 / HK-05: ini を手で編集 (アプリのキー設定・テンプレートの追加・登録できないキー)。</summary>
+    /// <summary>SET-07 / SET-09 / HK-05: 設定ファイルを手で編集 (アプリのキー設定・テンプレートの追加・登録できないキー)。</summary>
     [UiFact]
-    public void IniEdits()
+    public void SettingsFileEdits()
     {
         // テスト側で先に登録しておき、本体のストックモードキーと衝突させる
         Assert.True(RegisterHotKey(0, 0x7777, 0x0002 | 0x0001 | 0x0004, 0x7F /* F16 */), "テスト側でホットキーを登録できません");
         try
         {
             using var s = new AppSession(TestData.Items(("alpha", "a")),
-                "[Popup]\r\nStockKey=Ctrl+Alt+Shift+F16\r\n[App1]\r\nTitle=UiTestApp\r\nMatch=Include\r\nPaste=Ctrl+V\r\n[Templates]\r\nMacro16=テスト@D@テスト本文"); // gitleaks:allow (ホットキーの設定)
+                "[popup]\nstock_key = \"Ctrl+Alt+Shift+F16\"\n[[app]]\ntitle = \"UiTestApp\"\nmatch = \"Include\"\npaste = \"Ctrl+V\"\n[[template.macro]]\nname = \"テスト\"\ntarget = \"data\"\ntext = \"テスト本文\""); // gitleaks:allow (ホットキーの設定)
             s.WaitLog("RegisterHotKey 失敗"); // HK-05
 
             var dlg = OpenSettings(s, "キー設定");
@@ -150,7 +150,7 @@ public class SettingsTests
     public void HistoryLimit()
     {
         using var s = new AppSession(TestData.Build(b => b.HistoryFolder()),
-            "[Keys]\r\nHistoryLimit=1\r\n[App1]\r\nTitle=Charu4 UiTest Target\r\nMatch=Include\r\nHistoryLimit=0");
+            "[keys]\nhistory_limit = 1\n[[app]]\ntitle = \"Charu4 UiTest Target\"\nmatch = \"Include\"\nhistory_limit = 0");
         using var target = new TargetWindow();
         using var other = new OtherWindow();
 
@@ -206,7 +206,7 @@ public class SettingsTests
         {
             b.Item("plain", "P");
             b.Item("tsel", "<charuMACRO>「$SEL」</charuMACRO>");
-        }), "[General]\r\nSelectionByUIA=0\r\n[Keys]\r\nMethod=Message\r\n[App1]\r\nTitle=UiTest Target\r\nMatch=Include\r\n[App2]\r\nTitle=Charu4 UiTest\r\nMatch=Forward");
+        }), "[general]\nselection_by_uia = false\n[keys]\nmethod = \"Message\"\n[[app]]\ntitle = \"UiTest Target\"\nmatch = \"Include\"\n[[app]]\ntitle = \"Charu4 UiTest\"\nmatch = \"Forward\"");
         using var target = new TargetWindow();
         target.Activate();
         s.Paste("plain");
@@ -223,7 +223,7 @@ public class SettingsTests
         {
             b.Item("plain", "P");
             b.Item("tsel", "<charuMACRO>「$SEL」</charuMACRO>");
-        }), "[General]\r\nSelectionByUIA=0\r\n[Keys]\r\nMethod=Message");
+        }), "[general]\nselection_by_uia = false\n[keys]\nmethod = \"Message\"");
         using var target = new TargetWindow();
         target.Activate();
         s.Paste("plain");

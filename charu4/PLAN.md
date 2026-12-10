@@ -8,8 +8,8 @@
 - Win32 依存 (ホットキー・クリップボード監視・キー送出・フォーカス・トレイ) は `Charu4.App` 内の `Interop` 層に集約
 - **データ保存は DuckDB** (`DuckDB.NET.Data.Full`)。既定ファイル `Charu4.duckdb`
 - 既存データ (`*.c3d` 1.0 SJIS / 1.1 UTF-16) と Charu3.ini は **移行ツール** (`charu4-migrate.exe`) だけで変換する (本体は移行処理を持たない。R21)
-- 文字コードはすべて UTF-8 (コード・DuckDB・設定 INI)。旧 cp932 の Charu3.ini は移行ツールが UTF-8 に変換する
-- 設定は `Charu4.ini` (Charu4 独自の書式)。Charu3.ini は移行ツールで Charu4.ini に変換する (R23)
+- 文字コードはすべて UTF-8 (コード・DuckDB・設定 TOML)。旧 cp932 の Charu3.ini は移行ツールが UTF-8 に変換する
+- 設定は `Charu4.toml` (TOML。I19)。Charu3.ini は移行ツールで Charu4.toml に変換する (R23)
 - **C# マクロ**: データ本文に C# を書いてそのまま実行できる (Roslyn Scripting)。従来の `<charuMACRO>` も互換維持
 
 ## C# マクロ仕様 (案)
@@ -88,12 +88,20 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 ### データ・設定の構造
 - [x] I13 ★ 拡張マクロ (`Count=` `HotKey=` 等) がマクロ欄の自由記述でタイプミスに気づけない → 編集 UI 化 / 未知キーの警告
 - [x] I14 DuckDB のスキーマが Charu3 の構造のまま (種別ビットフラグ、オプション文字列) → 列の正規化 / JSON 列
-- [x] I15 設定 (ini) とデータ (DuckDB) が分離、ini にデータの絶対パス → 相対パス化 (設定はエディタで編集できるよう ini のまま)
+- [x] I15 設定 (ini) とデータ (DuckDB) が分離、ini にデータの絶対パス → 相対パス化 (設定はエディタで編集できるよう ini のまま → I19 で TOML に)
 - [ ] I16 複数 PC での共有 (DuckDB は単一書き込み。OneDrive 共有で競合)
     - 方針: 本体での同期・衝突検知はしない (消えたり壊れたりする仕組みは入れない)。共有は各 PC で別ファイルにする
     - 解決策: DuckDB をマージする別ツール (例: `charu4-merge.exe 元.duckdb 取り込む.duckdb`) を作り、手動でマージする
       - 同じ項目 (ID・タイトル・本文などで判定) は重複させない。両方で変わった項目はどちらを残すか選ぶ / 両方残す
       - マージ前に自動でバックアップを作る
+- [x] I19 設定ファイルを `Charu4.ini` から `Charu4.toml` に (リリース前に変える)
+    - 理由: ini は複数行の値が書けない (複数行の C# マクロテンプレートが書けない)。`[App1]`… `Macro01`〜`Macro99` の番号付けをやめ `[[app]]` `[[template.macro]]` `[[template.data_macro]]` の配列に。キーは snake_case、真偽値は `true/false`
+    - ライブラリは Tomlyn (BSD-2-Clause)。構文木 (`SyntaxParser` → `DocumentSyntax`) を `Core/Settings/TomlDoc.cs` で直接書き換える
+    - コメントを消さない: 保存は読み直して変わった値だけ差し替え、変わったときだけ書き込む。行末コメント・テーブル前のコメントも残る。`[[app]]`・テンプレートを削除したときはその項目の中のコメントだけ消える
+    - 実行中に変わる値 (`select_id` `width` など) は設定ファイルに残した (変わった値だけ差し替えるのでコメントは消えない。分ける必要がなくなった)
+    - 構文エラー: `LoadError` に入れて既定値で起動・トレイ通知、`Save`/`SaveEnv` は書き込まない。値の型違いはそのキーだけ既定値
+    - 移行ツールは `Charu3.ini` → `Charu4.toml`。`IniFile` は Migrate に移動 (cp932 判定は `Core/TextDecoder`)
+    - 古い `Charu4.ini` は読まない (リリース前なので変換しない)
 
 ### 整理・配布
 - [x] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
