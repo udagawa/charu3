@@ -41,7 +41,7 @@ dotnet test tests/Charu4.Core.Tests
 | `C3dReaderTests` | `.c3d` 1.0/1.1 × time_t 4/8 bytes (`C3dReader` in the migration tool) |
 | `MigrateLegacyTests` | Migration tool: `$WR` conversion and warnings for removed features (`$WH`, plug-ins now `.csx` samples, removed `convText` types and extended macros) |
 | `DataImporterTests` | Migration and merge |
-| `SettingsTests` / `SettingsCloneTests` | Settings defaults, `Charu4.ini` round trip (UTF-8), relative data path, per-app keys, `Clone()`; `Charu3.ini` is not read by the app; cp932 `Charu3.ini` converted by the migration tool, with warnings for removed settings |
+| `SettingsTests` / `SettingsCloneTests` | Settings defaults, `Charu4.toml` round trip (UTF-8), relative data path, per-app keys, `Clone()`, comments kept on save, no overwrite on syntax errors, multi-line templates; `Charu3.ini` is not read by the app; cp932 `Charu3.ini` converted by the migration tool, with warnings for removed settings |
 | `MacroEngineTests` | Date macros, escaping, `$SHELL`/`$RELATE`, key macro splitting, hotkey parsing |
 | `CSharpMacroTests` | C# macro execution, compile errors, timeout |
 | `PluginDispatchTests` | Resolving `$PLUG-IN<>` (DLL names, `.csx`, unknown plug-ins) |

@@ -45,7 +45,7 @@ $PLUG-IN<name,argument>$PLUG-IN
 
 ### Where `.csx` files are looked up
 
-1. `plugins\` in the settings folder (where `Charu4.ini` is)
+1. `plugins\` in the settings folder (where `Charu4.toml` is)
 2. `%APPDATA%\Charu4\plugins\`
 3. `plugins\` in the `Charu4.exe` folder
 

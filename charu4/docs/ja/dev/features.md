@@ -13,7 +13,7 @@
 | 表示位置 (キャレット/マウス/四隅/中央) | `AppController.GetPopupPos`, `Interop/FocusInfo.Capture` | `GetGUIThreadInfo` の `rcCaret` をスクリーン座標化。取れなければマウス位置。作業領域は `GetMonitorInfo` |
 | 画面外補正・サイズの DPI 換算 | `Interop/ScreenHelper.Revise`, `PopupWindow.ScaleAt` | 常に作業領域内に補正 (キャレット位置は X -20 固定)。`GetDpiForMonitor` で 96dpi 基準のサイズを物理ピクセルへ |
 | ツリー表示・展開状態の保持 | `Views/PopupWindow.xaml(.cs)`, `Views/NodeViewModel.cs` | `TreeView` + ViewModel。`IsExpanded` を `DataItem.IsOpen` に同期 (常に保持) |
-| 選択位置の保持 | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | 閉じたときの選択 ID を ini に保存し、次回その項目を選択 |
+| 選択位置の保持 | `PopupWindow.ShowPopup/Close`, `Charu4Settings.SelectId` | 閉じたときの選択 ID を設定ファイルに保存し、次回その項目を選択 |
 | Enter/ダブルクリックで貼り付け | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | 下の「貼り付けの流れ」 |
 | `Shift+Enter` でコピーのみ | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | `Shift` 押下ならマクロ展開結果をクリップボードに入れるだけ |
 | Space/Shift+↑↓/Shift+← の移動 | `PopupWindow.Tree_PreviewKeyDown` | 展開状態に従った表示順リスト (`VisibleNodes`) 上で移動 |
@@ -50,7 +50,7 @@
 | 画像の履歴 | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | テキストが無いときだけ PNG / CF_DIBV5 / CF_DIB を読み PNG で保存。貼り付けは CF_DIB + PNG |
 | 自動保存 | `AppController.ScheduleSave` (タイマー 608), `SaveData` | 変更の 3 秒後にまとめて DuckDB へ保存 |
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` のみ。それ以外は `DataImporter.MigrateToolName` を案内 |
-| Charu3 からの移行 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Legacy`, `Core/Storage/DataImporter.Migrate` | 本体には入れない。`Legacy.ConvertIni` で ini を変換、`Legacy.UpgradeRecords` で `$WR` の置き換えと削った機能の警告 |
+| Charu3 からの移行 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Legacy`, `Core/Storage/DataImporter.Migrate` | 本体には入れない。`Legacy.ConvertIni` で Charu3.ini を Charu4.toml に変換、`Legacy.UpgradeRecords` で `$WR` の置き換えと削った機能の警告 |
 | 他ソフト形式の移行 | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | 本体には入れない。本体で未対応形式を開くと `DataImporter.MigrateToolName` を案内 |
 | 履歴除外 (パスワードマネージャー) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | `ExcludeClipboardContentFromMonitorProcessing` 等があれば記録しない |
 | 取り込み時の確認 | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` を数えて確認 |

@@ -1,17 +1,15 @@
 using System.Text;
 
-namespace Charu4.Core.Settings;
+namespace Charu4.Migrate;
 
 /// <summary>
-/// シンプルな INI ファイル (UTF-8 で保存)。
+/// Charu3.ini を読むための INI ファイル (移行ツール専用。本体の設定は Charu4.toml)。
 /// 読み込み時は UTF-8 (BOM 有無) として解釈し、不正なバイト列なら旧 Charu3 の cp932 とみなす。
 /// セクション/キーは大文字小文字を区別しない。キーの順序は保持する。
 /// </summary>
 public sealed class IniFile
 {
     private readonly List<(string Name, List<KeyValuePair<string, string>> Items)> _sections = new();
-
-    static IniFile() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     public static IniFile Load(string path)
     {
@@ -21,7 +19,7 @@ public sealed class IniFile
             return ini;
         }
 
-        ini.ParseInto(DecodeText(File.ReadAllBytes(path)));
+        ini.ParseInto(Charu4.Core.TextDecoder.DecodeAuto(File.ReadAllBytes(path)));
         return ini;
     }
 
@@ -72,23 +70,6 @@ public sealed class IniFile
                 cur.Add(new(key, val));
             }
         }
-    }
-
-    /// <summary>UTF-8 として正しければ UTF-8、そうでなければ cp932 で復号。</summary>
-    public static string DecodeText(byte[] bytes)
-    {
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        }
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-        }
-
-        try { return new UTF8Encoding(false, true).GetString(bytes); }
-        catch (DecoderFallbackException) { return Encoding.GetEncoding(932).GetString(bytes); }
     }
 
     private List<KeyValuePair<string, string>> GetOrAddSection(string name)

@@ -73,61 +73,80 @@ Charu4 は貼り付け先アプリに **コピーキー** (`Ctrl+C`) と **貼�
 
 ## 設定ファイルを直接編集する
 
-`Charu4.ini` (UTF-8) はテキストエディタでも編集できます。Charu4 を終了してから編集してください。
-書式は Charu4 独自です (Charu3 の `Charu3.ini` とは違います。`Charu3.ini` は [移行ツール](migration.md#設定) で `Charu4.ini` に変換します)。
+`Charu4.toml` (UTF-8) はテキストエディタでも編集できます。Charu4 を終了してから編集してください。
+書式は [TOML](https://toml.io/ja/v1.0.0) です (Charu3 の `Charu3.ini` とは違います。`Charu3.ini` は [移行ツール](migration.md#設定) で `Charu4.toml` に変換します)。
 
-```ini
-[General]
-; 選んだ文字列をクリップボードにも残す (1/0)
-ToClipboard=0
-; 画像も履歴に記録する
-RecordImage=1
-; 選択文字列を UI Automation で取得する
-SelectionByUIA=1
-; トレイアイコンのクリック (0: ポップアップ, 1: ストックモード切り替え)
-TrayClick=0
-; ストックモードの貼り付け先監視間隔 (ms)
-StockWatchMs=400
-Debug=0
-LogFile=charu4.log
-[Data]
-; Charu4.ini のフォルダからの相対パスも可
-DataFile=Charu4.duckdb
-[Popup]
-; ホットキーは「修飾キー+キー」(空にすると無効)
-HotKey=Alt+X
-StockKey=Ctrl+NONCONVERT
-; 0: キャレット 1: マウス 2: 左上 3: 右上 4: 中央 5: 左下 6: 右下
-Position=0
-HoldSelect=1
-Width=250
-Height=350
-[Stock]
-; 同じ文字列を続けてコピーしたら記録しない
-SkipDuplicate=1
-[Visual]
-Font=Yu Gothic UI
-; 1/10 pt
-FontSize=100
-; 色は #RRGGBB
-BackColor=#FFFFE0
-[Keys]
-; Key: キー送信 / Message: メッセージ送信
-Method=Key
-Copy=Ctrl+C
-Paste=Ctrl+V
-CopyWait=50
-PasteWait=50
-; アプリごとのキー設定 (App1, App2, ... と続ける)
-[App1]
-Title=ターミナル
-; Forward: 前方一致 / Backward: 後方一致 / Include: 含む / Phrase: 完全一致
-Match=Include
-Copy=Ctrl+Shift+C
-Paste=Ctrl+Shift+V
-[Templates]
-; D: データ用, F: フォルダ用, R: 履歴フォルダ用, A: 全て
-Macro01=名前@D@本文
+```toml
+[general]
+# 選んだ文字列をクリップボードにも残す
+to_clipboard = false
+# 画像も履歴に記録する
+record_image = true
+# 選択文字列を UI Automation で取得する
+selection_by_uia = true
+# トレイアイコンのクリック (0: ポップアップ, 1: ストックモード切り替え)
+tray_click = 0
+# ストックモードの貼り付け先監視間隔 (ms)
+stock_watch_ms = 400
+debug = false
+log_file = "charu4.log"
+
+[data]
+# Charu4.toml のフォルダからの相対パスも可
+data_file = "Charu4.duckdb"
+
+[popup]
+# ホットキーは「修飾キー+キー」(空にすると無効)
+hotkey = "Alt+X"
+stock_key = "Ctrl+NONCONVERT"
+# 0: キャレット 1: マウス 2: 左上 3: 右上 4: 中央 5: 左下 6: 右下
+position = 0
+hold_select = true
+width = 250
+height = 350
+
+[stock]
+# 同じ文字列を続けてコピーしたら記録しない
+skip_duplicate = true
+
+[visual]
+font = "Yu Gothic UI"
+# 1/10 pt
+font_size = 100
+# 色は #RRGGBB
+back_color = "#FFFFE0"
+
+[keys]
+# Key: キー送信 / Message: メッセージ送信
+method = "Key"
+copy = "Ctrl+C"
+paste = "Ctrl+V"
+copy_wait = 50
+paste_wait = 50
+
+# アプリごとのキー設定 ([[app]] を必要なだけ並べる)
+[[app]]
+title = "ターミナル"
+# Forward: 前方一致 / Backward: 後方一致 / Include: 含む / Phrase: 完全一致
+match = "Include"
+copy = "Ctrl+Shift+C"
+paste = "Ctrl+Shift+V"
+
+# マクロテンプレート ([[template.macro]] を必要なだけ並べる。1 つも無ければ既定のテンプレート)
+[[template.macro]]
+name = "C#: 日付"
+# data: データ用 / folder: フォルダ用 / history: 履歴フォルダ用 / all: 全て
+target = "data"
+# 複数行は ''' で囲む
+text = '''
+<charuCS>
+DateTime.Now.ToString("yyyy/MM/dd")
+</charuCS>'''
+
+# 拡張マクロのテンプレートは [[template.data_macro]] (書き方は同じ)
 ```
 
-`;` または `#` で始まる行はコメントです (Charu4 が保存すると消えます)。行の途中には書けません。
+- `#` から行末まではコメントです。Charu4 が保存しても、コメントや書いた順番はそのまま残ります (変わった値だけを書き換えます)。設定画面でアプリごとのキー設定やテンプレートを削除すると、その項目の中のコメントは消えます
+- 文字列は `"…"` で囲みます。`\` や `"` を含むときは `'…'` で囲むとそのまま書けます (例: `data_file = 'D:\Charu4\my.duckdb'`)
+- 書いていない項目は既定値になります。値の型が違う (例: `width = "300"`) ときも、その項目は既定値です
+- 書式に誤り (閉じていない `"`、`=` の後ろが空など) があると、起動時に「設定ファイルに誤りがあるため、既定の設定で起動しました」と通知し、既定値で動きます。このとき設定ファイルは上書きしません。誤りの場所 (行・桁) は通知とデバッグログに出ます。直したら Charu4 を再起動してください

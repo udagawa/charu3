@@ -26,7 +26,7 @@ internal static class MacroPluginUtil
     /// <summary>
     /// バイト列を文字列にする (UTF-8 として正しければ UTF-8、そうでなければ cp932)。
     /// </summary>
-    public static string DecodeAuto(byte[] bytes) => IniFile.DecodeText(bytes);
+    public static string DecodeAuto(byte[] bytes) => TextDecoder.DecodeAuto(bytes);
 
     /// <summary>
     /// テキストをバイト列にする。cp932 で表せる文字だけなら cp932 (旧版と同じ)、表せない文字を含むなら UTF-8。

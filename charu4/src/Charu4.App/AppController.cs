@@ -100,7 +100,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
     public IReadOnlyList<string> PluginSearchDirectories()
     {
         var list = new List<string>();
-        if (Settings?.FilePath is { } ini && Path.GetDirectoryName(ini) is { Length: > 0 } d)
+        if (Settings?.FilePath is { } settingsPath && Path.GetDirectoryName(settingsPath) is { Length: > 0 } d)
         {
             list.Add(d);
         }
@@ -119,7 +119,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Settings = Charu4Settings.LoadOrCreate(ExeDir, AppDataDir);
         Log.Enabled = Settings.Debug;
         Log.FilePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath) ?? AppDataDir, Settings.LogFileName);
-        Log.Info($"Start {AppName} {Version} ini={Settings.FilePath}");
+        Log.Info($"Start {AppName} {Version} settings={Settings.FilePath}");
+        if (Settings.LoadError is not null)
+        {
+            Log.Info($"設定ファイルに誤り (既定値で起動・保存しない): {Settings.LoadError}");
+        }
 
         KeyNames.CharResolver = c =>
         {
@@ -137,6 +141,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _hotKeys = new HotKeyManager(_msg.Handle);
         _tray = new TrayIcon(_msg.Handle);
         _tray.Show(IconPath(false), TrayTip());
+        if (Settings.LoadError is not null)
+        {
+            // 既定値で動き、設定ファイルは上書きしない
+            _tray.Notify(AppName, $"設定ファイルに誤りがあるため、既定の設定で起動しました (設定は保存しません)。\n{Settings.LoadError.Split('\n')[0]}", error: true);
+        }
 
         LoadData();
         Settings.Save();
@@ -667,7 +676,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             if (edited is not null)
             {
                 Settings = edited;
-                Settings.Save();
+                if (!Settings.Save())
+                {
+                    _tray.Notify(AppName, $"設定ファイル {Path.GetFileName(Settings.FilePath)} に誤りがあるため、設定を保存しませんでした。", error: true);
+                }
                 Log.Enabled = Settings.Debug;
                 _popup?.ApplyVisual();
             }

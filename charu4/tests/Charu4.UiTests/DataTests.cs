@@ -10,15 +10,15 @@ namespace Charu4.UiTests;
 [Collection(E2ECollection.Name)]
 public class DataTests
 {
-    /// <summary>ST-02 / ST-05 / ERR-06: 初回起動で ini とデータができる。二重起動はメッセージを出して終わる。</summary>
+    /// <summary>ST-02 / ST-05 / ERR-06: 初回起動で設定ファイルとデータができる。二重起動はメッセージを出して終わる。</summary>
     [UiFact]
     public void FirstRun_Files_AndSingleInstance()
     {
         using var s = new AppSession();
-        var ini = File.ReadAllText(Path.Combine(s.Dir, "Charu4.ini"));
-        foreach (var sec in new[] { "[General]", "[Data]", "[Popup]", "[Stock]", "[Visual]", "[Keys]", "[Templates]" })
+        var toml = File.ReadAllText(Path.Combine(s.Dir, "Charu4.toml"));
+        foreach (var sec in new[] { "[general]", "[data]", "[popup]", "[stock]", "[visual]", "[keys]", "[[template.macro]]", "[[template.data_macro]]" })
         {
-            Assert.Contains(sec, ini);
+            Assert.Contains(sec, toml);
         }
         Assert.Contains("Start Charu4 ", s.ReadLog());
 
@@ -33,12 +33,12 @@ public class DataTests
         Assert.True(Retry.WhileFalse(() => second.HasExited, TimeSpan.FromSeconds(5)).Result, "2 つ目のプロセスが終わりません");
         Assert.False(s.App.HasExited);
 
-        // 空の ini (ERR-06): 既定値で起動し、全項目が書かれる
-        File.WriteAllText(Path.Combine(s.Dir, "Charu4.ini"), "");
+        // 空の設定ファイル (ERR-06): 既定値で起動し、全項目が書かれる
+        File.WriteAllText(Path.Combine(s.Dir, "Charu4.toml"), "");
         s.Restart();
-        ini = File.ReadAllText(Path.Combine(s.Dir, "Charu4.ini"));
-        Assert.Contains("[Templates]", ini);
-        Assert.Contains("HotKey=Alt+X", ini);
+        toml = File.ReadAllText(Path.Combine(s.Dir, "Charu4.toml"));
+        Assert.Contains("[[template.macro]]", toml);
+        Assert.Contains("hotkey = \"Alt+X\"", toml);
         s.AssertNoErrorInLog();
     }
 

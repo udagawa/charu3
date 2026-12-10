@@ -35,7 +35,7 @@ The following macros run programs or open files and URLs when pasting.
   `CanIncludeInClipboardHistory = 0`, `Clipboard Viewer Ignore`) are not recorded in history or stock
 - Other copies are stored **unencrypted** in `Charu4.duckdb` if you have history folders.
   For apps you do not want recorded, set the per-app "maximum size to record in history" to `0` in [key settings](settings.md). To clear history on exit, use `ClearRec=yes` on the history folder
-- The debug log (`Debug=1`) does not contain clipboard or data contents. Warnings are logged with their first line only; `$SHELL` command lines, `$RELATE` targets and error details are not written
+- The debug log (`debug = true`) does not contain clipboard or data contents. Warnings are logged with their first line only; `$SHELL` command lines, `$RELATE` targets and error details are not written
 
 ## Data files
 

@@ -45,7 +45,7 @@ $PLUG-IN<名前,引数>$PLUG-IN
 
 ### `.csx` を探す場所
 
-1. 設定フォルダ (`Charu4.ini` のあるフォルダ) の `plugins\`
+1. 設定フォルダ (`Charu4.toml` のあるフォルダ) の `plugins\`
 2. `%APPDATA%\Charu4\plugins\`
 3. `Charu4.exe` のフォルダの `plugins\`
 

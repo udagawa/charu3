@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Charu4.Core.Data;
+using Charu4.Core.Settings;
 using Charu4.Core.Storage;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
@@ -32,7 +33,7 @@ public sealed class E2ECollection
 }
 
 /// <summary>
-/// Charu4.exe を一時フォルダにコピーし、ポータブル運用 (exe と同じフォルダの Charu4.ini) で起動する。
+/// Charu4.exe を一時フォルダにコピーし、ポータブル運用 (exe と同じフォルダの Charu4.toml) で起動する。
 /// 利用者の設定・データ (%APPDATA%\Charu4) には触れない。Dispose で終了し、フォルダを消す。
 /// </summary>
 public sealed class AppSession : IDisposable
@@ -52,9 +53,9 @@ public sealed class AppSession : IDisposable
     public TimeSpan Elapsed => _watch.Elapsed;
 
     /// <param name="seed">起動前にデータ (Charu4.duckdb) を作る。null なら本体の初期データ (履歴 / 今日の日付)。</param>
-    /// <param name="ini">Charu4.ini に追記する行 ("[Section]" や "Key=Value")。</param>
+    /// <param name="settings">Charu4.toml の内容 (TOML)。デバッグログとテスト用のホットキーは、書いていなければ足す。</param>
     /// <param name="plugins">起動前に plugins\ にコピーする samples\plugins のファイル名。</param>
-    public AppSession(Action<DataTree>? seed = null, string ini = "", string[]? plugins = null)
+    public AppSession(Action<DataTree>? seed = null, string settings = "", string[]? plugins = null)
     {
         // 本体は多重起動を防ぐので、利用者の Charu4 が動いていると起動できない
         if (Mutex.TryOpenExisting($"Charu4_SingleInstance_{Environment.UserName}", out var m))
@@ -67,8 +68,23 @@ public sealed class AppSession : IDisposable
         Dir = Path.Combine(Path.GetTempPath(), "charu4-uitest-" + Guid.NewGuid().ToString("N")[..8]);
         CopyDir(Path.GetDirectoryName(exe)!, Dir);
         // ストックモードキーも専用のキーにして、Ctrl+無変換 を奪わない
-        File.WriteAllText(Path.Combine(Dir, "Charu4.ini"),
-            $"[General]\r\nDebug=1\r\n[Popup]\r\nHotKey={PopupHotKey}\r\nStockKey={StockHotKey}\r\n{ini}\r\n", new UTF8Encoding(false));
+        var toml = TomlDoc.Parse(settings);
+        Assert.False(toml.HasErrors, string.Join("\n", toml.Errors));
+        var general = toml.GetOrAddTable("general");
+        if (!general.Has("debug"))
+        {
+            general.Set("debug", true);
+        }
+        var popup = toml.GetOrAddTable("popup");
+        if (!popup.Has("hotkey"))
+        {
+            popup.Set("hotkey", PopupHotKey);
+        }
+        if (!popup.Has("stock_key"))
+        {
+            popup.Set("stock_key", StockHotKey);
+        }
+        toml.Save(Path.Combine(Dir, Charu4Settings.FileName));
         if (seed is not null)
         {
             var tree = new DataTree();
@@ -342,7 +358,7 @@ public sealed class AppSession : IDisposable
         return Retry.WhileTrue(() => IsWindowVisible(hwnd), TimeSpan.FromMilliseconds(timeoutMs), TimeSpan.FromMilliseconds(50)).Result;
     }
 
-    /// <summary>ログ (Debug=1) の全文。本体が書き込み中でも読めるよう共有で開く。</summary>
+    /// <summary>ログ (debug = true) の全文。本体が書き込み中でも読めるよう共有で開く。</summary>
     public string ReadLog()
     {
         if (!File.Exists(LogPath))
@@ -450,7 +466,7 @@ public sealed class AppSession : IDisposable
     /// <summary>ビルド出力をコピーする。ビルドした PC で前に動かしたときの設定・データ・ログは持ち込まない。</summary>
     private static void CopyDir(string src, string dst)
     {
-        string[] skip = { "Charu4.ini", "Charu4.duckdb", "Charu4.duckdb.wal", "charu4.log" };
+        string[] skip = { "Charu4.toml", "Charu4.duckdb", "Charu4.duckdb.wal", "charu4.log" };
         Directory.CreateDirectory(dst);
         foreach (var f in Directory.GetFiles(src))
         {

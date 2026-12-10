@@ -14,20 +14,20 @@ Steps:
 
 1. Convert the settings with `charu4-migrate --ini Charu3.ini`
 2. Convert the data with `charu4-migrate Charu3.c3d`
-3. Put the resulting `Charu4.ini` and `Charu4.duckdb` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\`
+3. Put the resulting `Charu4.toml` and `Charu4.duckdb` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\`
 
 ## Settings
 
 ```
-charu4-migrate --ini <Charu3.ini> [Charu4.ini] [--force]
+charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 ```
 
-Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.ini` (UTF-8). The output defaults to `Charu4.ini` in the same folder as the input;
+Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.toml` (UTF-8). The output defaults to `Charu4.toml` in the same folder as the input;
 `--force` (`-y`) overwrites it without confirmation. Using the same file as input and output is an error.
 
-- `Charu4.ini` uses Charu4's own format ([editing the settings file directly](settings.md#editing-the-settings-file-directly)). Charu4 reads only `Charu4.ini`, never `Charu3.ini`
-- If `DataFile` points to anything other than a `.duckdb` (e.g. a `.c3d`), it is set to `Charu4.duckdb` in the folder of `Charu4.ini`, and a hint to convert the data is printed
-- Put `Charu4.ini` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\` ([where settings are stored](getting-started.md#where-settings-and-data-are-stored))
+- `Charu4.toml` is TOML ([editing the settings file directly](settings.md#editing-the-settings-file-directly)). Charu4 reads only `Charu4.toml`, never `Charu3.ini`
+- If `DataFile` (in Charu3.ini) points to anything other than a `.duckdb` (e.g. a `.c3d`), it is set to `Charu4.duckdb` in the folder of `Charu4.toml`, and a hint to convert the data is printed
+- Put `Charu4.toml` next to `Charu4.exe` (portable mode) or in `%APPDATA%\Charu4\` ([where settings are stored](getting-started.md#where-settings-and-data-are-stored))
 
 ## Data
 
