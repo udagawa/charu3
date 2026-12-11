@@ -13,7 +13,8 @@ namespace Charu4.Migrate;
 /// </summary>
 public static class Legacy
 {
-    private static readonly Regex PlugIn = new(@"\$PLUG-IN<([^,>]*)(?:,([^>]*))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // 閉じ側の ">$PLUG-IN</charuMACRO>" は拾わない
+    private static readonly Regex PlugIn = new(@"\$PLUG-IN<(?!/)([^,>]*)(?:,([^>]*))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// データを変換し、削った機能を使っている箇所を警告する。
