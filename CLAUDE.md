@@ -13,7 +13,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 `charu4` への push ごとに CI (`.github/workflows/charu4-test.yml`) が走るので、`charu4` に直接 commit しない。
 
 - 作業は `charu4` から切ったブランチ (`charu4-<内容>`、例: `charu4-format-version`) で commit する。作業ブランチへの push では CI は走らない
-- ある程度まとまったら `gh pr create --base charu4` で PR を作る (PR で CI が走る)。CI が通ったら利用者の確認のうえ `gh pr merge` する
+- ある程度まとまったら `gh pr create --base charu4` で PR を作る (PR で CI が走る)。CI が通ったら `gh pr merge --merge --delete-branch` で取り込んでよい (利用者の確認は不要。CI が失敗したら直してから)。CI が走らない変更 (charu4/ の外だけ) もそのまま取り込んでよい
 - 途中で CI を確かめたいときは `gh workflow run charu4-test.yml --ref <ブランチ>`
 
 ## charu4: 設定ファイル (Charu4.toml) の版
