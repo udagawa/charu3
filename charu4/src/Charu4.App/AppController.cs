@@ -120,6 +120,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Log.Enabled = Settings.Debug;
         Log.FilePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath) ?? AppDataDir, Settings.LogFileName);
         Log.Info($"Start {AppName} {Version} settings={Settings.FilePath}");
+        if (Settings.UpgradedFrom is { } from)
+        {
+            Log.Info($"設定ファイルを {Charu4Settings.FormatVersionKey} = {from} から {Charu4Settings.FormatVersion} に書き直しました (元のファイルは {Path.GetFileName(Settings.FilePath)}.v{from}.bak)");
+        }
         if (Settings.LoadError is not null)
         {
             Log.Info($"設定ファイルを保存しない ({(Settings.IsNewerFormat ? "新しい版" : "誤りがあり既定値で起動")}): {Settings.LoadError}");

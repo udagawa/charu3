@@ -47,19 +47,31 @@ public sealed class Charu4Settings
 
     // ------------------------------------------------------------
 
-    /// <summary>
-    /// 設定ファイルの書式の版 (先頭の format_version)。
-    /// キーの名前・型・意味を変えたり消したりするときは 1 増やし、<see cref="Upgrades"/> に変換を足す。
-    /// キーを足すだけなら版は変えなくてよい (起動時の保存で既定値が書き込まれる)。
-    /// </summary>
-    public const int FormatVersion = 1;
     public const string FormatVersionKey = "format_version";
 
-    /// <summary>Upgrades[v] は版 v の文書を版 v+1 に書き換える。要素数は <see cref="FormatVersion"/> と同じ。</summary>
+    /// <summary>
+    /// 書式の変換。Upgrades[v] は版 v の文書を版 v+1 に書き換える (読み込み時に古い版から順にかける)。
+    /// キーの名前・型・意味を変えたり消したりするときは末尾に 1 段足す。既存の段は書き換えない。CLAUDE.md を参照。
+    /// </summary>
     public static readonly IReadOnlyList<Action<TomlDoc>> Upgrades = new Action<TomlDoc>[]
     {
         _ => { }, // 0 → 1: format_version がなかった版。format_version を付けるだけ
     };
+
+    /// <summary>設定ファイルの書式の版 (先頭の format_version)。= 変換の段数。</summary>
+    public static int FormatVersion => Upgrades.Count;
+
+    /// <summary>版 from の文書に、今の版 (steps の段数) まで 1 段ずつ変換をかける (1 → 2 → 3 → 4)。from が今の版以上なら何もしない。</summary>
+    public static void ApplyUpgrades(TomlDoc doc, int from, IReadOnlyList<Action<TomlDoc>> steps)
+    {
+        for (int v = Math.Max(0, from); v < steps.Count; v++)
+        {
+            steps[v](doc);
+        }
+    }
+
+    /// <summary>起動時に古い版から今の版へ書き直したときの、元の版 (書き直していなければ null)。</summary>
+    public int? UpgradedFrom { get; private set; }
 
     /// <summary>設定ファイルがこの Charu4 より新しい版で書かれている (<see cref="LoadError"/> にも入る)。</summary>
     public bool IsNewerFormat { get; private set; }
@@ -74,12 +86,9 @@ public sealed class Charu4Settings
             // 新しい版の Charu4 が書いたファイル。読める項目は読むが、知らない変更を壊さないよう保存しない
             error = $"{FileName} の {FormatVersionKey} = {version} は、この Charu4 が扱える版 ({FormatVersion}) より新しいため、設定を保存しません";
         }
-        else if (version < FormatVersion)
+        else
         {
-            for (int v = version; v < FormatVersion; v++)
-            {
-                Upgrades[v](doc);
-            }
+            ApplyUpgrades(doc, version, Upgrades);
         }
 
         var s = FromToml(doc.HasErrors ? new TomlDoc() : doc, defaultDataDir);
@@ -96,11 +105,16 @@ public sealed class Charu4Settings
     /// <summary>今の版に変換した設定を保存する。足りない項目は既定値で埋める。元のファイルは Charu4.toml.v{旧版}.bak に残す。</summary>
     private void SaveUpgraded(TomlDoc doc, int oldVersion)
     {
+        if (!File.Exists(FilePath))
+        {
+            return; // ファイルがなければ書き直さない (新しく作るときは今の版で書かれる)
+        }
         WriteTo(doc);
         try
         {
             File.Copy(FilePath!, $"{FilePath}.v{oldVersion}.bak", overwrite: true);
             doc.Save(FilePath!);
+            UpgradedFrom = oldVersion;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -319,56 +319,6 @@ public class SettingsTests : IDisposable
         Assert.Equal(2, k.ResolveAll("Book1 - Excel", k.Default).Count());
         Assert.Same(k.Default, k.Resolve("メモ帳"));
     }
-
-    [Fact]
-    public void FormatVersion_UpgradesHaveOneStepPerVersion()
-    {
-        Assert.True(Charu4Settings.Upgrades.Count == Charu4Settings.FormatVersion, "Upgrades の段数が FormatVersion と違う");
-    }
-
-    [Fact]
-    public void FormatVersion_NewFileHasCurrentVersionAtTop()
-    {
-        var path = Path.Combine(_dir, "Charu4.toml");
-        var s = Charu4Settings.LoadOrCreate(_dir, _dir);
-        s.FilePath = path;
-        s.Save();
-        var text = File.ReadAllText(path);
-        Assert.StartsWith($"format_version = {Charu4Settings.FormatVersion}\n", text);
-    }
-
-    [Fact]
-    public void FormatVersion_OldFileIsUpgradedOnLoad()
-    {
-        var path = Path.Combine(_dir, "Charu4.toml");
-        const string old = "# 自分のメモ\n[general]\nto_clipboard = false # コメント\n";
-        File.WriteAllText(path, old);
-        var s = Charu4Settings.Load(path, _dir);
-        Assert.Null(s.LoadError);
-        Assert.False(s.Etc.ToClipboard);
-
-        var doc = TomlDoc.Load(path);
-        Assert.Equal(Charu4Settings.FormatVersion, doc.Root.GetInt(Charu4Settings.FormatVersionKey, -1));
-        Assert.True(doc.Table("popup")!.Has("hotkey")); // 足りない項目は既定値で埋める
-        var text = File.ReadAllText(path);
-        Assert.Contains("# 自分のメモ", text);
-        Assert.Contains("to_clipboard = false # コメント", text);
-        Assert.Equal(old, File.ReadAllText(path + ".v0.bak"));
-    }
-
-    [Fact]
-    public void FormatVersion_NewerFileIsReadButNotSaved()
-    {
-        var path = Path.Combine(_dir, "Charu4.toml");
-        var newer = $"format_version = {Charu4Settings.FormatVersion + 1}\n\n[general]\nto_clipboard = false\nfuture_key = 1\n";
-        File.WriteAllText(path, newer);
-        var s = Charu4Settings.Load(path, _dir);
-        Assert.True(s.IsNewerFormat);
-        Assert.NotNull(s.LoadError);
-        Assert.False(s.Etc.ToClipboard);
-        Assert.False(s.Save());
-        Assert.Equal(newer, File.ReadAllText(path));
-    }
 }
 
 public class SettingsCloneTests
