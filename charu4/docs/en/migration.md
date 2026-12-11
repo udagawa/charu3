@@ -24,6 +24,7 @@ charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 
 Converts `Charu3.ini` (Shift_JIS / cp932) to `Charu4.toml` (UTF-8). The output defaults to `Charu4.toml` in the same folder as the input;
 `--force` (`-y`) overwrites it without confirmation. Using the same file as input and output is an error.
+A log file name (`LogfileName`) of `charu3.log` (the Charu3 default) becomes `charu4.log` (the Charu4 default).
 
 - `Charu4.toml` is TOML ([editing the settings file directly](settings.md#editing-the-settings-file-directly)). Charu4 reads only `Charu4.toml`, never `Charu3.ini`
 - If `DataFile` (in Charu3.ini) points to anything other than a `.duckdb` (e.g. a `.c3d`), it is set to `Charu4.duckdb` in the folder of `Charu4.toml`, and a hint to convert the data is printed

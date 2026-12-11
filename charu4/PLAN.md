@@ -102,6 +102,9 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
     - 構文エラー: `LoadError` に入れて既定値で起動・トレイ通知、`Save`/`SaveEnv` は書き込まない。値の型違いはそのキーだけ既定値
     - 移行ツールは `Charu3.ini` → `Charu4.toml`。`IniFile` は Migrate に移動 (cp932 判定は `Core/TextDecoder`)
     - 古い `Charu4.ini` は読まない (リリース前なので変換しない)
+    - 書式の版: 先頭に `format_version`。古い版は起動時に 1 段ずつ (`Charu4Settings.Upgrades`) 今の版へ変換し、元を `Charu4.toml.v<旧版>.bak` に残して書き直す。新しい版のファイルは読めるだけ読み、上書きしない。段ごとのテストは `SettingsFormatVersionTests` の `VersionUp_<旧版>_to_<新版>` (規約は CLAUDE.md)
+    - 改行: 読み込んだファイルの改行 (CRLF / LF) にそろえて保存する (メモ帳で保存した CRLF のファイルに書き足しても混ざらない)
+    - 移行ツール: Charu3 の既定のログ名 `charu3.log` は `charu4.log` にする
 
 ### 整理・配布
 - [x] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
