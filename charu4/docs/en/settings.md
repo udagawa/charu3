@@ -75,6 +75,9 @@ Example: paste with `Ctrl+Shift+V` in Windows Terminal
 The format is [TOML](https://toml.io/en/v1.0.0) (it differs from Charu3's `Charu3.ini`; convert an old `Charu3.ini` to `Charu4.toml` with the [migration tool](migration.md#settings)).
 
 ```toml
+# version of the settings file format (written by Charu4; do not change)
+format_version = 1
+
 [general]
 # also keep the chosen text on the clipboard
 to_clipboard = false
@@ -148,3 +151,5 @@ DateTime.Now.ToString("yyyy/MM/dd")
 - Strings go in `"…"`. If a string contains `\` or `"`, `'…'` lets you write it as is (e.g. `data_file = 'D:\Charu4\my.duckdb'`)
 - Missing entries use their defaults. An entry with the wrong type (e.g. `width = "300"`) also uses its default
 - If the file has a syntax error (an unclosed `"`, nothing after `=`, …), Charu4 shows a notification at startup and runs with the default settings. It does not overwrite the settings file in that case. The location (line, column) of the error is shown in the notification and the debug log. Restart Charu4 after fixing it
+- `format_version` at the top is the version of the file format. A file in an older format is converted at startup, one version at a time up to the current one, and saved (missing entries get their defaults). The original file is kept as `Charu4.toml.v<old version>.bak`
+- A file written by a newer Charu4 (newer `format_version`) is read as far as possible, but Charu4 does not overwrite it

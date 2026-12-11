@@ -122,7 +122,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Log.Info($"Start {AppName} {Version} settings={Settings.FilePath}");
         if (Settings.LoadError is not null)
         {
-            Log.Info($"設定ファイルに誤り (既定値で起動・保存しない): {Settings.LoadError}");
+            Log.Info($"設定ファイルを保存しない ({(Settings.IsNewerFormat ? "新しい版" : "誤りがあり既定値で起動")}): {Settings.LoadError}");
         }
 
         KeyNames.CharResolver = c =>
@@ -144,7 +144,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         if (Settings.LoadError is not null)
         {
             // 既定値で動き、設定ファイルは上書きしない
-            _tray.Notify(AppName, $"設定ファイルに誤りがあるため、既定の設定で起動しました (設定は保存しません)。\n{Settings.LoadError.Split('\n')[0]}", error: true);
+            _tray.Notify(AppName, Settings.IsNewerFormat ? Settings.LoadError
+                : $"設定ファイルに誤りがあるため、既定の設定で起動しました (設定は保存しません)。\n{Settings.LoadError.Split('\n')[0]}", error: true);
         }
 
         LoadData();

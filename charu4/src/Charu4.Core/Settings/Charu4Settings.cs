@@ -47,13 +47,65 @@ public sealed class Charu4Settings
 
     // ------------------------------------------------------------
 
+    /// <summary>
+    /// 設定ファイルの書式の版 (先頭の format_version)。
+    /// キーの名前・型・意味を変えたり消したりするときは 1 増やし、<see cref="Upgrades"/> に変換を足す。
+    /// キーを足すだけなら版は変えなくてよい (起動時の保存で既定値が書き込まれる)。
+    /// </summary>
+    public const int FormatVersion = 1;
+    public const string FormatVersionKey = "format_version";
+
+    /// <summary>Upgrades[v] は版 v の文書を版 v+1 に書き換える。要素数は <see cref="FormatVersion"/> と同じ。</summary>
+    public static readonly IReadOnlyList<Action<TomlDoc>> Upgrades = new Action<TomlDoc>[]
+    {
+        _ => { }, // 0 → 1: format_version がなかった版。format_version を付けるだけ
+    };
+
+    /// <summary>設定ファイルがこの Charu4 より新しい版で書かれている (<see cref="LoadError"/> にも入る)。</summary>
+    public bool IsNewerFormat { get; private set; }
+
     public static Charu4Settings Load(string path, string defaultDataDir)
     {
         var doc = TomlDoc.Load(path);
+        string? error = doc.HasErrors ? string.Join("\n", doc.Errors) : null;
+        int version = error is null ? Math.Max(0, doc.Root.GetInt(FormatVersionKey, 0)) : FormatVersion;
+        if (version > FormatVersion)
+        {
+            // 新しい版の Charu4 が書いたファイル。読める項目は読むが、知らない変更を壊さないよう保存しない
+            error = $"{FileName} の {FormatVersionKey} = {version} は、この Charu4 が扱える版 ({FormatVersion}) より新しいため、設定を保存しません";
+        }
+        else if (version < FormatVersion)
+        {
+            for (int v = version; v < FormatVersion; v++)
+            {
+                Upgrades[v](doc);
+            }
+        }
+
         var s = FromToml(doc.HasErrors ? new TomlDoc() : doc, defaultDataDir);
-        s.LoadError = doc.HasErrors ? string.Join("\n", doc.Errors) : null;
+        s.LoadError = error;
+        s.IsNewerFormat = version > FormatVersion;
         s.FilePath = path;
+        if (error is null && version < FormatVersion)
+        {
+            s.SaveUpgraded(doc, version);
+        }
         return s;
+    }
+
+    /// <summary>今の版に変換した設定を保存する。足りない項目は既定値で埋める。元のファイルは Charu4.toml.v{旧版}.bak に残す。</summary>
+    private void SaveUpgraded(TomlDoc doc, int oldVersion)
+    {
+        WriteTo(doc);
+        try
+        {
+            File.Copy(FilePath!, $"{FilePath}.v{oldVersion}.bak", overwrite: true);
+            doc.Save(FilePath!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 書けなくても読み込んだ設定で動く (次の保存で書き直す)
+        }
     }
 
     public static Charu4Settings FromToml(TomlDoc doc, string defaultDataDir)
@@ -224,6 +276,7 @@ public sealed class Charu4Settings
         var c = FromToml(doc, SettingsDir ?? Path.GetDirectoryName(DataFile) ?? "");
         c.FilePath = FilePath;
         c.LoadError = LoadError;
+        c.IsNewerFormat = IsNewerFormat;
         return c;
     }
 
@@ -314,6 +367,7 @@ public sealed class Charu4Settings
     /// <summary>実行中に変わる情報 (データファイル・選択位置・ポップアップの大きさなど) のみ書き込み。</summary>
     public void WriteEnv(TomlDoc doc)
     {
+        doc.SetRoot(FormatVersionKey, FormatVersion);
         var g = doc.GetOrAddTable(SecGeneral);
         g.Set("debug", Debug);
         g.Set("log_file", LogFileName);
