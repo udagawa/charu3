@@ -31,7 +31,7 @@ public class MigrateLegacyTests
             Rec("数える", "$PLUG-IN<.\\plugin\\countText.dll,$SEL>$PLUG-IN"),
             Rec("行", "$PLUG-IN<.\\plugin\\sline.dll,1,$SEL>$PLUG-IN"),
             Rec("16進", "$PLUG-IN<.\\plugin\\convText.dll,213,$SEL>$PLUG-IN"),
-            Rec("全角", "$PLUG-IN<.\\plugin\\convText.dll,151,$SEL>$PLUG-IN"),
+            Rec("全角", "<charuMACRO>$PLUG-IN<.\\plugin\\convText.dll,151,$SEL>$PLUG-IN</charuMACRO>"),
             Rec("履歴", "", "count=10\nnumber=yes", DataKind.History),
             Rec("ok", "plain"),
         }, warnings);
