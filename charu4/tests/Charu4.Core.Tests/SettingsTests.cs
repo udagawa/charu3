@@ -79,6 +79,7 @@ public class SettingsTests : IDisposable
             PasteMessage_0=302,0,0
             [Environment]
             DataFile=C:\Charu3\user\Charu3.c3d
+            LogfileName="charu3.log"
             [MacroTemplate]
             Macro_01=テスト@D@abc
             """;
@@ -98,6 +99,7 @@ public class SettingsTests : IDisposable
         Assert.Contains("[[app]]\ntitle = \"秀丸\"", text);
         Assert.Contains("hotkey = \"Ctrl+Shift+C\"", text);
         Assert.DoesNotContain("PouupSetting", text); // Charu4.toml は Charu4 の書式
+        Assert.Contains("log_file = \"charu4.log\"", text); // Charu3 の既定のログ名は引き継がない
         Assert.False(TomlDoc.Parse(text).HasErrors);
 
         var s = Charu4Settings.LoadOrCreate(_dir, Path.Combine(_dir, "appdata"));

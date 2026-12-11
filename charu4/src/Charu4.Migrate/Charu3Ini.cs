@@ -81,7 +81,12 @@ public static class Charu3Ini
         s.TreeId = ini.GetInt(SecEnv, "TreeID", s.TreeId);
         s.ToolTipDelay = ini.GetInt(SecEnv, "ToolTipDelay", s.ToolTipDelay);
         s.Debug = B(SecEnv, "Debug", s.Debug);
-        s.LogFileName = ini.GetString(SecEnv, "LogfileName", s.LogFileName);
+        // Charu3 の既定のログ名 (charu3.log) は Charu4 の既定 (charu4.log) にする。変えていたものはそのまま
+        var logFile = ini.GetString(SecEnv, "LogfileName", s.LogFileName);
+        if (!logFile.Equals("charu3.log", StringComparison.OrdinalIgnoreCase))
+        {
+            s.LogFileName = logFile;
+        }
 
         s.PopupWidth = ini.GetInt(SecWindow, "PopupSizeX", s.PopupWidth);
         s.PopupHeight = ini.GetInt(SecWindow, "PopupSizeY", s.PopupHeight);
