@@ -167,6 +167,22 @@ public class SettingsTests : IDisposable
         Assert.Equal(s.DataMacroTemplates, re.DataMacroTemplates);
     }
 
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\n")]
+    public void Save_KeepsFileNewlines(string nl)
+    {
+        // メモ帳で保存した CRLF のファイルに項目を書き足しても、改行が混ざらない
+        var path = Path.Combine(_dir, "Charu4.toml");
+        File.WriteAllText(path, $"# メモ{nl}[general]{nl}to_clipboard = false{nl}");
+        var s = Charu4Settings.Load(path, _dir);
+        s.Etc.ToClipboard = true;
+        Assert.True(s.Save());
+        var text = File.ReadAllText(path);
+        Assert.Contains("to_clipboard = true", text);
+        Assert.Equal(text.Split('\n').Length - 1, text.Split(nl).Length - 1);
+    }
+
     [Fact]
     public void Save_KeepsComments_AndUnknownKeys()
     {
@@ -197,7 +213,8 @@ public class SettingsTests : IDisposable
         s.Keys.AppKeys[0].Title = "A2";
         s.Keys.AppKeys.Add(new AppKeySetting { Title = "C" });
         Assert.True(s.Save());
-        var text = File.ReadAllText(path);
+        // Windows の git (autocrlf) ではこのソースの改行が CRLF になるので、改行は LF にそろえて比べる
+        var text = File.ReadAllText(path).ReplaceLineEndings("\n");
         Assert.Contains("# 自分用のメモ\n[general]\nto_clipboard = true   # 行末のコメント\nmy_key = \"そのまま\"\n", text);
         Assert.Contains("# ポップアップ\n[popup]\nhotkey = \"Alt+X\"", text);
         Assert.Contains("title = \"A2\"   # A のコメント", text);
@@ -214,7 +231,7 @@ public class SettingsTests : IDisposable
         Assert.Equal(new[] { "A2", "B", "C" }, re.Keys.AppKeys.Select(a => a.Title));
         re.Keys.AppKeys.RemoveAt(1);
         Assert.True(re.Save());
-        text = File.ReadAllText(path);
+        text = File.ReadAllText(path).ReplaceLineEndings("\n");
         Assert.DoesNotContain("\"B\"", text);
         Assert.Contains("# 自分用のメモ", text);
         Assert.Contains("# 最後のコメント\n[template]", text);
