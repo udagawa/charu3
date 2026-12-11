@@ -47,6 +47,23 @@ public sealed class TomlDoc
     /// <summary>テーブルの外 (先頭) のキー。</summary>
     public TomlSection Root => new(this, null, _doc.KeyValues);
 
+    /// <summary>テーブルの外 (先頭) の整数キーを設定する。新しく足したときは最初のテーブルとの間に空行を置く。</summary>
+    public void SetRoot(string key, int value)
+    {
+        bool added = !Root.Has(key);
+        Root.Set(key, value);
+        if (added && _doc.KeyValues.ChildrenCount == 1 && _doc.Tables.ChildrenCount > 0)
+        {
+            var first = _doc.Tables.GetChild(0)!;
+            var lead = new List<SyntaxTrivia> { new(TokenKind.NewLine, "\n") };
+            if (first.LeadingTrivia is { } old)
+            {
+                lead.AddRange(old);
+            }
+            first.LeadingTrivia = lead;
+        }
+    }
+
     /// <summary>[name] のテーブル。なければ null。</summary>
     public TomlSection? Table(string name)
     {
