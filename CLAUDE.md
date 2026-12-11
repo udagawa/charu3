@@ -8,6 +8,14 @@ commit メッセージの末尾には必ず次のトレーラーを付ける (�
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
+## charu4: ブランチと CI
+
+`charu4` への push ごとに CI (`.github/workflows/charu4-test.yml`) が走るので、`charu4` に直接 commit しない。
+
+- 作業は `charu4` から切ったブランチ (`charu4-<内容>`、例: `charu4-format-version`) で commit する。作業ブランチへの push では CI は走らない
+- ある程度まとまったら `gh pr create --base charu4` で PR を作る (PR で CI が走る)。CI が通ったら利用者の確認のうえ `gh pr merge` する
+- 途中で CI を確かめたいときは `gh workflow run charu4-test.yml --ref <ブランチ>`
+
 ## charu4: 設定ファイル (Charu4.toml) の版
 
 `Charu4.toml` の先頭に `format_version` (整数) を持つ。無いファイルは 0 (format_version を入れる前)。定義は `charu4/src/Charu4.Core/Settings/Charu4Settings.cs` の `Upgrades` と `FormatVersion` (= `Upgrades` の段数)。
