@@ -14,6 +14,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 - 作業は `charu4` から切ったブランチ (`charu4-<内容>`、例: `charu4-format-version`) で commit する。作業ブランチへの push では CI は走らない
 - ある程度まとまったら `gh pr create --base charu4` で PR を作る (PR で CI が走る)。CI が通ったら `gh pr merge --merge --delete-branch` で取り込んでよい (利用者の確認は不要。CI が失敗したら直してから)。CI が走らない変更 (charu4/ の外だけ) もそのまま取り込んでよい
+- `charu4` はルールセットで保護している: PR 必須 (直接 push 不可)、charu4-test の `core` と `windows` の成功が必須。charu4/ を変えない PR では両ジョブがスキップされ、合格扱いになる (`changes` ジョブで判定)
 - 途中で CI を確かめたいときは `gh workflow run charu4-test.yml --ref <ブランチ>`
 
 ## charu4: 設定ファイル (Charu4.toml) の版
