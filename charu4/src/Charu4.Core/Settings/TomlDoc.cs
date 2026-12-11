@@ -21,13 +21,17 @@ public sealed class TomlDoc
     /// <summary>読み込んでから内容を変えたか。</summary>
     public bool Changed { get; internal set; }
 
-    public TomlDoc() : this(SyntaxParser.Parse("", "", true))
+    /// <summary>保存するときの改行。読み込んだ文書が CRLF なら CRLF (書き足した行も揃える)、それ以外は LF。</summary>
+    private readonly string _newline;
+
+    public TomlDoc() : this(SyntaxParser.Parse("", "", true), "\n")
     {
     }
 
-    private TomlDoc(DocumentSyntax doc)
+    private TomlDoc(DocumentSyntax doc, string newline)
     {
         _doc = doc;
+        _newline = newline;
         Errors = doc.Diagnostics.Where(d => d.Kind == DiagnosticMessageKind.Error).Select(d => d.ToString()).ToList();
     }
 
@@ -37,7 +41,7 @@ public sealed class TomlDoc
         {
             text += "\n"; // 末尾にテーブルを足したとき、最後の行とつながらないように
         }
-        return new TomlDoc(SyntaxParser.Parse(text, fileName, true));
+        return new TomlDoc(SyntaxParser.Parse(text, fileName, true), text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
     }
 
     /// <summary>UTF-8 で読む。ファイルがなければ空の文書。</summary>
@@ -127,7 +131,7 @@ public sealed class TomlDoc
 
     public override string ToString() => _doc.ToString();
 
-    /// <summary>UTF-8 (BOM なし) で保存。一時ファイル経由で置き換える。</summary>
+    /// <summary>UTF-8 (BOM なし) で保存。改行は読み込んだ文書に揃える。一時ファイル経由で置き換える。</summary>
     public void Save(string path)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
@@ -137,7 +141,7 @@ public sealed class TomlDoc
         }
 
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, ToString(), new UTF8Encoding(false));
+        File.WriteAllText(tmp, ToString().ReplaceLineEndings(_newline), new UTF8Encoding(false));
         File.Move(tmp, path, overwrite: true);
         Changed = false;
     }

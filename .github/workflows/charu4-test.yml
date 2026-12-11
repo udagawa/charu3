@@ -53,7 +53,7 @@ jobs:
       - name: アプリのビルド
         run: dotnet build src/Charu4.App/Charu4.App.csproj -c Release -p:Platform=x64
       - name: Core のテスト
-        run: dotnet test tests/Charu4.Core.Tests
+        run: dotnet test tests/Charu4.Core.Tests --logger "trx;LogFileName=core.trx" --results-directory TestResults
       - name: App (Win32 Interop) のテスト
         run: dotnet test tests/Charu4.App.Tests --logger "console;verbosity=normal" --logger "trx;LogFileName=app.trx" --results-directory TestResults
       # 失敗したテストを注釈 (Annotations) に出す (ログを開かなくても原因が分かるように)
