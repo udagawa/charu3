@@ -24,6 +24,7 @@ charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 - Shift_JIS (cp932) の `Charu3.ini` を UTF-8 の `Charu4.toml` に変換します。出力を省略すると入力と同じフォルダの `Charu4.toml`
 - `Charu4.toml` は TOML です ([設定ファイルを直接編集する](settings.md#設定ファイルを直接編集する))。Charu4 が読むのは `Charu4.toml` だけで、`Charu3.ini` は読みません
 - `DataFile` (Charu3.ini の項目) が `.duckdb` 以外 (`.c3d` など) を指していれば、`Charu4.toml` と同じフォルダの `Charu4.duckdb` に書き換え、データの変換方法を表示します
+- ログファイル名 (`LogfileName`) が Charu3 の既定の `charu3.log` なら、Charu4 の既定の `charu4.log` にします
 - 入力と出力が同じファイルのときはエラーになります
 - `--force` (`-y`) で既存の `Charu4.toml` を確認なしで上書き
 
