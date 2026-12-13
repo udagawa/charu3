@@ -109,6 +109,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 ### 整理・配布
 - [x] I17 不要なプラグイン (`test`, `HostGet`, `convText` の JIS/EUC・罫線) の整理
 - [ ] I18 配布 (MSIX / インストーラー / GitHub Releases への zip 自動添付、自動更新)
+  - [x] 単一ファイルの exe にした (`dotnet publish`、framework-dependent。アイコン・`rep.dic` は埋め込み、C# マクロの参照はメモリ上のメタデータから)
 - [x] I19 App 部分 (貼り付け・ホットキー) の自動テスト
 
 ## 機能の削減案 (本体をシンプルにする)

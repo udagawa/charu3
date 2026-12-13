@@ -78,8 +78,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-      - name: アプリのビルド
-        run: dotnet build src/Charu4.App/Charu4.App.csproj -c Release -p:Platform=x64
+      - name: アプリのビルド (配布と同じ単一ファイルの exe に発行)
+        run: dotnet publish src/Charu4.App/Charu4.App.csproj -c Release -r win-x64 -p:Platform=x64
       - name: Core のテスト
         run: dotnet test tests/Charu4.Core.Tests --logger "trx;LogFileName=core.trx" --results-directory TestResults
       - name: App (Win32 Interop) のテスト

@@ -7,7 +7,7 @@
 
 ## Installation
 
-There is no installer. Copy the distribution folder anywhere you like (e.g. `C:\Tools\Charu4`) and run `Charu4.exe`.
+There is no installer. Put `Charu4.exe` (a single file) in any folder you like (e.g. `C:\Tools\Charu4`) and run it.
 
 To start it automatically with Windows, turn on **Start Charu4 when Windows starts** under "General" in
 [Settings](settings.md).

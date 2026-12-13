@@ -58,6 +58,26 @@ public class CSharpMacroTests
         Assert.Empty(runner.Validate("Sel.ToUpper()"));
     }
 
+    /// <summary>
+    /// 単一ファイルの exe ではアセンブリのファイルが無いので、読み込み済みのメタデータから参照を作る。
+    /// ファイルを使わない参照だけで、マクロのグローバル (ScriptGlobals / MacroContext) を使うコードがコンパイルできること。
+    /// </summary>
+    [Fact]
+    public void ReferenceOf_FromMemory_CanCompile()
+    {
+        _ = new CSharpMacroRunner(new Actions()).Validate("Sel");
+        var refs = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic)
+            .Select(a => CSharpMacroRunner.ReferenceOf(a, fromMemory: true));
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            "public static class T { public static string F(Charu4.Scripting.ScriptGlobals g, Charu4.Core.Macro.MacroContext c) => g.Sel + c.Clipboard; }");
+        var comp = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("t", new[] { tree }, refs,
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+        using var ms = new MemoryStream();
+        var result = comp.Emit(ms);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+    }
+
     [Theory]
     [InlineData("// charu4: timeout=120\nreturn 1;", 120)]
     [InlineData("var x = 1;\n  //charu4:TIMEOUT = 30\nreturn x;", 30)]

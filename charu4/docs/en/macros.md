@@ -80,7 +80,7 @@ Built-in plug-ins:
 | DLL name | Argument | Result |
 |---|---|---|
 | `input` | `title` | Text entered in an input dialog (empty on Cancel / Esc) |
-| `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). Bundled `plugin\rep.dic` |
+| `repDic` | `dictionary file,text` | Replace using a dictionary (`before<TAB>after` per line, applied top to bottom). `rep.dic` (full-width alphanumerics/symbols → half-width) is built in; a file with the same name takes precedence |
 | `convText` | `type,text` | Convert line endings, case, full/half width, kana, tabs, remove blank lines, Base64 (types below) |
 | `URLencode` | `text` | URL-encode (UTF-8). `charset=shift_jis,text` selects an encoding (Charu3 always used Shift_JIS) |
 | `postMsg` | `s\|p,c\|a,message,wParam,lParam` (hex) | SendMessage / PostMessage to the target window (c = focus, otherwise active) |
