@@ -347,7 +347,7 @@ ST-01, ST-03, ST-09, HK-03, POP-27, POS-01, HIS-11, MAC-09, DAT-05, DAT-08, SET-
 |---|---|---|---|---|---|---|---|
 | PLG-01 | 高 | input | 1. メモ帳で T-input<br>2. ダイアログ (タイトル「宛名」) に `山田` → OK | `> 山田 様` がメモ帳に貼られる (ダイアログを閉じた後に元のウィンドウに戻る) | 🟢 OK | Claude | E2E 自動テスト |
 | PLG-02 | 中 | input キャンセル | 1. T-input → キャンセル<br>2. T-input → 0.5 秒以上待ってから `Esc` | どちらも `>  様` (空) が貼られる (Esc でマクロ全体が中止されない) | 🟡 要確認 | Claude | E2E 自動テスト: キャンセルの方を確認 (Esc は未確認) |
-| PLG-03 | 中 | repDic | 1. `１２３` を選択 → T-repDic | `123` | 🟢 OK | Claude | E2E 自動テスト。辞書は `<EXE>\plugin\rep.dic` |
+| PLG-03 | 中 | repDic | 1. `１２３` を選択 → T-repDic | `123` | 🟢 OK | Claude | E2E 自動テスト。辞書は本体に内蔵の `rep.dic` |
 | PLG-04 | 中 | convText | 1. `abc` を選択して T-conv142 / T-conv151 / T-conv416 | `ABC` / `ａｂｃ` / `YWJj` | 🟢 OK | Claude | E2E 自動テスト |
 | PLG-05 | 中 | convText 廃止タイプ | 1. T-conv311 | 「convText: 変換タイプ 311 は廃止しました。」の通知。選択範囲は空に置き換わる | 🟡 要確認 | Claude | E2E 自動テスト: 通知は出るが、結果が空のときは貼り付けないので選択範囲はそのまま残る (仕様の判断が必要) |
 | PLG-06 | 高 | C# プラグイン countText | 1. `<EXE>\plugins\` を作り `charu4\samples\plugins\countText.csx` をコピー<br>2. `hello` を選択して T-count<br>3. T-count旧 | どちらも `5` | 🟢 OK | Claude | E2E 自動テスト |

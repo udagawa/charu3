@@ -385,6 +385,9 @@ internal static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern nint LoadImage(nint hInst, string name, uint type, int cx, int cy, uint fuLoad);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern nint CreateIconFromResourceEx(ref byte presbits, uint dwResSize, bool fIcon, uint dwVer, int cxDesired, int cyDesired, uint flags);
+
     [DllImport("user32.dll")]
     public static extern bool DestroyIcon(nint hIcon);
 

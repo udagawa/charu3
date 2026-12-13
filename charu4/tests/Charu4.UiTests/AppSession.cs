@@ -444,7 +444,7 @@ public sealed class AppSession : IDisposable
         }
     }
 
-    /// <summary>CHARU4_EXE、なければ同じ構成の build.ps1 の出力。</summary>
+    /// <summary>CHARU4_EXE、なければ同じ構成の build.ps1 の出力 (単一ファイルに発行した exe)。</summary>
     private static string FindExe()
     {
         if (Environment.GetEnvironmentVariable("CHARU4_EXE") is { Length: > 0 } env)
@@ -458,7 +458,7 @@ public sealed class AppSession : IDisposable
         const string config = "Release";
 #endif
         var exe = Path.Combine(RepoRoot, "src", "Charu4.App", "bin", "Windows_NT", "x64", config,
-            "net10.0-windows10.0.19041.0", "Charu4.exe");
+            "net10.0-windows10.0.19041.0", "win-x64", "publish", "Charu4.exe");
         Assert.True(File.Exists(exe), $"Charu4.exe がありません。先に .\\build.ps1 {config} でビルドしてください: {exe}");
         return exe;
     }

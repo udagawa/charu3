@@ -9,4 +9,8 @@
     <!-- .editorconfig のコードスタイル ({} 必須など) をビルド時に検査する -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <!-- 発行 (単一ファイルの exe) ではデバッグ情報を dll に入れ、.pdb を横に置かない -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
 </Project>

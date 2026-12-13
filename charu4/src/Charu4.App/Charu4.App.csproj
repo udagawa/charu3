@@ -27,10 +27,22 @@
     <Using Include="System.IO" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Assets\**\*.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\plugin\**\*" CopyToOutputDirectory="PreserveNewest" Link="plugin\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- アイコンはファイルで置かずに埋め込む (AppIcons。単一ファイルの exe にするため) -->
+    <EmbeddedResource Include="Assets\*.ico" LogicalName="Assets/%(Filename)%(Extension)" />
   </ItemGroup>
-  <ItemGroup>
+
+  <!--
+    配布は単一ファイルの exe (dotnet publish -r win-x64。build.ps1 Release が使う)。
+    .NET は framework-dependent (.NET 10 デスクトップ ランタイムが必要)。duckdb.dll などのネイティブ DLL も exe に入れ、
+    初回起動時に %TEMP%\.net\Charu4\ へ展開される
+  -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Roslyn のメッセージの翻訳は日本語だけ同梱する (英語は本体に入っている) -->
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+  </PropertyGroup>  <ItemGroup>
     <ProjectReference Include="..\Charu4.Core\Charu4.Core.csproj" />
     <ProjectReference Include="..\Charu4.Scripting\Charu4.Scripting.csproj" />
   </ItemGroup>
