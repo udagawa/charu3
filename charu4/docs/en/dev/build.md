@@ -18,15 +18,18 @@
 ./build-from-wsl.sh [Debug|Release]
 ```
 
-Output: `src/Charu4.App/bin/Windows_NT/x64/<Configuration>/net10.0-windows10.0.19041.0/Charu4.exe`
+Output: `dist\Charu4.exe` (a single-file exe, published to `src/Charu4.App/bin/Windows_NT/x64/<Configuration>/net10.0-windows10.0.19041.0/win-x64/publish/`)
 
 `Directory.Build.props` separates `bin/` `obj/` per OS (`Unix` / `Windows_NT`),
 so building the same source tree alternately from WSL and Windows does not interfere.
 
 ### Distribution
 
-The UI is WPF (part of .NET), so no extra runtime is needed; .NET is framework-dependent.
-Copying the whole output folder is enough to run it (requires the .NET 10 Desktop Runtime).
+`Charu4.exe` alone is enough to run it (single-file publish, configured in `Charu4.App.csproj`). .NET is framework-dependent, so the .NET 10 Desktop Runtime is required.
+
+- Icons and `rep.dic` are embedded resources (`AppIcons` / `RepDicPlugin.BundledDictionary`)
+- Native DLLs such as `duckdb.dll` are inside the exe too and are extracted to `%TEMP%\.net\Charu4\` on first run
+- In a single file, assemblies have no file (`Assembly.Location` is empty), so the references for compiling C# macros are built from the loaded metadata (`CSharpMacroRunner.ReferenceOf`). Do not add code that relies on `Location` or on files placed next to the exe
 
 ## Tests
 
@@ -171,7 +174,7 @@ Plug-ins bundled with the app are classes implementing `IMacroPlugin`. Users can
     - `FindFile(path)` — finds dictionaries etc. in the settings folder → `%APPDATA%\Charu4` → the exe folder (each directly, then `plugin\`, then `plugins\`)
     - `Host.InputBox` / `Host.SendMessageToTarget` / `Host.Warn` — UI and Win32 operations. Core must not depend on Windows, so always go through `IPluginHost`
 3. Report errors with `Host.Warn` and return `""` (the paste continues). Throwing removes just that plug-in tag with a warning
-4. Put bundled files in `src/Charu4.App/Assets/plugin/` in UTF-8 (copied to `plugin\` in the output)
+4. Embed bundled files (UTF-8) in Core as embedded resources (e.g. `rep.dic` → `Plugins/Macro/Assets/rep.dic`, `RepDicPlugin.BundledDictionary`). The exe is a single file, so do not place files next to it
 5. Add tests to `tests/Charu4.Core.Tests/MacroPluginTests.cs` (a fake `IPluginHost` is provided)
 6. Add it to the [plug-in list](../macros.md#plug-ins) in the manual (Japanese and English)
 

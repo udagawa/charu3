@@ -144,7 +144,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _clip = new ClipboardService(_msg.Handle);
         _hotKeys = new HotKeyManager(_msg.Handle);
         _tray = new TrayIcon(_msg.Handle);
-        _tray.Show(IconPath(false), TrayTip());
+        _tray.Show(TrayIconName(false), TrayTip());
         if (Settings.LoadError is not null)
         {
             // 既定値で動き、設定ファイルは上書きしない
@@ -252,9 +252,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
-    private string IconPath(bool stock)
+    private static string TrayIconName(bool stock)
     {
-        return Path.Combine(ExeDir, "Assets", stock ? "tray_stock.ico" : "tray_normal.ico");
+        return stock ? AppIcons.TrayStock : AppIcons.TrayNormal;
     }
 
     private string TrayTip()
@@ -836,7 +836,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 _msg.SetTimer(TimerActive, Settings.Etc.ActiveTime);
             }
         }
-        _tray.Update(IconPath(StockMode), TrayTip());
+        _tray.Update(TrayIconName(StockMode), TrayTip());
         Log.Info($"StockMode={StockMode}");
     }
 
@@ -1144,13 +1144,13 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         _busyShown = busy;
         if (busy)
         {
-            _tray.Update(Path.Combine(ExeDir, "Assets", "tray_busy.ico"), "Charu4: マクロ実行中 (Esc で中止)");
+            _tray.Update(AppIcons.TrayBusy, "Charu4: マクロ実行中 (Esc で中止)");
             _hotKeys.Register(HotKeyManager.CancelMacro, HotKeyModifiers.None, 0x1B /* VK_ESCAPE */);
         }
         else
         {
             _hotKeys.Unregister(HotKeyManager.CancelMacro);
-            _tray.Update(IconPath(StockMode), TrayTip());
+            _tray.Update(TrayIconName(StockMode), TrayTip());
         }
     }
 

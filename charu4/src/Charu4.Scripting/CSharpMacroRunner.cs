@@ -32,9 +32,12 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
         _actions = actions;
         _options = ScriptOptions.Default
             .WithImports(DefaultImports)
-            .WithReferences(typeof(object).Assembly, typeof(Enumerable).Assembly, typeof(System.Text.RegularExpressions.Regex).Assembly,
+            .WithReferences(new[]
+            {
+                typeof(object).Assembly, typeof(Enumerable).Assembly, typeof(System.Text.RegularExpressions.Regex).Assembly,
                 typeof(HttpClient).Assembly, typeof(System.Diagnostics.Process).Assembly, typeof(System.ComponentModel.Component).Assembly,
-                typeof(ScriptGlobals).Assembly, typeof(MacroContext).Assembly)
+                typeof(ScriptGlobals).Assembly, typeof(MacroContext).Assembly,
+            }.Select(a => ReferenceOf(a)))
             .WithOptimizationLevel(OptimizationLevel.Release)
             .WithEmitDebugInformation(false);
     }
@@ -128,6 +131,28 @@ public sealed class CSharpMacroRunner : ICSharpMacroRunner
     {
         var pos = d.Location.GetLineSpan().StartLinePosition;
         return $"({pos.Line + 1},{pos.Character + 1}) {d.Id}: {d.GetMessage()}";
+    }
+
+    /// <summary>
+    /// スクリプトのコンパイルで参照するアセンブリ。単一ファイルの exe に入れたアセンブリはファイルが無い
+    /// (Location が空) ので、読み込み済みのメタデータから参照を作る。
+    /// </summary>
+    /// <param name="fromMemory">ファイルがあってもメモリから作る (テスト用)。</param>
+    public static unsafe MetadataReference ReferenceOf(System.Reflection.Assembly assembly, bool fromMemory = false)
+    {
+        // IL3000 (単一ファイルでは Location が空): 空ならメモリから作るので問題ない
+#pragma warning disable IL3000
+        if (!fromMemory && !string.IsNullOrEmpty(assembly.Location))
+        {
+            return MetadataReference.CreateFromFile(assembly.Location);
+        }
+#pragma warning restore IL3000
+        if (!System.Reflection.Metadata.AssemblyExtensions.TryGetRawMetadata(assembly, out byte* blob, out int length))
+        {
+            throw new InvalidOperationException($"アセンブリのメタデータを読めません: {assembly.FullName}");
+        }
+        // blob は assembly が読み込まれている間 (= プロセスの終了まで) 有効
+        return AssemblyMetadata.Create(ModuleMetadata.CreateFromMetadata((nint)blob, length)).GetReference();
     }
 
     private static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
