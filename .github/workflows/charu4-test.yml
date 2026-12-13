@@ -10,9 +10,10 @@ on:
     paths:
       - "charu4/**"
       - "!charu4/docs/**"
+      - "!charu4/**/*.md"
       - ".github/workflows/charu4-test.yml"
   # PR では毎回起動する (core / windows は charu4 への merge に必須のチェック。
-  # charu4/ を変えない PR では changes で判定してスキップし、スキップは合格扱いになる)
+  # charu4/ を変えない PR (docs・*.md だけの PR を含む) では changes で判定してスキップし、スキップは合格扱いになる)
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # PR が charu4/ (docs を除く) かこのワークフローを変えているか。push・手動実行では常に true
+  # PR が charu4/ (docs と *.md を除く) かこのワークフローを変えているか。push・手動実行では常に true
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -44,7 +45,7 @@ jobs:
           fi
           if git diff --name-only "$BASE" HEAD \
               | grep -E '^(charu4/|\.github/workflows/charu4-test\.yml$)' \
-              | grep -qvE '^charu4/docs/'; then
+              | grep -qvE '^charu4/docs/|\.md$'; then
             echo "charu4=true" >> "$GITHUB_OUTPUT"
           else
             echo "charu4=false" >> "$GITHUB_OUTPUT"
