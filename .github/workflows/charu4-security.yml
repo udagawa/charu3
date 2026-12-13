@@ -6,14 +6,17 @@
 name: charu4-security
 
 on:
+  # *.md だけの変更では実行しない (*.md の秘密情報は週 1 回の定期実行で検査する)
   push:
     branches: [charu4, master, main]
     paths:
       - "charu4/**"
+      - "!charu4/**/*.md"
       - ".github/workflows/charu4-security.yml"
   pull_request:
     paths:
       - "charu4/**"
+      - "!charu4/**/*.md"
       - ".github/workflows/charu4-security.yml"
   schedule:
     - cron: "0 21 * * 0" # 毎週月曜 6:00 (JST)
