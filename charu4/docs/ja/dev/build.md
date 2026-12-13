@@ -18,15 +18,18 @@
 ./build-from-wsl.sh [Debug|Release]
 ```
 
-出力: `src/Charu4.App/bin/Windows_NT/x64/<構成>/net10.0-windows10.0.19041.0/Charu4.exe`
+出力: `dist\Charu4.exe` (単一ファイルの exe。発行先は `src/Charu4.App/bin/Windows_NT/x64/<構成>/net10.0-windows10.0.19041.0/win-x64/publish/`)
 
 `Directory.Build.props` で `bin/` `obj/` を OS ごと (`Unix` / `Windows_NT`) に分けているため、
 WSL と Windows で同じソースツリーを交互にビルドしても干渉しません。
 
 ### 配布
 
-UI は WPF (.NET に含まれる) なので、追加のランタイムは不要です。.NET は framework-dependent です。
-出力フォルダ一式をコピーすれば動きます (.NET 10 デスクトップ ランタイムが必要)。
+`Charu4.exe` 1 つだけで動きます (単一ファイルの発行。設定は `Charu4.App.csproj`)。.NET は framework-dependent なので、.NET 10 デスクトップ ランタイムが必要です。
+
+- アイコンと `rep.dic` は埋め込みリソース (`AppIcons` / `RepDicPlugin.BundledDictionary`)
+- `duckdb.dll` などのネイティブ DLL も exe に入り、初回起動時に `%TEMP%\.net\Charu4\` へ展開されます
+- 単一ファイルではアセンブリのファイルが無い (`Assembly.Location` が空) ので、C# マクロのコンパイルの参照は読み込み済みのメタデータから作ります (`CSharpMacroRunner.ReferenceOf`)。`Location` や exe の横に置いたファイルに頼るコードを足さないこと
 
 ## テスト
 
@@ -171,7 +174,7 @@ dotnet restore Charu4.slnx -p:EnableWindowsTargeting=true -p:NuGetAuditMode=all 
     - `FindFile(path)` — 辞書などを設定フォルダ → `%APPDATA%\Charu4` → exe フォルダ (それぞれ直下・`plugin\`・`plugins\`) から探す
     - `Host.InputBox` / `Host.SendMessageToTarget` / `Host.Warn` — UI や Win32 の操作。Core は Windows に依存させないので、必ず `IPluginHost` 経由にする
 3. エラーは `Host.Warn` で通知して `""` を返す (貼り付けは続行)。例外を投げるとそのプラグインのタグだけ消えて警告になります
-4. 同梱ファイルがあれば `src/Charu4.App/Assets/plugin/` に UTF-8 で置く (出力の `plugin\` にコピーされる)
+4. 同梱ファイルがあれば UTF-8 で Core に埋め込みリソースとして入れる (例: `rep.dic` → `Plugins/Macro/Assets/rep.dic`、`RepDicPlugin.BundledDictionary`)。exe は単一ファイルなので、横にファイルを置かない
 5. `tests/Charu4.Core.Tests/MacroPluginTests.cs` にテストを追加 (偽の `IPluginHost` が用意してあります)
 6. マニュアルの [プラグイン一覧](../macros.md#プラグイン) (日本語・英語) に追記
 

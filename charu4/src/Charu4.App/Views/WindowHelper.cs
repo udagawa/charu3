@@ -20,17 +20,17 @@ internal static class WindowHelper
         w.Title = title;
         w.Topmost = true;
         w.WindowStartupLocation = WindowStartupLocation.Manual;
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Charu4.ico");
-        if (File.Exists(icon))
+        try
         {
-            try
+            using var icon = AppIcons.Open(AppIcons.App);
+            if (icon != null)
             {
-                w.Icon = BitmapFrame.Create(new Uri(icon));
+                w.Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             }
-            catch (Exception)
-            {
-                // アイコンが読めなくても表示はする
-            }
+        }
+        catch (Exception)
+        {
+            // アイコンが読めなくても表示はする
         }
         var hwnd = new WindowInteropHelper(w).EnsureHandle();
         Native.GetCursorPos(out var cur);

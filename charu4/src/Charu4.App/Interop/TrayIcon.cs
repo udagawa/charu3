@@ -31,9 +31,9 @@ internal sealed class TrayIcon : IDisposable
         };
     }
 
-    public void Show(string iconPath, string tip)
+    public void Show(string iconName, string tip)
     {
-        SetIcon(iconPath);
+        SetIcon(iconName);
         _tip = tip;
         var d = Data(Native.NIF_MESSAGE | Native.NIF_ICON | Native.NIF_TIP);
         _added = Native.Shell_NotifyIcon(Native.NIM_ADD, ref d);
@@ -46,9 +46,9 @@ internal sealed class TrayIcon : IDisposable
         _added = Native.Shell_NotifyIcon(Native.NIM_ADD, ref d);
     }
 
-    public void Update(string iconPath, string tip)
+    public void Update(string iconName, string tip)
     {
-        SetIcon(iconPath);
+        SetIcon(iconName);
         _tip = tip.Length > 127 ? tip[..127] : tip;
         var d = Data(Native.NIF_ICON | Native.NIF_TIP);
         Native.Shell_NotifyIcon(Native.NIM_MODIFY, ref d);
@@ -71,18 +71,19 @@ internal sealed class TrayIcon : IDisposable
         Native.Shell_NotifyIcon(Native.NIM_MODIFY, ref d);
     }
 
-    private string? _iconPath;
+    private string? _iconName;
 
-    private void SetIcon(string path)
+    /// <param name="name">埋め込みのアイコン名 (<see cref="AppIcons"/>)。</param>
+    private void SetIcon(string name)
     {
-        if (path == _iconPath && _icon != 0)
+        if (name == _iconName && _icon != 0)
         {
             return;
         }
         var old = _icon;
         int size = Native.GetSystemMetrics(49 /* SM_CXSMICON */);
-        _icon = Native.LoadImage(0, path, Native.IMAGE_ICON, size, size, Native.LR_LOADFROMFILE);
-        _iconPath = path;
+        _icon = AppIcons.CreateHIcon(name, size);
+        _iconName = name;
         if (old != 0)
         {
             Native.DestroyIcon(old);

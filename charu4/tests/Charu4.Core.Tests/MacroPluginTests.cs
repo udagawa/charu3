@@ -98,13 +98,20 @@ public class MacroPluginTests : IDisposable
     [Fact]
     public void RepDic_BundledDictionary_Works()
     {
-        var asset = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "src", "Charu4.App", "Assets", "plugin", "rep.dic"));
-        if (!File.Exists(asset))
-        {
-            return;
-        }
-        var list = RepDicPlugin.ParseDictionary(File.ReadAllText(asset));
+        var list = RepDicPlugin.ParseDictionary(RepDicPlugin.BundledDictionary());
         Assert.Contains(("１", "1"), list);
+
+        // ファイルが無ければ内蔵の rep.dic を使う (旧形式のパスでも)。絶対パスは内蔵にしない
+        Assert.Equal("123", Run(new RepDicPlugin(), "rep.dic,１２３"));
+        Assert.Equal("123", Run(new RepDicPlugin(), ".\\plugin\\rep.dic,１２３"));
+        var host = new FakeHost();
+        Assert.Equal("", Run(new RepDicPlugin(), "C:\\x\\rep.dic,１２３", host));
+        Assert.Single(host.Warnings);
+
+        // 同じ名前のファイルを置けばそちらを使う
+        Directory.CreateDirectory(Path.Combine(_dir, "plugin"));
+        File.WriteAllText(Path.Combine(_dir, "plugin", "rep.dic"), "１\tone\n");
+        Assert.Equal("one２", Run(new RepDicPlugin(), "rep.dic,１２"));
     }
 
     [Fact]
