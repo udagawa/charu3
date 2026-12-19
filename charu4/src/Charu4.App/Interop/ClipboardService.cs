@@ -37,8 +37,38 @@ internal sealed class ClipboardService : IDisposable
         StartListening();
     }
 
+    /// <summary>クリップボードの所有者がメッセージを処理できるようになるまで待つ上限。</summary>
+    private const uint OwnerReadyTimeoutMs = 1000;
+
+    /// <summary>
+    /// クリップボードを開く前に、今の所有者 (他のスレッドのウィンドウ) がメッセージを処理できる状態になるまで待つ。
+    /// 開いたまま GetClipboardData (遅延レンダリングの形式) や EmptyClipboard をすると、所有者に WM_RENDERFORMAT /
+    /// WM_DESTROYCLIPBOARD を SendMessage して応答を待つ。所有者がメッセージを処理せずにクリップボードを開こうとし続けていると
+    /// (WPF の Clipboard.SetText: OleSetClipboard の後の OleFlushClipboard。SourceTree からのコピーで固まった)、
+    /// お互いを待ち合って両方とも固まる。待っても応答しない (応答なしのアプリを含む) ときは開かない。
+    /// </summary>
+    private static bool WaitOwnerReady()
+    {
+        var owner = Native.GetClipboardOwner();
+        if (owner == 0 || !Native.IsWindow(owner) || Native.GetWindowThreadProcessId(owner, out _) == Native.GetCurrentThreadId())
+        {
+            return true;
+        }
+        if (Native.SendMessageTimeout(owner, Native.WM_NULL, 0, 0, Native.SMTO_ABORTIFHUNG, OwnerReadyTimeoutMs, out _) != 0)
+        {
+            return true;
+        }
+        Native.GetWindowThreadProcessId(owner, out uint pid);
+        Log.Info($"Clipboard: 所有者 (pid={pid} {Native.GetClassName(owner)}) が応答しないので開かない");
+        return false;
+    }
+
     private static bool Open(nint owner)
     {
+        if (!WaitOwnerReady())
+        {
+            return false;
+        }
         for (int i = 0; i < 10; i++)
         {
             if (Native.OpenClipboard(owner))
