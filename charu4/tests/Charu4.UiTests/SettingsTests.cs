@@ -68,13 +68,22 @@ public class SettingsTests
         s.AssertNoErrorInLog();
     }
 
-    /// <summary>SET-02 / SET-03 / PST-03: OK で保存して反映、キャンセルでは変わらない。</summary>
+    /// <summary>SET-02 / SET-03 / PST-01 / PST-03: OK で保存して反映、キャンセルでは変わらない。</summary>
     [UiFact]
     public void Checkbox_OkSaves_CancelDiscards()
     {
         using var s = new AppSession(TestData.Items(("alpha", "alpha text")));
-        Assert.Contains("to_clipboard = false", Toml(s));
+        Assert.Contains("to_clipboard = true", Toml(s));
         Assert.Contains("record_image = true", Toml(s));
+
+        // 既定 (オン) では貼り付けた文字列がクリップボードに残る (PST-03)
+        using var target = new TargetWindow();
+        target.SetClipboard("元の内容");
+        target.Activate();
+        s.Paste("alpha");
+        s.AssertText(target, "alpha text");
+        s.WaitIdle();
+        Assert.Equal("alpha text", target.GetClipboard());
 
         // キャンセル (SET-03)
         var dlg = OpenSettings(s, "一般");
@@ -85,22 +94,23 @@ public class SettingsTests
         s.WaitIdle();
         Assert.Contains("record_image = true", Toml(s));
 
-        // OK (SET-02) → 「リストから選んだ文字列をクリップボードにも残す」が効く (PST-03)
+        // OK (SET-02) → 「リストから選んだ文字列をクリップボードにも残す」をオフにすると元に戻る (PST-01)
         dlg = OpenSettings(s, "一般");
         dlg.FindFirstDescendant(cf => cf.ByName("リストから選んだ文字列をクリップボードにも残す"))!.AsCheckBox().Toggle();
         AppSession.ClickButton(dlg, "OK");
         Assert.True(AppSession.WaitHidden(dlg));
         AppSession.Press(VirtualKeyShort.ESCAPE);
         s.WaitIdle();
-        Assert.True(Retry.WhileFalse(() => Toml(s).Contains("to_clipboard = true"), TimeSpan.FromSeconds(3)).Result);
+        Assert.True(Retry.WhileFalse(() => Toml(s).Contains("to_clipboard = false"), TimeSpan.FromSeconds(3)).Result);
 
-        using var target = new TargetWindow();
+        target.Text = "";
         target.SetClipboard("元の内容");
         target.Activate();
         s.Paste("alpha");
         s.AssertText(target, "alpha text");
         s.WaitIdle();
-        Assert.Equal("alpha text", target.GetClipboard());
+        Assert.True(Retry.WhileFalse(() => target.GetClipboard() == "元の内容", TimeSpan.FromSeconds(3)).Result,
+            $"クリップボードが元に戻りません: {target.GetClipboard()}");
         s.AssertNoErrorInLog();
     }
 

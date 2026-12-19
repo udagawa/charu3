@@ -111,7 +111,7 @@ public enum MacroTemplateTarget { All, Data, Folder, HistoryFolder }
 public sealed class EtcSettings
 {
     /// <summary>貼り付けた文字列をクリップボードに残す。false なら貼り付け前の内容 (全形式) に戻す。</summary>
-    public bool ToClipboard { get; set; }
+    public bool ToClipboard { get; set; } = true;
     /// <summary>コピーした画像も履歴に記録する (I7)。</summary>
     public bool RecordImage { get; set; } = true;
     /// <summary>選択文字列 ($SEL) を UI Automation で取得する。取得できなければコピーキー (I6)。</summary>
