@@ -45,7 +45,7 @@ Convert `Charu3.ini` to `Charu4.toml` with the [migration tool](migration.md#set
 |No|Setting|charu3|charu4|Reason|Version|
 |---|---|---|---|---|---|
 |23|Popup hotkey|`[PouupSetting] PopupKey = 88` `PopupKeyM = 1`|`[popup] hotkey = "Alt+X"`|Written as a "modifier+key" string (R23)|1|
-|24|Stock mode toggle hotkey|`[PouupSetting] FifoKey = 29` `FifoKeyM = 2`|`[popup] stock_key = "Ctrl+NONCONVERT"`|Same as above (R23)|1|
+|24|Stock mode toggle hotkey|`[PouupSetting] FifoKey = 29` `FifoKeyM = 2` (Ctrl+Muhenkan)|`[popup] stock_key = ""` (none)|None by default (toggle from the tray menu). Muhenkan exists only on Japanese keyboards, and a rarely used feature should not take a hotkey (I10). Written as a "modifier+key" string (R23). The migration tool copies the Charu3 value as is|1|
 |25|Popup position|`[PouupSetting] PopupPos = 0`|`[popup] position = 0`|—|1|
 |26|Keep the selected item|`[PouupSetting] HoldSelect = 1`|`[popup] hold_select = true`|—|1|
 |27|Popup size (changes at runtime)|`[Windows] PopupSizeX = 250` `PopupSizeY = 350`|`[popup] width = 250` `height = 350`|—|1|

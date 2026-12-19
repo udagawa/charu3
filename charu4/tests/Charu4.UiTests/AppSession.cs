@@ -41,7 +41,7 @@ public sealed class AppSession : IDisposable
     /// <summary>ポップアップのホットキー。普段使われない組み合わせ (App.Tests は F24 を使う)。</summary>
     public const string PopupHotKey = "Ctrl+Alt+Shift+F23";
 
-    /// <summary>ストックモードのホットキー (Ctrl+無変換 を奪わない)。</summary>
+    /// <summary>ストックモードのホットキー (既定はなしなので、テスト用のキーを登録する)。</summary>
     public const string StockHotKey = "Ctrl+Alt+Shift+F22";
 
     public string Dir { get; }
@@ -67,7 +67,7 @@ public sealed class AppSession : IDisposable
         var exe = FindExe();
         Dir = Path.Combine(Path.GetTempPath(), "charu4-uitest-" + Guid.NewGuid().ToString("N")[..8]);
         CopyDir(Path.GetDirectoryName(exe)!, Dir);
-        // ストックモードキーも専用のキーにして、Ctrl+無変換 を奪わない
+        // ストックモードキーも専用のキーにする (既定はなし)
         var toml = TomlDoc.Parse(settings);
         Assert.False(toml.HasErrors, string.Join("\n", toml.Errors));
         var general = toml.GetOrAddTable("general");
