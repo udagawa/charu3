@@ -60,7 +60,7 @@ Some Charu3 features have been removed in Charu4. Both commands print a list of 
 
 | Checked | Handling |
 |---|---|
-| Removed settings whose value differs from Charu4's fixed behavior (double-press hotkeys, corner popup, caret offset, IME off, folder expand options, quick access, stock mode options, sounds, Word workaround, tooltip mode, translucency, icon skins) | Warning ([current settings](settings.md)) |
+| Removed settings whose value differs from Charu4's fixed behavior (double-press hotkeys, corner popup, caret offset, IME off, folder expand options, quick access, stock mode options, sounds, Word workaround (not needed: replaced by reading the clipboard after its owner responds), tooltip mode, translucency, icon skins) | Warning ([current settings](settings.md)) |
 | Key send method "Charu2Pro compatible" | Changed to normal key sending, with a warning |
 | `DataFile` not a `.duckdb` (settings) | Set to `Charu4.duckdb`, with a hint to convert the data |
 | `$WR` (Reiwa year) | Converted: `令和$WR` → `$WG$WY`, other `$WR` → `$WY` |
