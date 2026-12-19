@@ -111,14 +111,14 @@ $env:CHARU4_UI_TESTS = "1"; dotnet test tests/Charu4.UiTests   # 約 5 分。実
 
 ## 2. スモークテスト (優先度 高のみ・最初に実施)
 
-優先度 高の全ケース (52 件) です。次の ID を順に行い、1 つでも NG なら詳細テストの前に報告してください。
+優先度 高の全ケース (53 件) です。次の ID を順に行い、1 つでも NG なら詳細テストの前に報告してください。
 
-ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, POP-05, POP-07, POP-08, POP-15, POP-27, POS-01, MENU-01, MENU-08, EDIT-01, EDIT-05, EDIT-09, HIS-01, HIS-02, HIS-07, HIS-09, HIS-11, STK-01, STK-02, PST-01, MAC-01, MAC-04, MAC-05, MAC-09, MAC-10, CS-01, CS-03, CS-07, CS-09, PLG-01, PLG-06, HOT-01, DAT-01, DAT-02, DAT-05, DAT-08, SET-01, SET-02, SET-05, SET-07, SEC-01, SEC-06
+ST-01, ST-02, ST-03, ST-05, ST-09, HK-01, HK-02, HK-03, POP-01, POP-02, POP-04, POP-05, POP-07, POP-08, POP-15, POP-27, POS-01, MENU-01, MENU-08, EDIT-01, EDIT-05, EDIT-09, HIS-01, HIS-02, HIS-07, HIS-09, HIS-11, HIS-20, STK-01, STK-02, PST-01, MAC-01, MAC-04, MAC-05, MAC-09, MAC-10, CS-01, CS-03, CS-07, CS-09, PLG-01, PLG-06, HOT-01, DAT-01, DAT-02, DAT-05, DAT-08, SET-01, SET-02, SET-05, SET-07, SEC-01, SEC-06
 
-このうち自動テスト (1.5) で確認していない次の 11 件は、必ず手で行ってください。
+このうち自動テスト (1.5) で確認していない次の 12 件は、必ず手で行ってください。
 あわせて、自動テストで確認済みのものも `Alt+X` とメモ帳で一通り (POP-01・MAC-04・MAC-10・STK-02 など) 触っておくと安心です。
 
-ST-01, ST-03, ST-09, HK-03, POP-27, POS-01, HIS-11, MAC-09, DAT-05, DAT-08, SET-05
+ST-01, ST-03, ST-09, HK-03, POP-27, POS-01, HIS-11, HIS-20, MAC-09, DAT-05, DAT-08, SET-05
 
 ---
 
@@ -270,6 +270,7 @@ ST-01, ST-03, ST-09, HK-03, POP-27, POS-01, HIS-11, MAC-09, DAT-05, DAT-08, SET-
 | HIS-17 | 低 | CanIncludeInClipboardHistory=0 | 1. HIS-16 の形式名を `CanIncludeInClipboardHistory`、データを `@(0,0,0,0)` にして実行 | 履歴に入らない | 🟡 要確認 | Claude | E2E 自動テスト。要確認 |
 | HIS-18 | 低 | 表示中は記録しない | 1. Alt+X でポップアップを出したまま、別アプリでコピー (マウス操作) | 記録されない (仕様) | 🟢 OK | Claude | E2E 自動テスト。設定画面を開いている間も記録されない (コード上) |
 | HIS-19 | 低 | 表示中の更新 | 1. 他アプリでコピーした直後に Alt+X | 最新の履歴が表示される | ⬜ 未実施 |  | |
+| HIS-20 | 高 | コピー元が固まらない (遅延レンダリング) | 1. SourceTree で diff の範囲を選んで Ctrl+C<br>2. Word で文字列をコピー (表・画像を含む範囲も)<br>3. 履歴を見る | どちらも固まらず、履歴に入る (SourceTree は `+` を除いた内容)。`charu4.log` に「応答しないので開かない」が出ない | 🟡 要確認 | 目視 | 1 は OK (2026-12-19)。2 は未確認 (Charu3 の `WordBug` を廃止したので、Word で問題が出ないか) |
 
 ### 3.8 ストックモード (STK)
 

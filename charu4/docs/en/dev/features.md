@@ -52,6 +52,7 @@ Paths are relative to `charu4/src/`.
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` only. Other files point to `DataImporter.MigrateToolName` |
 | Migration from Charu3 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Charu3Ini`, `Legacy.UpgradeRecords/ConvertIni`, `Storage/DataImporter.Migrate` | Not in the app. `.c3d` → DuckDB, `Charu3.ini` → `Charu4.toml`. `Legacy` converts `$WR` and lists uses of removed features as warnings |
 | Migration from other tools | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | Not in the app. Opening an unsupported format in the app points to `DataImporter.MigrateToolName` |
+| Waiting for the clipboard owner | `ClipboardService.WaitOwnerReady` (before `Open`) | Sends `WM_NULL` to the owner (a window on another thread) with `SendMessageTimeout` (up to 1 second; hung apps are not waited for) and does not open the clipboard if it does not respond (that change is not recorded). Waiting for the owner in a delay-rendered `GetClipboardData` with the clipboard open deadlocks with copies from WPF apps (SourceTree, etc.). Expected to replace Charu3's `WordBug` (read after waiting 150 ms) (not yet checked with Word) |
 | History exclusion (password managers) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | Not recorded if `ExcludeClipboardContentFromMonitorProcessing` etc. is present |
 | Confirmation on import | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | Counts `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` and asks |
 | Plug-in file restrictions | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | Rejects absolute, UNC and `..` paths. `.csx` is looked up by name only |
@@ -77,7 +78,8 @@ Rarely used features that would be a maintenance burden were not ported. `charu4
 | Key send method "Charu2Pro compatible" | Removed. The migration tool converts it to key sending and warns |
 | Stock mode settings (`FifoSW` `NoClear` `AllClearOff` `OffClear`) | Fixed (FIFO, clipboard not emptied, ends when empty, one-time items kept) |
 | Popup settings (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretHoseiX/Y`) | Fixed (expand state kept, kept within the screen, X −20 / Y 0) |
-| `WordBug` `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime`, translucency, icon skins, etc. | Removed (getting the selection checks the clipboard up to 6 times at the copy wait interval) |
+| `WordBug` (read the clipboard after waiting 150 ms) | Removed. Expected to be unnecessary because the clipboard owner is waited for before opening (`ClipboardService.WaitOwnerReady`) (not yet checked with Word; MANUAL-TEST HIS-20) |
+| `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime`, translucency, icon skins, etc. | Removed (getting the selection checks the clipboard up to 6 times at the copy wait interval) |
 | Extended macros `Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=` | Removed. `DataOptionValidator` warns that they are removed and ignored |
 | `$WR` / `$WH` | Removed. The migration tool replaces `$WR` with `$WY` |
 | Plug-ins `countText` `addBR` `addQuotation` `seline` | Moved to `samples/plugins/*.csx` |
@@ -124,7 +126,9 @@ sequenceDiagram
 flowchart TD
     A[WM_CLIPBOARDUPDATE] --> B{Sequence number <= own change?<br/>or Phase != Idle}
     B -- yes --> X[Ignore]
-    B -- no --> C[Get CF_UNICODETEXT]
+    B -- no --> W{Clipboard owner responds?<br/>wait up to 1 second}
+    W -- no --> X
+    W -- yes --> C[Get CF_UNICODETEXT]
     C --> D{Empty or over max size?}
     D -- yes --> X
     D -- no --> E{Stock mode?}
