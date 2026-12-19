@@ -52,6 +52,7 @@
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` のみ。それ以外は `DataImporter.MigrateToolName` を案内 |
 | Charu3 からの移行 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Legacy`, `Core/Storage/DataImporter.Migrate` | 本体には入れない。`Legacy.ConvertIni` で Charu3.ini を Charu4.toml に変換、`Legacy.UpgradeRecords` で `$WR` の置き換えと削った機能の警告 |
 | 他ソフト形式の移行 | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | 本体には入れない。本体で未対応形式を開くと `DataImporter.MigrateToolName` を案内 |
+| クリップボードの所有者の応答待ち | `ClipboardService.WaitOwnerReady` (`Open` の前) | 所有者 (他のスレッドのウィンドウ) に `WM_NULL` を `SendMessageTimeout` (最大 1 秒、応答なしのアプリは待たない) し、応答しなければ開かない (その回は記録しない)。開いたまま遅延レンダリングの `GetClipboardData` で所有者を待つと、WPF のアプリ (SourceTree など) のコピーとお互いを待ち合って固まるため。Charu3 の `WordBug` (150ms 待ってから読む) の代わり (決め打ちの待ち時間ではなく、所有者が応答できるまで待つ) |
 | 履歴除外 (パスワードマネージャー) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | `ExcludeClipboardContentFromMonitorProcessing` 等があれば記録しない |
 | 取り込み時の確認 | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` を数えて確認 |
 | プラグインのファイル制限 | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | 絶対パス・UNC・`..` を拒否。`.csx` は名前だけで探す |
@@ -77,7 +78,8 @@
 | キー送信「Charu2Pro 互換」 | 廃止。移行ツールがキー送信に変換して警告 |
 | ストックモードの設定 (`FifoSW` `NoClear` `AllClearOff` `OffClear`) | 固定 (FIFO・クリップボードを空にしない・空になったら終了・ワンタイム項目を残す) |
 | ポップアップの設定 (`SingleExpand` `HoldFolder` `ReviseOutOfDesktop` `CaretHoseiX/Y`) | 固定 (開閉状態は保持、画面外は補正、X -20 / Y 0) |
-| `WordBug` `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime` 半透明・アイコンスキンなど | 廃止 (選択文字列の取得はコピー待ちの間隔で最大 6 回確認) |
+| `WordBug` (クリップボードを 150ms 待ってから読む) | 廃止。決め打ちの待ち時間では相手の処理が長いと足りないので、クリップボードを開く前に所有者の応答を待つ方法 (`ClipboardService.WaitOwnerReady`) に置き換えた。Word でもこれで問題ないはず |
+| `SelfDiagnosisTime` `CopyWaitCount` `PasteWaitCount` `ToolTip` `ToolTipTime` 半透明・アイコンスキンなど | 廃止 (選択文字列の取得はコピー待ちの間隔で最大 6 回確認) |
 | 拡張マクロ `Number=` `TitleLen=` `ClassHistory=` `DuplicationCheck=` | 廃止。`DataOptionValidator` が「廃止しました (無視されます)」と警告 |
 | `$WR` / `$WH` | 廃止。移行ツールが `$WR` → `$WY` に置き換え |
 | プラグイン `countText` `addBR` `addQuotation` `seline` | `samples/plugins/*.csx` に移動 |
@@ -124,7 +126,9 @@ sequenceDiagram
 flowchart TD
     A[WM_CLIPBOARDUPDATE] --> B{シーケンス番号 <= 自分の変更?<br/>または Phase != Idle}
     B -- yes --> X[無視]
-    B -- no --> C[CF_UNICODETEXT を取得]
+    B -- no --> W{クリップボードの所有者が応答する?<br/>最大 1 秒待つ}
+    W -- no --> X
+    W -- yes --> C[CF_UNICODETEXT を取得]
     C --> D{空 or 最大サイズ超過?}
     D -- yes --> X
     D -- no --> E{ストックモード?}

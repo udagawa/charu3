@@ -130,7 +130,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 
 ### 古い環境向け — 削る
 - [x] R8 キー送信方法「Charu2Pro」(Charu2Pro 互換のキー送信)
-- [x] R9 Word の貼り付け不具合対応 (`WordBug`)
+- [x] R9 Word の貼り付け不具合対応 (`WordBug`、クリップボードを 150ms 待ってから読む) → クリップボードを開く前に所有者の応答を待つ (`ClipboardService.WaitOwnerReady`) に置き換えた。決め打ちの待ち時間では、相手の処理が長いと足りない。Word でもこれで問題ないはず (Word での確認は MANUAL-TEST の HIS-20)。待たずに読むと WPF のアプリ (SourceTree) のコピーとお互いを待ち合って固まった
 - [x] R10 クリップボード監視の再設定タイマー (`SelfDiagnosisTime`) → `AddClipboardFormatListener` では監視が外れないので不要
 - [x] R11 選択文字列取得 / 貼り付けの再試行回数 (`CopyWaitCount` `PasteWaitCount`) → UI Automation (I6) と待ち時間 (`CopyWait` `PasteWait`) で足りる
 
