@@ -99,6 +99,38 @@ public class ClipboardTests
         }
     }
 
+    /// <summary>
+    /// SourceTree (WPF) からのコピーで固まった件の再現。WPF の Clipboard.SetText は OleSetClipboard (遅延レンダリング) の後、
+    /// OleFlushClipboard で全形式を書き出す。開けなければ Thread.Sleep (メッセージを処理しない) で待ってやり直す。
+    /// 変更通知を受けた側がその間にクリップボードを開いて GetClipboardData すると、所有者への WM_RENDERFORMAT の応答を
+    /// 待ち続け、所有者はクリップボードを開けずに待ち続ける (お互いを待つ)。
+    /// Windows のクリップボード履歴 (svchost) なども同じように所有者を待つことがあるので、他のプロセスに阻まれた回はやり直す。
+    /// </summary>
+    [DesktopFact]
+    public void BusyDelayedRenderOwner_DoesNotDeadlock()
+    {
+        const string text = "遅延レンダリングのテキスト";
+        var others = new List<uint>();
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            using var owner = new BusyDelayedRenderOwner(text, busyMs: 200, openForMs: 2000);
+            owner.Start();
+
+            var read = Task.Run(() => (Ok: _clip.TryGetText(out var s, out _), Text: s));
+            Assert.True(owner.Done.Wait(10000), "所有者が終わりません");
+            Assert.True(read.Wait(10000), "TryGetText が戻りません");
+            Assert.DoesNotContain((uint)Environment.ProcessId, owner.HolderPids);
+            if (owner.Flushed)
+            {
+                Assert.True(read.Result.Ok);
+                Assert.Equal(text, read.Result.Text);
+                return;
+            }
+            others.AddRange(owner.HolderPids);
+        }
+        Assert.Fail($"他のプロセスがクリップボードを開いたままで確かめられません (pid={string.Join(",", others.Distinct())})");
+    }
+
     // ---- 生のクリップボード操作 (テスト用) ----
 
     private void OpenOrFail()
