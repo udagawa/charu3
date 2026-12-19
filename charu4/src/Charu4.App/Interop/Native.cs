@@ -179,6 +179,14 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern uint GetClipboardSequenceNumber();
 
+    [DllImport("user32.dll")]
+    public static extern nint GetClipboardOwner();
+
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern nint SendMessageTimeout(nint hWnd, uint msg, nuint wParam, nint lParam, uint fuFlags, uint uTimeout, out nuint lpdwResult);
+
     [DllImport("kernel32.dll")]
     public static extern nint GlobalAlloc(uint uFlags, nuint dwBytes);
 
