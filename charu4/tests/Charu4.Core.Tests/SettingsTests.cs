@@ -15,6 +15,7 @@ public class SettingsTests : IDisposable
         Assert.Equal(88u, s.Popup.PopupKey);
         Assert.Equal(HotKeyModifiers.Alt, s.Popup.PopupKeyMod);
         Assert.Equal('V', (char)s.Keys.Default.PasteVk);
+        Assert.True(s.Etc.ToClipboard); // Charu3 と同じ (選んだ文字列をクリップボードに残す)
         Assert.Equal(Path.Combine(_dir, "Charu4.duckdb"), s.DataFile);
         Assert.Contains(s.MacroTemplates, t => t.Name == "西暦4桁");
         Assert.Contains(s.DataMacroTemplates, t => t.Text == "Count=" && t.Target == MacroTemplateTarget.HistoryFolder);
