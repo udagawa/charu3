@@ -99,7 +99,8 @@ data_file = "Charu4.duckdb"
 [popup]
 # hotkeys are "Modifiers+Key" (empty = none)
 hotkey = "Alt+X"
-stock_key = "Ctrl+NONCONVERT"
+# no stock mode key by default (e.g. "Ctrl+NONCONVERT" for Ctrl+Muhenkan)
+stock_key = ""
 # 0: caret 1: mouse 2: top-left 3: top-right 4: center 5: bottom-left 6: bottom-right
 position = 0
 hold_select = true

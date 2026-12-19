@@ -14,6 +14,7 @@ public class SettingsTests : IDisposable
         var s = Charu4Settings.FromToml(new TomlDoc(), _dir);
         Assert.Equal(88u, s.Popup.PopupKey);
         Assert.Equal(HotKeyModifiers.Alt, s.Popup.PopupKeyMod);
+        Assert.Equal(0u, s.Popup.FifoKey); // ストックモードのホットキーは既定でなし (トレイメニューから切り替える)
         Assert.Equal('V', (char)s.Keys.Default.PasteVk);
         Assert.True(s.Etc.ToClipboard); // Charu3 と同じ (選んだ文字列をクリップボードに残す)
         Assert.Equal(Path.Combine(_dir, "Charu4.duckdb"), s.DataFile);

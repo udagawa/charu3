@@ -5,7 +5,7 @@ It is handy when gathering text from various places in a document and pasting it
 
 ## Usage
 
-1. Press `Ctrl+Muhenkan` (the stock mode key; Muhenkan is the NonConvert key on Japanese keyboards) or turn on **Stock mode** in the tray menu
+1. Turn on **Stock mode** in the tray menu. If you set a stock mode key, you can also toggle it with that key (none by default; "Stock mode toggle" in [Settings → Popup](settings.md#popup))
    (the tray icon changes)
 2. Copy the text you want with `Ctrl+C`, one after another — each is stored as a one-time item at the root of the tree
 3. At the destination, each press of `Ctrl+V` pastes the collected text one item at a time

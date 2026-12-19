@@ -101,7 +101,8 @@ data_file = "Charu4.duckdb"
 [popup]
 # ホットキーは「修飾キー+キー」(空にすると無効)
 hotkey = "Alt+X"
-stock_key = "Ctrl+NONCONVERT"
+# ストックモードキーは既定でなし (例: "Ctrl+NONCONVERT" で Ctrl+無変換)
+stock_key = ""
 # 0: キャレット 1: マウス 2: 左上 3: 右上 4: 中央 5: 左下 6: 右下
 position = 0
 hold_select = true
