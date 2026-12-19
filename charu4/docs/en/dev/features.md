@@ -148,7 +148,7 @@ sequenceDiagram
     actor U as User
     participant C as AppController
     participant T as Target
-    U->>C: Ctrl+Muhenkan → ToggleStockMode
+    U->>C: Tray menu (or the stock mode key) → ToggleStockMode
     C->>C: RegisterHotKey for the paste key (Ctrl+V), start monitor timer, change tray icon
     U->>T: Press Ctrl+C repeatedly
     T-->>C: WM_CLIPBOARDUPDATE → stored as one-time items

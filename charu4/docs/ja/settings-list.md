@@ -45,7 +45,7 @@ Charu3 (`Charu3.ini`) と Charu4 (`Charu4.toml`) の設定項目と既定値の�
 |No|設定項目|charu3|charu4|変更理由|Version|
 |---|---|---|---|---|---|
 |23|ポップアップのホットキー|`[PouupSetting] PopupKey = 88` `PopupKeyM = 1`|`[popup] hotkey = "Alt+X"`|書式を「修飾キー+キー」の文字列に (R23)|1|
-|24|ストックモード切り替えのホットキー|`[PouupSetting] FifoKey = 29` `FifoKeyM = 2`|`[popup] stock_key = "Ctrl+NONCONVERT"`|同上 (R23)|1|
+|24|ストックモード切り替えのホットキー|`[PouupSetting] FifoKey = 29` `FifoKeyM = 2` (Ctrl+無変換)|`[popup] stock_key = ""` (なし)|既定はなし (トレイメニューから切り替える)。無変換キーは日本語キーボードにしかなく、あまり使わない機能にホットキーを取らない (I10)。書式は「修飾キー+キー」の文字列 (R23)。移行ツールは Charu3 の値をそのまま写す|1|
 |25|ポップアップの出現位置|`[PouupSetting] PopupPos = 0`|`[popup] position = 0`|—|1|
 |26|選択位置を保持する|`[PouupSetting] HoldSelect = 1`|`[popup] hold_select = true`|—|1|
 |27|ポップアップの大きさ (実行中に変わる値)|`[Windows] PopupSizeX = 250` `PopupSizeY = 350`|`[popup] width = 250` `height = 350`|—|1|

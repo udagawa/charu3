@@ -126,8 +126,10 @@ public sealed class PopupSettings
     public bool HoldSelect { get; set; } = true;
     public uint PopupKey { get; set; } = 88;   // 'X'
     public HotKeyModifiers PopupKeyMod { get; set; } = HotKeyModifiers.Alt;
-    public uint FifoKey { get; set; } = 29;    // VK_NONCONVERT (無変換)
-    public HotKeyModifiers FifoKeyMod { get; set; } = HotKeyModifiers.Control;
+    // ストックモードのホットキーは既定でなし (0 は登録しない)。トレイメニューから切り替えられる。
+    // Charu3 の既定は Ctrl+無変換 (無変換は日本語キーボードにしかない)
+    public uint FifoKey { get; set; }
+    public HotKeyModifiers FifoKeyMod { get; set; } = HotKeyModifiers.None;
     public PopupPosition Position { get; set; } = PopupPosition.Caret;
 }
 
