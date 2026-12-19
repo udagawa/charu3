@@ -7,7 +7,7 @@ Press **OK** to save; changes take effect immediately.
 
 | Item | Description |
 |---|---|
-| Keep text chosen from the list on the clipboard | Off by default. When off, the clipboard is restored after pasting to its previous contents (including images, files and formatted text; up to 64 MB in total, text only beyond that). The clipboard used for `$SEL` and direct copy is always restored regardless of this setting |
+| Keep text chosen from the list on the clipboard | On by default (same as Charu3). When off, the clipboard is restored after pasting to its previous contents (including images, files and formatted text; up to 64 MB in total, text only beyond that). The clipboard used for `$SEL` and direct copy is always restored regardless of this setting |
 | Record copied images in history | On by default. See [Images](data.md#images) |
 | Get selected text with UI Automation | On by default. Gets `$SEL` without sending keys; falls back to the copy key when that fails |
 | When the tray icon is clicked | Show popup / Toggle stock mode |
@@ -80,7 +80,7 @@ format_version = 1
 
 [general]
 # also keep the chosen text on the clipboard
-to_clipboard = false
+to_clipboard = true
 # record copied images in history
 record_image = true
 # get the selection via UI Automation
