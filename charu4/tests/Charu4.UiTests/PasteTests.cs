@@ -22,7 +22,7 @@ public class PasteTests
     [UiFact]
     public void Enter_PastesMacro_AndRestoresClipboard()
     {
-        using var s = new AppSession(TestData.Items(Items));
+        using var s = new AppSession(TestData.Items(Items), "[general]\nto_clipboard = false");
         using var target = new TargetWindow();
         target.SetClipboard("元の内容");
         target.Activate();
@@ -97,7 +97,7 @@ public class PasteTests
     [UiFact]
     public void Sel_ReplacesSelection_ByCopy()
     {
-        using var s = new AppSession(TestData.Items(Items), "[general]\nselection_by_uia = false");
+        using var s = new AppSession(TestData.Items(Items), "[general]\nselection_by_uia = false\nto_clipboard = false");
         using var target = new TargetWindow();
         target.SetClipboard("元の内容");
         target.Text = "xx abc yy";

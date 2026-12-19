@@ -27,6 +27,7 @@ charu4-migrate --ini <Charu3.ini> [Charu4.toml] [--force]
 - ログファイル名 (`LogfileName`) が Charu3 の既定の `charu3.log` なら、Charu4 の既定の `charu4.log` にします
 - 入力と出力が同じファイルのときはエラーになります
 - `--force` (`-y`) で既存の `Charu4.toml` を確認なしで上書き
+- 項目ごとの対応と既定値の違いは [設定値の一覧](settings-list.md)
 
 ## データ
 
