@@ -148,7 +148,7 @@ sequenceDiagram
     actor U as ユーザー
     participant C as AppController
     participant T as 貼り付け先
-    U->>C: Ctrl+無変換 → ToggleStockMode
+    U->>C: トレイメニュー (またはストックモードキー) → ToggleStockMode
     C->>C: 貼り付けキー (Ctrl+V) を RegisterHotKey、監視タイマー開始、トレイアイコン変更
     U->>T: Ctrl+C を繰り返す
     T-->>C: WM_CLIPBOARDUPDATE → ワンタイム項目として蓄積
