@@ -90,14 +90,28 @@
                                     Padding="0"
                                     Margin="0,0,4,0"
                                     VerticalAlignment="Center" />
-                                <TextBlock
-                                    Text="{Binding Glyph}"
-                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                    FontSize="14"
-                                    Foreground="{Binding IconBrush}"
+                                <!-- 背景は、点線のすき間でもクリックを受けるため -->
+                                <Grid
+                                    MinWidth="14"
+                                    Background="Transparent"
                                     Margin="0,0,6,0"
                                     VerticalAlignment="Center"
-                                    MouseLeftButtonUp="Icon_MouseLeftButtonUp" />
+                                    MouseLeftButtonUp="Icon_MouseLeftButtonUp">
+                                    <TextBlock
+                                        Text="{Binding Glyph}"
+                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                        FontSize="14"
+                                        Foreground="{Binding IconBrush}" />
+                                    <!-- ワンタイム項目: 点線の書類 -->
+                                    <Path
+                                        Width="14"
+                                        Height="14"
+                                        Data="M2.5,0.8 H8.5 L11.7,4 V13.2 H2.5 Z"
+                                        Stroke="{Binding IconBrush}"
+                                        StrokeThickness="1.2"
+                                        StrokeDashArray="1.7,1.3"
+                                        Visibility="{Binding OneTimeMarkVisibility}" />
+                                </Grid>
                                 <TextBlock
                                     Text="{Binding Title}"
                                     FontFamily="{Binding Font}"

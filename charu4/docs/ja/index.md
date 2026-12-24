@@ -30,6 +30,7 @@ Charu4 は、よく使う文章 (定型文) やコピーした文字列の履歴
 | データ | 独自バイナリ (`.c3d`) | DuckDB (`Charu4.duckdb`) |
 | 設定 | `Charu3.ini` (Shift_JIS) | `Charu4.toml` (UTF-8、TOML) |
 | 拡張 | DLL プラグイン | 主な同梱プラグインの C# 移植版、C# マクロ (`<charuCS>`)、C# プラグイン (`.csx`) |
+| 項目のアイコン | ロック項目は鍵付きの書類、ワンタイム項目は書類 | ロック項目は普通の書類、ワンタイム項目だけ点線の書類 (青) |
 
 Charu3 のデータと設定は、移行ツール (`charu4-migrate.exe`) で変換できます。[Charu3 からの移行](migration.md) を参照してください。
 

@@ -30,6 +30,7 @@ It is a rewrite in **C# + WPF** of **Charu3** (MFC/C++), which has been develope
 | Data | Proprietary binary (`.c3d`) | DuckDB (`Charu4.duckdb`) |
 | Settings | `Charu3.ini` (Shift_JIS) | `Charu4.toml` (UTF-8, TOML) |
 | Extensions | DLL plug-ins | C# ports of the bundled plug-ins, C# macros (`<charuCS>`), C# plug-ins (`.csx`) |
+| Item icons | Document with a key for locked items, document for one-time items | Plain document for locked items; only one-time items get a dashed document (blue) |
 
 Charu3 data and settings can be converted with the migration tool `charu4-migrate.exe`. See [Migrating from Charu3](migration.md).
 Some rarely used Charu3 features have been removed; the migration tool lists the ones your data and settings use.

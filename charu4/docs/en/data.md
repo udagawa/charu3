@@ -78,8 +78,8 @@ it is written as a relative path, so you can move or copy the whole folder. Sett
 
 | Icon | Meaning |
 |---|---|
-| Key | Locked item |
-| Document | One-time item |
+| Document | Locked item |
+| Dashed document (blue) | One-time item |
 | Calendar | Date/time macro |
 | Command | `$SHELL` (run a file) |
 | Open file | `$RELATE` (open with associated app) |
