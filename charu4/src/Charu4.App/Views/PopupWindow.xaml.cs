@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Charu4.Core.Data;
+using Charu4.Core.Settings;
 using Charu4.Interop;
 
 namespace Charu4.Views;
@@ -52,6 +53,8 @@ public sealed partial class PopupWindow : Window
         Closing += PopupWindow_Closing;
         Deactivated += PopupWindow_Deactivated;
         SizeChanged += PopupWindow_SizeChanged;
+        TranslatePanel.BackRequested += TranslateBack;
+        TranslatePanel.Decided += (text, copyOnly) => ClosePopup(true, text: text, textCopyOnly: copyOnly);
 
         ApplyVisual();
     }
@@ -132,6 +135,7 @@ public sealed partial class PopupWindow : Window
         _altDown = false;
         SetCheckMode(false);
         ResetFilter();
+        EndTranslate();
         Rebuild(select);
         SetBounds(x, y, Math.Max(w, 120), Math.Max(h, 80));
         _visible = true;
@@ -203,7 +207,8 @@ public sealed partial class PopupWindow : Window
     }
 
     /// <summary>ポップアップを閉じて結果を本体に渡す (旧 enterData / closePopup)。</summary>
-    private void ClosePopup(bool ok, NodeViewModel? enter = null)
+    /// <param name="text">翻訳の一覧で決めた文字列 (ツリーの項目の代わりに貼り付ける)。</param>
+    private void ClosePopup(bool ok, NodeViewModel? enter = null, string? text = null, bool textCopyOnly = false)
     {
         if (!_visible)
         {
@@ -223,6 +228,7 @@ public sealed partial class PopupWindow : Window
         Log.Info($"Popup: 閉じる ok={ok} 選択={selected?.Item.Id}");
         SetCheckMode(false);
         ResetFilter();
+        EndTranslate();
         if (filtered)
         {
             Rebuild(selected?.Item); // 次回表示用にツリー表示に戻す
@@ -231,7 +237,9 @@ public sealed partial class PopupWindow : Window
         // Shift は Enter / ダブルクリックを処理している今の状態で見る。閉じた後 (OnPopupClosed) に
         // GetAsyncKeyState で見ると、Shift を素早く離したときに「コピーのみ」にならず貼り付けてしまう
         bool copyOnly = ok && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        var result = new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>(), copyOnly);
+        var result = text is not null
+            ? new PopupResult(ok, null, Array.Empty<DataItem>(), textCopyOnly, text)
+            : new PopupResult(ok, ok ? selected?.Item : null, ok ? checkedItems : Array.Empty<DataItem>(), copyOnly);
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _app.OnPopupClosed(result));
     }
 
@@ -263,7 +271,8 @@ public sealed partial class PopupWindow : Window
 
     private void PopupWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!_visible || _settingBounds || !GetWindowRect(Hwnd, out var r))
+        // 翻訳の一覧の間は広げた大きさなので、設定に保存しない
+        if (!_visible || _settingBounds || _translating || !GetWindowRect(Hwnd, out var r))
         {
             return;
         }
@@ -640,7 +649,7 @@ public sealed partial class PopupWindow : Window
     // キー操作
     // =====================================================================
 
-    private static Key RealKey(KeyEventArgs e)
+    internal static Key RealKey(KeyEventArgs e)
     {
         return e.Key switch
         {
@@ -659,6 +668,11 @@ public sealed partial class PopupWindow : Window
         HideToolTip();
         var key = RealKey(e);
         _altDown = key is Key.LeftAlt or Key.RightAlt;
+        if (TryStartTranslate(key))
+        {
+            e.Handled = true;
+            return;
+        }
         bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         var cur = Selected;
         var visible = VisibleNodes(_nodes).ToList();
@@ -865,6 +879,11 @@ public sealed partial class PopupWindow : Window
         {
             return;
         }
+        if (TryStartTranslate(RealKey(e)))
+        {
+            e.Handled = true;
+            return;
+        }
         int idx = Selected is { } cur ? _nodes.IndexOf(cur) : -1;
         switch (e.Key)
         {
@@ -894,6 +913,92 @@ public sealed partial class PopupWindow : Window
                 ToggleCheck(Selected);
                 return;
         }
+    }
+
+    // =====================================================================
+    // 翻訳の一覧
+    // =====================================================================
+
+    /// <summary>翻訳の一覧の最小の大きさ (96dpi 基準)。</summary>
+    private const int TranslateWidth = 640, TranslateHeight = 400;
+
+    private bool _translating;
+    private RECT _treeBounds;
+
+    internal static ModifierKeys ToModifierKeys(HotKeyModifiers m)
+    {
+        return (m.HasFlag(HotKeyModifiers.Alt) ? ModifierKeys.Alt : 0) | (m.HasFlag(HotKeyModifiers.Control) ? ModifierKeys.Control : 0)
+            | (m.HasFlag(HotKeyModifiers.Shift) ? ModifierKeys.Shift : 0) | (m.HasFlag(HotKeyModifiers.Win) ? ModifierKeys.Windows : 0);
+    }
+
+    /// <summary>ポップアップキーの修飾キー + 言語のキーなら、翻訳の一覧に切り替えて翻訳を始める。</summary>
+    private bool TryStartTranslate(Key key)
+    {
+        var t = Settings.Translate;
+        if (!t.Enabled)
+        {
+            return false;
+        }
+        var mod = TranslateSettings.ModifiersFor(Settings.Popup.PopupKeyMod);
+        int lang = t.IndexOfKey(KeyInterop.VirtualKeyFromKey(key));
+        if (lang < 0 || Keyboard.Modifiers != ToModifierKeys(mod))
+        {
+            return false;
+        }
+        if (_translating)
+        {
+            return true; // キーリピート
+        }
+        HideToolTip();
+        GetWindowRect(Hwnd, out _treeBounds);
+        _translating = true;
+        Tree.Visibility = Visibility.Collapsed;
+        FilterPanel.Visibility = Visibility.Collapsed;
+        FilterEmpty.Visibility = Visibility.Collapsed;
+        TranslatePanel.Visibility = Visibility.Visible;
+
+        double scale = ScaleAt(_treeBounds.Left, _treeBounds.Top);
+        int w = Math.Max(_treeBounds.Right - _treeBounds.Left, (int)(TranslateWidth * scale));
+        int h = Math.Max(_treeBounds.Bottom - _treeBounds.Top, (int)(TranslateHeight * scale));
+        var (x, y) = ScreenHelper.Revise(_treeBounds.Left, _treeBounds.Top, w, h);
+        SetBounds(x, y, w, h);
+
+        var session = _app.GetTranslation(out var message);
+        TranslatePanel.Begin(session, message, t, mod, lang, _visual);
+        _ = session?.StartAsync();
+        return true;
+    }
+
+    /// <summary>Esc: 翻訳中なら中止し、ツリー (絞り込み中ならその結果) に戻る。</summary>
+    private void TranslateBack()
+    {
+        _app.CancelTranslation();
+        var b = _treeBounds;
+        SetBounds(b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top);
+        EndTranslate();
+        if (_filter.Length > 0)
+        {
+            FilterPanel.Visibility = Visibility.Visible;
+            FilterEmpty.Visibility = _nodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            FilterBox.Focus();
+        }
+        else
+        {
+            FocusSelected();
+        }
+    }
+
+    /// <summary>ツリーの表示に戻す (大きさは変えない)。</summary>
+    private void EndTranslate()
+    {
+        if (!_translating)
+        {
+            return;
+        }
+        _translating = false;
+        TranslatePanel.End();
+        TranslatePanel.Visibility = Visibility.Collapsed;
+        Tree.Visibility = Visibility.Visible;
     }
 
     // =====================================================================

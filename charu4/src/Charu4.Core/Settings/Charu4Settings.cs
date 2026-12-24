@@ -14,6 +14,7 @@ public sealed class Charu4Settings
 
     const string SecGeneral = "general", SecData = "data", SecPopup = "popup", SecStock = "stock",
         SecVisual = "visual", SecKeys = "keys", SecApp = "app",
+        SecTranslate = "translate", SecTranslateLanguage = "translate.language",
         SecMacroTemplate = "template.macro", SecDataMacroTemplate = "template.data_macro";
 
     public string? FilePath { get; set; }
@@ -28,6 +29,7 @@ public sealed class Charu4Settings
     public StockSettings Stock { get; set; } = new();
     public VisualSettings Visual { get; set; } = new();
     public KeySettings Keys { get; set; } = new();
+    public TranslateSettings Translate { get; set; } = new();
 
     // 環境
     public string DataFile { get; set; } = "";
@@ -190,6 +192,8 @@ public sealed class Charu4Settings
             k.AppKeys.Add(a);
         }
 
+        ReadTranslate(doc, s.Translate);
+
         s.MacroTemplates = ReadTemplates(doc, SecMacroTemplate, DefaultTemplates.Macro);
         s.DataMacroTemplates = ReadTemplates(doc, SecDataMacroTemplate, DefaultTemplates.DataMacro);
         return s;
@@ -248,6 +252,40 @@ public sealed class Charu4Settings
         sec.Set("paste_wait", k.PasteWait);
         sec.Set("copy_message", k.CopyMessage.ToString());
         sec.Set("paste_message", k.PasteMessage.ToString());
+    }
+
+    private static void ReadTranslate(TomlDoc doc, TranslateSettings t)
+    {
+        var sec = doc.Table(SecTranslate) ?? new TomlDoc().Root;
+        t.Enabled = sec.GetBool("enabled", t.Enabled);
+        t.Recent = Math.Clamp(sec.GetInt("recent", t.Recent), TranslateSettings.MinRecent, TranslateSettings.MaxRecent);
+        t.MaxChars = Math.Max(sec.GetInt("max_chars", t.MaxChars), 0);
+        t.Model = sec.GetString("model", t.Model);
+        t.Timeout = Math.Clamp(sec.GetInt("timeout", t.Timeout), 1, 600);
+        t.Command = sec.GetString("command", t.Command);
+        var langs = doc.TableArray(SecTranslateLanguage)
+            .Select(l => new TranslateLanguage(l.GetString("name", "").Trim(), l.GetString("key", "")))
+            .Where(l => l.Name.Length > 0).ToList();
+        // 1 つもなければ英語と OS の表示言語
+        t.Languages = langs.Count > 0 ? TranslateSettings.AssignKeys(langs)
+            : TranslateSettings.DefaultLanguages(System.Globalization.CultureInfo.CurrentUICulture);
+    }
+
+    private static void WriteTranslate(TomlDoc doc, TranslateSettings t)
+    {
+        var sec = doc.GetOrAddTable(SecTranslate);
+        sec.Set("enabled", t.Enabled);
+        sec.Set("recent", t.Recent);
+        sec.Set("max_chars", t.MaxChars);
+        sec.Set("model", t.Model);
+        sec.Set("timeout", t.Timeout);
+        sec.Set("command", t.Command);
+        var langs = doc.SetTableArray(SecTranslateLanguage, t.Languages.Count, SecTranslate);
+        for (int i = 0; i < t.Languages.Count; i++)
+        {
+            langs[i].Set("name", t.Languages[i].Name);
+            langs[i].Set("key", t.Languages[i].Key);
+        }
     }
 
     private static readonly string[] TargetNames = { "all", "data", "folder", "history" };
@@ -373,6 +411,8 @@ public sealed class Charu4Settings
         }
 
         WriteEnv(doc);
+
+        WriteTranslate(doc, Translate);
 
         WriteTemplates(doc, SecMacroTemplate, MacroTemplates, SecApp, SecKeys);
         WriteTemplates(doc, SecDataMacroTemplate, DataMacroTemplates, SecMacroTemplate, SecApp, SecKeys);

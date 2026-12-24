@@ -111,3 +111,15 @@ Convert `Charu3.ini` to `Charu4.toml` with the [migration tool](migration.md#set
 |No|Setting|charu3|charu4|Reason|
 |---|---|---|---|---|
 |65|Settings file format version|none|`format_version = 1`|New. Older files are converted to the current version at startup|
+
+## Translation
+
+|No|Setting|charu3|charu4|Reason|
+|---|---|---|---|---|
+|66|Items translated together|none|`[translate] recent = 3`|New (1-10)|
+|67|Automatic limit for items after the first (characters)|none|`[translate] max_chars = 2000`|New|
+|68|Translation model|none|`[translate] model = "haiku"`|New|
+|69|Time to wait for translation (seconds)|none|`[translate] timeout = 60`|New|
+|70|Location of the `claude` command|none|`[translate] command = ""`|New. Empty finds it automatically|
+|71|Target languages and keys|none|`[[translate.language]]` array (`name` `key`)|New. English and the Windows display language by default|
+|72|Use translation|none|`[translate] enabled = false`|New. Off by default because history is sent to Anthropic|
