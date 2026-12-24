@@ -17,6 +17,7 @@
 | Enter/ダブルクリックで貼り付け | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | 下の「貼り付けの流れ」 |
 | `Shift+Enter` でコピーのみ | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | `Shift` 押下ならマクロ展開結果をクリップボードに入れるだけ |
 | Space/Shift+↑↓/Shift+← の移動 | `PopupWindow.Tree_PreviewKeyDown` | 展開状態に従った表示順リスト (`VisibleNodes`) 上で移動 |
+| 選択移動時の横スクロールの抑制 | `Views/TreeScroll` | `RequestBringIntoView` の横方向を差し替え、縦だけスクロールする。階層が深くて項目の先頭が見えないときだけ右に動かす |
 | 複数貼り付け (チェック) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | チェックモードで `CheckBox` を表示。決定時にチェック済みデータ項目を表示順で順次 `PlayDataAsync` |
 | ドラッグ＆ドロップ | `PopupWindow.Tree_DragItemsCompleted`, `DataTree.Insert` | TreeView 標準の並び替え結果をモデルへ反映 |
 | 右クリック/Alt メニュー | `PopupWindow.ShowMenu` | `MenuFlyout` を動的生成。Alt は自ウィンドウで KeyDown→KeyUp した場合のみ |

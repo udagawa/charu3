@@ -23,6 +23,8 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="Padding" Value="0" />
+            <!-- 長いタイトルの項目に移っても、横は左端のままにする -->
+            <Setter Property="local:TreeScroll.KeepLeft" Value="True" />
         </Style>
     </Window.Resources>
     <Border x:Name="RootBorder" BorderThickness="2">
