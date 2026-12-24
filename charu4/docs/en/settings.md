@@ -69,6 +69,20 @@ Example: paste with `Ctrl+Shift+V` in Windows Terminal
 | Copy key | `Ctrl+Shift+C` |
 | Paste key | `Ctrl+Shift+V` |
 
+## Translation
+
+Settings for [Translate](popup.md#translate). Off by default, because the history items being translated are sent to Anthropic.
+
+| Item | Description |
+|---|---|
+| Use translation | Off by default. Turning it on tries the `claude` command with a short sample (no history is sent), and it stays on only if that works. Otherwise the reason is shown |
+| Languages | Target languages and the key pressed in the popup (one letter or digit). The name is passed to the AI as is, so `British English` also works. An empty key becomes the first letter of the name (or the next one if taken). Clashing keys show a warning |
+| Items translated together | 3 by default (1-10) |
+| Automatic limit for items after the first | 2000 characters by default |
+| Model | `haiku` by default (fast and cheap). Empty uses the `claude` command's default |
+| Time to wait | 60 seconds by default |
+| Command location | Full path of the `claude` command. Empty searches `PATH` and other usual places |
+
 ## Editing the settings file directly
 
 `Charu4.toml` (UTF-8) can also be edited in a text editor. Exit Charu4 before editing.
@@ -133,6 +147,28 @@ title = "Terminal"
 match = "Include"
 copy = "Ctrl+Shift+C"
 paste = "Ctrl+Shift+V"
+
+# translation (uses the claude command)
+[translate]
+# use translation
+enabled = false
+# number of history items translated together (1-10)
+recent = 3
+# items after the first are sent automatically up to this many characters
+max_chars = 2000
+model = "haiku"
+# time to wait (seconds)
+timeout = 60
+# full path of the claude command (empty = find it automatically)
+command = ""
+
+# target languages (repeat [[translate.language]] as needed; if there are none, English and the Windows display language)
+[[translate.language]]
+name = "English"
+key = "E"
+[[translate.language]]
+name = "Japanese"
+key = "J"
 
 # macro templates (repeat [[template.macro]] as needed; if there are none, the default templates are used)
 [[template.macro]]

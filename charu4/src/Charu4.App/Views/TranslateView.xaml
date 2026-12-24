@@ -1,0 +1,99 @@
+<UserControl
+    x:Class="Charu4.Views.TranslateView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:Charu4.Views"
+    Focusable="True"
+    FocusVisualStyle="{x:Null}"
+    IsTabStop="False"
+    InputMethod.IsInputMethodEnabled="False"
+    PreviewKeyDown="View_PreviewKeyDown"
+    PreviewKeyUp="View_PreviewKeyUp">
+    <!-- 翻訳の一覧: 言語の切り替え / 原文と訳の一覧 / 選んだ行の全文 / キーの説明 -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="3*" />
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="6,6,6,4">
+            <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="TranslateStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,4,0" Opacity="0.8" />
+            <WrapPanel x:Name="LanguagePanel" />
+        </DockPanel>
+        <ListBox
+            x:Name="List"
+            AutomationProperties.AutomationId="TranslateList"
+            Grid.Row="1"
+            BorderThickness="0"
+            Background="Transparent"
+            IsTextSearchEnabled="False"
+            HorizontalContentAlignment="Stretch"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            SelectionChanged="List_SelectionChanged"
+            MouseDoubleClick="List_MouseDoubleClick">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding ResultLine}" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:TranslateRowViewModel}">
+                    <StackPanel Background="Transparent">
+                        <TextBlock
+                            Text="{Binding SourceLine}"
+                            FontFamily="{Binding Visual.Font}"
+                            FontSize="{Binding SourceFontSize}"
+                            Foreground="{Binding Visual.Text}"
+                            Opacity="0.7"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            Text="{Binding ResultLine}"
+                            FontFamily="{Binding Visual.Font}"
+                            FontSize="{Binding Visual.FontSize}"
+                            Foreground="{Binding Visual.Text}"
+                            Opacity="{Binding ResultOpacity}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock
+            x:Name="EmptyText"
+            AutomationProperties.AutomationId="TranslateEmpty"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Visibility="Collapsed"
+            Margin="12"
+            TextWrapping="Wrap" />
+        <Border x:Name="DetailBorder" Grid.Row="2" BorderThickness="0,1,0,0" Padding="8,4,8,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="原文" Opacity="0.7" />
+                <TextBlock x:Name="ResultHeader" Grid.Column="2" Opacity="0.7" />
+                <ScrollViewer Grid.Row="1" Focusable="False" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="SourceText" AutomationProperties.AutomationId="TranslateSource" TextWrapping="Wrap" />
+                </ScrollViewer>
+                <ScrollViewer Grid.Row="1" Grid.Column="2" Focusable="False" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="ResultText" AutomationProperties.AutomationId="TranslateResult" TextWrapping="Wrap" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <TextBlock
+            Grid.Row="3"
+            Margin="10,2,10,6"
+            FontSize="11"
+            Opacity="0.7"
+            TextWrapping="Wrap"
+            Text="Enter 訳を貼り付け   Ctrl+Enter 原文を貼り付け   Shift+Enter コピーのみ   F5 訳し直す   Esc 戻る" />
+    </Grid>
+</UserControl>

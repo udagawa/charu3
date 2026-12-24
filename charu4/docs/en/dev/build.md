@@ -52,6 +52,7 @@ dotnet test tests/Charu4.Core.Tests
 | `FormatPluginTests` | Other tools' formats in the migration tool (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | Sample `.csx` files in `samples/plugins` (including `countText` / `addBR` / `addQuotation` / `seline`, which replace former built-ins) |
 | `ActiveContentScannerTests` | Detecting executable macros confirmed on import |
+| `TranslateSettingsTests` / `TranslationSessionTests` / `ClaudeTranslatorTests` | Translation settings (default languages, key assignment and warnings), target history, cache, long text, failures and cancel, calling `claude` (a fake one, no network) |
 | `FuzzyFilterTests` | Popup filter (fuzzy matching) |
 | `DataOptionValidatorTests` | Extended macro validation (including warnings for removed keys) |
 

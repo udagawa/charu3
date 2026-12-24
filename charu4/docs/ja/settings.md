@@ -71,6 +71,20 @@ Charu4 は貼り付け先アプリに **コピーキー** (`Ctrl+C`) と **貼�
 | コピーキー | `Ctrl+Shift+C` |
 | 貼り付けキー | `Ctrl+Shift+V` |
 
+## 翻訳
+
+[翻訳](popup.md#翻訳) の設定です。対象の履歴を Anthropic に送信するので、最初はオフです。
+
+| 項目 | 説明 |
+|---|---|
+| 翻訳を使う | 既定はオフ。オンにするときに `claude` コマンドが使えるかを短い例文で確認し (履歴は送信しない)、使えたときだけオンになる。使えないときは理由を表示する |
+| 言語 | 翻訳する言語と、ポップアップで押すキー (英数字 1 文字)。言語名は AI にそのまま渡すので `British English` のようにも書ける。キーが空なら言語名の先頭の文字 (使用済みなら次の文字)。キーが重なるときなどは警告を表示する |
+| まとめて翻訳する件数 | 既定は 3 (1〜10) |
+| 2 件目以降を自動で送る上限 | 既定は 2000 文字 |
+| モデル | 既定は `haiku` (速くて安い)。空なら `claude` コマンドの既定 |
+| 待つ時間 | 既定は 60 秒 |
+| コマンドの場所 | `claude` コマンドの完全なパス。空なら `PATH` などから探す |
+
 ## 設定ファイルを直接編集する
 
 `Charu4.toml` (UTF-8) はテキストエディタでも編集できます。Charu4 を終了してから編集してください。
@@ -135,6 +149,28 @@ title = "ターミナル"
 match = "Include"
 copy = "Ctrl+Shift+C"
 paste = "Ctrl+Shift+V"
+
+# 翻訳 (claude コマンドを使う)
+[translate]
+# 翻訳を使う
+enabled = false
+# まとめて翻訳する履歴の件数 (1〜10)
+recent = 3
+# 2 件目以降を自動で送る上限 (文字数)
+max_chars = 2000
+model = "haiku"
+# 待つ時間 (秒)
+timeout = 60
+# claude コマンドの完全なパス (空なら自動で探す)
+command = ""
+
+# 翻訳する言語 ([[translate.language]] を必要なだけ並べる。1 つも無ければ英語と Windows の表示言語)
+[[translate.language]]
+name = "English"
+key = "E"
+[[translate.language]]
+name = "Japanese"
+key = "J"
 
 # マクロテンプレート ([[template.macro]] を必要なだけ並べる。1 つも無ければ既定のテンプレート)
 [[template.macro]]

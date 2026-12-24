@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Charu4.Core.Macro;
 using Charu4.Core.Settings;
+using Charu4.Core.Translation;
 using Charu4.Interop;
 using Microsoft.Win32;
 
@@ -35,10 +36,11 @@ internal sealed class SettingsWindow : Window
         _pages["ストックモード"] = BuildStock;
         _pages["ビジュアル"] = BuildVisual;
         _pages["キー設定"] = BuildKeys;
+        _pages["翻訳"] = BuildTranslate;
 
         // 左のページ一覧
         var nav = new ListBox { Width = 170, BorderThickness = new Thickness(0), Margin = new Thickness(8, 8, 0, 8) };
-        foreach (var (name, glyph) in new[] { ("一般", ""), ("ポップアップ", ""), ("ストックモード", ""), ("ビジュアル", ""), ("キー設定", "") })
+        foreach (var (name, glyph) in new[] { ("一般", ""), ("ポップアップ", ""), ("ストックモード", ""), ("ビジュアル", ""), ("キー設定", ""), ("翻訳", "\uF2B7") })
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 6, 4, 6) };
             row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
@@ -219,6 +221,12 @@ internal sealed class SettingsWindow : Window
         var t = new TextBox { Text = get(), Width = width, HorizontalAlignment = HorizontalAlignment.Left };
         _apply.Add(() => set(t.Text));
         return Labeled(header, t);
+    }
+
+    /// <summary><see cref="Text"/> / <see cref="Number"/> の入力欄。</summary>
+    private static TextBox BoxOf(StackPanel labeled)
+    {
+        return labeled.Children.OfType<TextBox>().Single();
     }
 
     private static StackPanel Row(params UIElement[] items)
@@ -546,6 +554,143 @@ internal sealed class SettingsWindow : Window
         AddTo(p, list);
         AddTo(p, Row(add, del));
         AddTo(p, editorHost);
+        return p;
+    }
+
+    private UIElement BuildTranslate()
+    {
+        var t = _s.Translate;
+        var p = Panel();
+        var mod = TranslateSettings.ModifiersFor(_s.Popup.PopupKeyMod);
+        AddTo(p, Note($"ポップアップを出して「{new HotKeySpec(mod, 'E')}」のように修飾キー + 言語のキーを押すと、直近の履歴を下のすべての言語に翻訳して一覧に出します。" +
+            "Claude Code (claude コマンド) を使い、対象の履歴は Anthropic に送信されます。"));
+
+        var enabled = Check("翻訳を使う", () => t.Enabled, v => t.Enabled = v);
+        var checkResult = Note("オンにするときに、claude コマンドが使えるかを短い例文 (Hello) で確認します。履歴は送信しません。");
+        System.Windows.Automation.AutomationProperties.SetAutomationId(checkResult, "TranslateCheckResult");
+        AddTo(p, enabled);
+        AddTo(p, checkResult);
+
+        AddTo(p, Section("言語"));
+        AddTo(p, Note("言語名は AI にそのまま渡します (例: English、British English、Japanese)。キーは英数字 1 文字で、空なら言語名から自動で決めます。"));
+        var rows = new StackPanel();
+        var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.OrangeRed, Margin = ItemGap };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(warning, "TranslateKeyWarning");
+        var editors = new List<(TextBox Name, TextBox Key)>();
+        List<TranslateLanguage> Current()
+        {
+            return editors.Select(x => new TranslateLanguage(x.Name.Text.Trim(), x.Key.Text)).Where(l => l.Name.Length > 0).ToList();
+        }
+        void CheckKeys()
+        {
+            var w = TranslateSettings.KeyWarnings(Current(), _s.Popup.PopupKeyMod, _s.Popup.PopupKey);
+            warning.Text = string.Join("\n", w);
+            warning.Visibility = w.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void AddRow(TranslateLanguage l)
+        {
+            var name = new TextBox { Text = l.Name, Width = 300 };
+            var key = new TextBox { Text = l.Key, Width = 60, MaxLength = 1, CharacterCasing = CharacterCasing.Upper };
+            InputMethod.SetIsInputMethodEnabled(key, false);
+            System.Windows.Automation.AutomationProperties.SetName(name, "言語名");
+            System.Windows.Automation.AutomationProperties.SetName(key, "言語のキー");
+            var del = new Button { Content = "削除", MinWidth = 70 };
+            var row = Row(name, key, del);
+            row.Margin = ItemGap;
+            var editor = (name, key);
+            del.Click += (_, _) =>
+            {
+                editors.Remove(editor);
+                rows.Children.Remove(row);
+                CheckKeys();
+            };
+            name.TextChanged += (_, _) => CheckKeys();
+            key.TextChanged += (_, _) => CheckKeys();
+            editors.Add(editor);
+            rows.Children.Add(row);
+        }
+        foreach (var l in t.Languages)
+        {
+            AddRow(l);
+        }
+        CheckKeys();
+        var add = new Button { Content = "言語を追加", HorizontalAlignment = HorizontalAlignment.Left };
+        add.Click += (_, _) =>
+        {
+            AddRow(new TranslateLanguage("", ""));
+            editors[^1].Name.Focus();
+        };
+        AddTo(p, rows);
+        AddTo(p, warning);
+        AddTo(p, add);
+        _apply.Add(() =>
+        {
+            var l = Current();
+            // 1 つもなければ既定 (英語と OS の表示言語)
+            t.Languages = l.Count > 0 ? TranslateSettings.AssignKeys(l) : TranslateSettings.DefaultLanguages(System.Globalization.CultureInfo.CurrentUICulture);
+        });
+
+        AddTo(p, Section("対象の履歴"));
+        AddTo(p, Number("まとめて翻訳する件数", () => t.Recent, v => t.Recent = v, TranslateSettings.MinRecent, TranslateSettings.MaxRecent));
+        AddTo(p, Number("2 件目以降を自動で送る上限", () => t.MaxChars, v => t.MaxChars = v, 0, 20000, "文字"));
+
+        AddTo(p, Section("claude コマンド"));
+        var model = Text("モデル", () => t.Model, v => t.Model = v.Trim());
+        var timeout = Number("待つ時間", () => t.Timeout, v => t.Timeout = v, 1, 600, "秒");
+        var command = Text("コマンドの場所 (空なら自動で探す)", () => t.Command, v => t.Command = v.Trim());
+        AddTo(p, model);
+        AddTo(p, timeout);
+        AddTo(p, command);
+
+        // オンにしたら、まず画面の値 (まだ保存していない) で claude を試し、使えたときだけチェックを付ける
+        bool confirmed = false;
+        enabled.Checked += async (_, _) =>
+        {
+            if (confirmed)
+            {
+                return;
+            }
+            enabled.IsChecked = false;
+            enabled.IsEnabled = false;
+            checkResult.Text = "claude コマンドを確認しています…";
+            var trial = new TranslateSettings
+            {
+                Model = BoxOf(model).Text.Trim(),
+                Timeout = TryNumber(BoxOf(timeout), 1, 600, out var sec) ? sec : t.Timeout,
+                Command = BoxOf(command).Text.Trim(),
+            };
+            using var cancel = new CancellationTokenSource();
+            void Stop(object? sender, EventArgs e)
+            {
+                cancel.Cancel();
+            }
+            Closed += Stop;
+            try
+            {
+                var sample = await Task.Run(() => ClaudeTranslator.CheckAsync(trial, cancel.Token));
+                checkResult.Text = $"claude コマンドを使えることを確認しました (Hello → {sample})。OK を押すと有効になります。";
+                confirmed = true;
+                enabled.IsChecked = true;
+                confirmed = false;
+            }
+            catch (OperationCanceledException)
+            {
+                // 設定画面を閉じた
+            }
+            catch (Exception ex)
+            {
+                checkResult.Text = $"オンにできませんでした。{(ex is TranslationException ? ex.Message : "確認中にエラーが起きました。")}";
+                if (ex is not TranslationException)
+                {
+                    Log.Error("TranslateCheck", ex);
+                }
+            }
+            finally
+            {
+                Closed -= Stop;
+                enabled.IsEnabled = true;
+            }
+        };
         return p;
     }
 
