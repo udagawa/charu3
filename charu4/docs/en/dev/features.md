@@ -17,6 +17,7 @@ Paths are relative to `charu4/src/`.
 | Paste with Enter/double-click | `PopupWindow.Enter` → `AppController.OnPopupClosed` → `PlayDataAsync` | See "Paste flow" below |
 | Copy only with `Shift+Enter` | `AppController.OnPopupClosed` (`isPaste`) → `PlayDataAsync` | If `Shift` is held, only puts the macro-expanded result on the clipboard |
 | Space/Shift+↑↓/Shift+← navigation | `PopupWindow.Tree_PreviewKeyDown` | Moves through the display-order list (`VisibleNodes`) according to the expand state |
+| No horizontal scroll when the selection moves | `Views/TreeScroll` | Replaces the horizontal part of `RequestBringIntoView` so only vertical scrolling happens. Moves right only when the start of a deeply nested item would be out of view |
 | Multiple paste (checks) | `PopupWindow.ToggleCheck`, `AppController.OnPopupClosed` | Shows `CheckBox`es in check mode. On confirm, runs `PlayDataAsync` on checked data items in display order |
 | Drag and drop | `PopupWindow.Tree_DragItemsCompleted`, `DataTree.Insert` | Applies the TreeView's built-in reorder result to the model |
 | Right-click/Alt menu | `PopupWindow.ShowMenu` | Builds a `MenuFlyout` dynamically. Alt only when KeyDown→KeyUp happened in this window |
