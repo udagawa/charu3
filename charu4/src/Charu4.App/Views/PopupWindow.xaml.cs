@@ -24,6 +24,8 @@ public sealed partial class PopupWindow : Window
     private bool _visible;
     private bool _modal;
     private bool _menuOpen;
+    private bool _contextMenuOpen;
+    private Action? _afterMenu;
     private bool _altDown;
     private bool _checkMode;
     private bool _destroying;
@@ -1273,20 +1275,28 @@ public sealed partial class PopupWindow : Window
         Add(menu.Items, "削除(_D)", DeleteSelected, item is not null, "Del");
         Add(menu.Items, "フォルダの内容をクリア(_F)", () => ClearFolder(vm), item?.IsFolder == true);
         Add(menu.Items, "削除を元に戻す(_U)", UndoDelete, DataTree.CanUndo, "Ctrl+Z");
-        Add(menu.Items, "名前の変更(_M)", () => Rename(vm), item is not null, "F2");
+        Add(menu.Items, "名前の変更(_M)", () => RunAfterMenu(() => Rename(vm)), item is not null, "F2");
         menu.Items.Add(new Separator());
         Add(menu.Items, "設定(_O)...", OpenSettings);
         Add(menu.Items, "プロパティ(_R)...", () => EditData(vm), item is not null);
 
         _menuOpen = true;
+        _contextMenuOpen = true;
+        _afterMenu = null;
         Log.Info($"Popup: メニュー表示 マウス位置={atMouse}");
         menu.Closed += (_, _) =>
         {
             Log.Info("Popup: メニューを閉じた");
             _menuOpen = false;
+            _contextMenuOpen = false;
             if (_visible && !_modal)
             {
                 FocusSelected();
+            }
+            if (_afterMenu is { } action)
+            {
+                _afterMenu = null;
+                RunAfterMenu(action);
             }
         };
         if (atMouse)
@@ -1378,8 +1388,29 @@ public sealed partial class PopupWindow : Window
         AfterEdit(f);
         if (_map.TryGetValue(f, out var nvm))
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Rename(nvm));
+            RunAfterMenu(() => Rename(nvm));
         }
+    }
+
+    /// <summary>
+    /// 右クリックメニューが閉じきって、フォーカスがツリーに戻った後に実行する。メニューの Closed は項目の Click より
+    /// 後に来ることがあり、先に入力欄を開くと、閉じたときの FocusSelected にフォーカスを奪われて絞り込みになる (MENU-08)。
+    /// </summary>
+    private void RunAfterMenu(Action action)
+    {
+        if (_contextMenuOpen)
+        {
+            _afterMenu = action;
+            return;
+        }
+        // FocusSelected (Loaded) より後
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (_visible)
+            {
+                action();
+            }
+        });
     }
 
     private void PasteCopy(NodeViewModel? vm)
