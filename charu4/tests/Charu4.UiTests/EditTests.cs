@@ -196,7 +196,7 @@ public class EditTests
         AppSession.InvokeMenuItem(s.WaitContextMenu(), "設定");
         var dlg = s.WaitWindow("Charu4 の設定");
         var pages = dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).Select(e => e.Name).ToArray();
-        Assert.Equal(["一般", "ポップアップ", "ストックモード", "ビジュアル", "キー設定"], pages);
+        Assert.Equal(["一般", "ポップアップ", "ストックモード", "ビジュアル", "キー設定", "翻訳"], pages);
         AppSession.ClickButton(dlg, "キャンセル");
         Assert.True(AppSession.WaitHidden(dlg));
         Assert.NotNull(s.FindPopup());

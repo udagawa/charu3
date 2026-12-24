@@ -68,6 +68,46 @@ public class SettingsTests
         s.AssertNoErrorInLog();
     }
 
+    /// <summary>TR-07 / TR-09: claude を確認できたときだけ翻訳をオンにできる。言語の重なるキーは警告し、キーを空にすると自動で決まる。</summary>
+    [UiFact]
+    public void TranslateLanguages_InSettings()
+    {
+        var dir = Directory.CreateTempSubdirectory("charu4-uitest-claude").FullName;
+        var cmd = Path.Combine(dir, "claude.cmd"); // 偽の claude。out.json ができるまでは失敗する
+        File.WriteAllText(cmd, "@echo off\r\nfindstr \"^\" > nul\r\ntype \"%~dp0out.json\"\r\n");
+        using var s = new AppSession(TestData.Items(("alpha", "a")), $"[translate]\ncommand = '{cmd}'\n[[translate.language]]\nname = \"English\"\nkey = \"E\"");
+        var dlg = OpenSettings(s, "翻訳");
+        void WaitResult(string text)
+        {
+            Assert.True(Retry.WhileFalse(() => dlg.FindFirstDescendant(cf => cf.ByAutomationId("TranslateCheckResult"))?.Name.Contains(text) == true, TimeSpan.FromSeconds(10)).Result, text);
+        }
+        var enabled = dlg.FindFirstDescendant(cf => cf.ByName("翻訳を使う"))!.AsCheckBox();
+        Assert.False(enabled.IsChecked); // 既定はオフ
+        enabled.Toggle();
+        WaitResult("オンにできませんでした");
+        Assert.False(enabled.IsChecked);
+        File.WriteAllText(Path.Combine(dir, "out.json"),
+            """{"type":"result","is_error":false,"result":"{\"results\":[{\"id\":1,\"translations\":[\"OK\"]}]}"}""");
+        enabled.Toggle();
+        WaitResult("確認しました");
+        Assert.True(enabled.IsChecked);
+        AppSession.ClickButton(dlg, "言語を追加");
+        var names = dlg.FindAllDescendants(cf => cf.ByName("言語名"));
+        var keys = dlg.FindAllDescendants(cf => cf.ByName("言語のキー"));
+        Assert.Equal(2, names.Length);
+        names[1].AsTextBox().Text = "French";
+        keys[1].AsTextBox().Text = "E";
+        Assert.NotNull(Retry.WhileNull(() => dlg.FindFirstDescendant(cf => cf.ByAutomationId("TranslateKeyWarning")), TimeSpan.FromSeconds(3)).Result);
+        keys[1].AsTextBox().Text = "";
+        AppSession.ClickButton(dlg, "OK");
+        Assert.True(AppSession.WaitHidden(dlg));
+        AppSession.Press(VirtualKeyShort.ESCAPE);
+        s.WaitIdle();
+        Assert.Contains("\nenabled = true\n", Toml(s));
+        Assert.Contains("[[translate.language]]\nname = \"French\"\nkey = \"F\"", Toml(s));
+        s.AssertNoErrorInLog();
+    }
+
     /// <summary>SET-02 / SET-03 / PST-01 / PST-03: OK で保存して反映、キャンセルでは変わらない。</summary>
     [UiFact]
     public void Checkbox_OkSaves_CancelDiscards()

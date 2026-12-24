@@ -37,6 +37,13 @@ The following macros run programs or open files and URLs when pasting.
   For apps you do not want recorded, set the per-app "maximum size to record in history" to `0` in [key settings](settings.md). To clear history on exit, use `ClearRec=yes` on the history folder
 - The debug log (`debug = true`) does not contain clipboard or data contents. Warnings are logged with their first line only; `$SHELL` command lines, `$RELATE` targets and error details are not written
 
+## What translation sends
+
+- Translation is off by default. The check when you turn it on sends only a fixed sample (`Hello`). Even when it is on, only when you press a language key in the popup are the history items to [translate](popup.md#translate) (the latest 3 by default, if not translated yet) are sent to Anthropic through the `claude` command. Nothing is sent otherwise
+- If recent history contains text you do not want to send, delete it from history first. Images, and copies marked "do not keep in history" as above, are never sent
+- `claude` runs without tools (no file access or commands), in an empty temporary folder, and the conversation is not saved
+- Translations are kept in memory only, never written to a file. The debug log records only counts, lengths and times
+
 ## Data files
 
 - When opening a `.duckdb`, DuckDB extension auto-install/auto-load and external file access are disabled,

@@ -15,6 +15,7 @@
 - **C# マクロ** `<charuCS>…</charuCS>` (Roslyn Scripting でその場で実行)
 - `$PLUG-IN<>`: Charu3 同梱の DLL プラグインのうち input, repDic, convText, URLencode, postMsg を C# に移植。
   countText などの単純なものと自作プラグインは `plugins\<名前>.csx` で C# で書ける (マニュアル「プラグインの作り方」、[`samples/plugins`](samples/plugins))
+- **翻訳**: ポップアップから、直近の履歴を登録した全言語にまとめて翻訳し、原文と訳の一覧から貼り付け (Claude Code を使用。既定はオフ)
 - データは **DuckDB** (`Charu4.duckdb`) に保存。Charu3 の `.c3d` は移行ツール (`charu4-migrate.exe`) で変換
 - 設定は `Charu4.toml` (UTF-8 の TOML。テキストエディタで編集でき、コメントは保存しても残る)。Charu3.ini は移行ツールで Charu4.toml に変換
 - 本体はシンプルに保つため、使われていなさそうな機能は削っています ([`PLAN.md`](PLAN.md) の「機能の削減案」)

@@ -4,6 +4,7 @@ using Charu4.Core.Macro;
 using Charu4.Core.Plugins;
 using Charu4.Core.Settings;
 using Charu4.Core.Storage;
+using Charu4.Core.Translation;
 using Charu4.Interop;
 using Charu4.Scripting;
 using Charu4.Views;
@@ -22,7 +23,8 @@ internal enum Phase
 
 /// <summary>ポップアップを閉じたときの結果。</summary>
 /// <param name="CopyOnly">Shift+Enter (Shift+ダブルクリック): 貼り付けずにクリップボードへコピーするだけ。</param>
-internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<DataItem> Checked, bool CopyOnly = false);
+/// <param name="Text">翻訳の一覧で決めた文字列。項目の代わりに、マクロを展開せずそのまま貼り付ける。</param>
+internal sealed record PopupResult(bool Ok, DataItem? Selected, IReadOnlyList<DataItem> Checked, bool CopyOnly = false, string? Text = null);
 
 /// <summary>
 /// アプリ本体 (旧 CCharu3App)。常駐・ホットキー・履歴記録・ストックモード・貼り付けを担当する。
@@ -237,6 +239,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     public void Dispose()
     {
+        CancelTranslation();
         _hotKeys?.Dispose();
         _clip?.Dispose();
         _tray?.Dispose();
@@ -984,6 +987,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                     }
                 }
             }
+            else if (result.Ok && result.Text is { } text)
+            {
+                PlayTranslation(text, result.CopyOnly);
+            }
             else
             {
                 _focus.Restore();
@@ -1016,6 +1023,85 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             SetAppendHotKeys();
             Phase = Phase.Idle;
         }
+    }
+
+    // =====================================================================
+    // 翻訳
+    // =====================================================================
+
+    /// <summary>訳はメモリにだけ残す (Charu4 を終了すると消える)。</summary>
+    private readonly TranslationCache _translationCache = new();
+    private TranslationSession? _translation;
+
+    /// <summary>直近の履歴の翻訳。対象がなければ null (message に理由)。同じ内容を翻訳中なら、それを返す。</summary>
+    internal TranslationSession? GetTranslation(out string message)
+    {
+        message = "";
+        var settings = Settings.Translate;
+        var texts = TranslationSession.RecentTexts(Tree, settings.Recent);
+        if (texts.Count == 0)
+        {
+            message = Tree.All().Any(i => i.IsHistoryFolder)
+                ? "翻訳できる履歴がありません。翻訳したい文章をコピーしてから、もう一度開いてください。"
+                : "履歴フォルダがありません。コピーした文章を翻訳するには、履歴フォルダを作ってください。";
+            return null;
+        }
+        if (_translation is { IsRunning: true } running && running.IsSameAs(texts, settings))
+        {
+            return running;
+        }
+        return _translation = new TranslationSession(texts, settings, _translationCache, async (t, langs, cancel) =>
+        {
+            // 原文と訳はログに書かない
+            var sw = Stopwatch.StartNew();
+            string result = "失敗";
+            try
+            {
+                var r = await Task.Run(() => ClaudeTranslator.TranslateAsync(t, langs, settings, cancel), cancel);
+                result = $"成功 {r.Count(x => x is not null)} 件";
+                return r;
+            }
+            catch (Exception ex) when (ex is not TranslationException and not OperationCanceledException)
+            {
+                Log.Error("Translate", ex);
+                throw new TranslationException("翻訳中にエラーが起きました。");
+            }
+            finally
+            {
+                Log.Info($"Translate: {t.Count} 件 {t.Sum(x => x.Length)} 文字 × {langs.Count} 言語 {result} {sw.ElapsedMilliseconds}ms");
+            }
+        });
+    }
+
+    internal void CancelTranslation()
+    {
+        _translation?.Cancel();
+    }
+
+    /// <summary>
+    /// 翻訳の一覧で決めた文字列を貼り付ける。マクロは展開しない。
+    /// to_clipboard の設定に関係なく、貼り付け前のクリップボードに戻す (コピーのみのときは残す)。
+    /// </summary>
+    private void PlayTranslation(string text, bool copyOnly)
+    {
+        if (copyOnly)
+        {
+            _focus.Restore();
+            _clip.SetText(text);
+            _clipBackup = text;
+            return;
+        }
+        var clip = _clip.GetText();
+        var saved = _clip.Snapshot();
+        UpdateKeySet(_focus.ActiveWindow);
+        _focus.Restore();
+        Thread.Sleep(30);
+        foreach (var key in Settings.Keys.ResolveAll(_focus.ActiveTitle, _keySet))
+        {
+            PasteText(text, key);
+        }
+        _clipBackup = clip;
+        _clip.Restore(saved);
     }
 
     private bool NeedsSelection(DataItem item)

@@ -52,6 +52,7 @@ dotnet test tests/Charu4.Core.Tests
 | `FormatPluginTests` | 移行ツールの他ソフト形式 (Charu2 / CLCL / HotClip / QTClip / Quui / ToClip) |
 | `SamplePluginTests` | `samples/plugins` のサンプル `.csx` (旧 DLL の countText / addBR / addQuotation / seline を含む) |
 | `ActiveContentScannerTests` | 取り込み時に確認する実行系マクロの検出 |
+| `TranslateSettingsTests` / `TranslationSessionTests` / `ClaudeTranslatorTests` | 翻訳の設定 (既定の言語・キーの割り当てと警告)、対象の履歴・残した訳・長い文章・失敗と中止、`claude` の呼び出し (偽の `claude` を使い、通信しない) |
 | `FuzzyFilterTests` | ポップアップの絞り込み (あいまい一致) |
 | `DataOptionValidatorTests` | 拡張マクロの検査 |
 
