@@ -158,6 +158,15 @@ public class EditTests
         p.WaitSelected("folder1");
         Assert.Equal(["History", "alpha", "beta", "folder1", "gamma"], p.RootTitles());
 
+        // メニューの「名前の変更」でも、そのまま入力できる (POP-12)
+        AppSession.PressApps();
+        AppSession.InvokeMenuItem(s.WaitContextMenu(), "名前の変更");
+        Thread.Sleep(500);
+        AppSession.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        AppSession.Type("folder2");
+        AppSession.Press(VirtualKeyShort.ENTER);
+        p.WaitSelected("folder2");
+
         // 中身のあるフォルダ (History に 1 件入れる) の削除は 2 回確認 → Ctrl+Z で中身ごと戻る (POP-14)
         AppSession.Press(VirtualKeyShort.ESCAPE);
         Assert.True(AppSession.WaitHidden(p.Window));
