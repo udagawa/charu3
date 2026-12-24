@@ -36,6 +36,7 @@ You can resize the popup by dragging its border. The size is remembered for next
 | `F2` | Rename |
 | `Alt` (alone) / Application key / right-click | Menu |
 | Character keys | Filter (below) |
+| `Alt+E` / `Alt+J` | Translate recent history (off by default; [Translate](#translate)) |
 
 ### Filter
 
@@ -54,6 +55,36 @@ Pressing `Tab` on an item checks it and shows checkboxes.
 While items are checked, pressing `Enter` (or double-clicking) on any item pastes all checked items, from top to bottom
 (in filter result order while filtering).
 Checking a folder checks every item inside it.
+
+### Translate
+
+Translates your most recent history items (3 by default) in one go and lists each original with its translation, so you can pick one to paste.
+It uses [Claude Code](https://claude.com/claude-code) (the `claude` command), so install it and log in first.
+The history items being translated are sent to Anthropic ([What translation sends](security.md#what-translation-sends)).
+
+It is off by default. Turn on **Use translation** under Translation in [Settings](settings.md#translation).
+
+1. Copy the text to translate (a [history folder](data.md) is required)
+2. Open the popup with `Alt+X`, keep holding `Alt` and press `E` (English) or `J` (Japanese)
+3. Pick a row and press `Enter`
+
+- Whatever language the original is in, it is translated into **every** registered language. For its own language, only obvious mistakes are fixed
+- The default languages are English and the Windows display language. Change the languages and keys in [Settings](settings.md#translation)
+- The modifier is the same as the popup key's (`Alt` when the popup key uses `Win`, for example)
+- Translations are kept until Charu4 exits, so reopening the same history does not send it again
+- Long items (over 2000 characters by default) are not translated automatically, except the newest one. Press `Enter` on the row to translate it. Items over 20,000 characters cannot be translated
+
+| Key (translation list) | Action |
+|---|---|
+| `↑` `↓` | Move between rows |
+| `E` / `J` | Switch language |
+| `Enter` / double-click | Paste the translation (while translating, pastes as soon as it arrives) |
+| `Ctrl+Enter` | Paste the original |
+| `Shift+Enter` | Copy the translation to the clipboard without pasting |
+| `F5` | Translate the selected row again |
+| `Esc` | Cancel and return to the tree |
+
+After pasting from this list the clipboard is always restored, regardless of settings (except `Shift+Enter`). Macros in a translation are not run.
 
 ## Mouse
 

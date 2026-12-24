@@ -111,3 +111,15 @@ Charu3 (`Charu3.ini`) と Charu4 (`Charu4.toml`) の設定項目と既定値の�
 |No|設定項目|charu3|charu4|変更理由|
 |---|---|---|---|---|
 |65|設定ファイルの書式の版|なし|`format_version = 1`|新設。古い版のファイルを起動時に今の版へ変換する|
+
+## 翻訳
+
+|No|設定項目|charu3|charu4|変更理由|
+|---|---|---|---|---|
+|66|まとめて翻訳する件数|なし|`[translate] recent = 3`|新設 (1〜10)|
+|67|2 件目以降を自動で送る上限 (文字数)|なし|`[translate] max_chars = 2000`|新設|
+|68|翻訳のモデル|なし|`[translate] model = "haiku"`|新設|
+|69|翻訳を待つ時間 (秒)|なし|`[translate] timeout = 60`|新設|
+|70|`claude` コマンドの場所|なし|`[translate] command = ""`|新設。空なら自動で探す|
+|71|翻訳する言語とキー|なし|`[[translate.language]]` の配列 (`name` `key`)|新設。既定は英語と Windows の表示言語|
+|72|翻訳を使う|なし|`[translate] enabled = false`|新設。履歴を Anthropic に送信するので既定はオフ|

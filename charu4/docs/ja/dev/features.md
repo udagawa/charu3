@@ -53,6 +53,7 @@
 | Charu3 からの移行 | `Charu4.Migrate/Program.cs`, `C3dReader`, `Legacy`, `Core/Storage/DataImporter.Migrate` | 本体には入れない。`Legacy.ConvertIni` で Charu3.ini を Charu4.toml に変換、`Legacy.UpgradeRecords` で `$WR` の置き換えと削った機能の警告 |
 | 他ソフト形式の移行 | `Charu4.Migrate/Formats/*Format.cs`, `FormatRegistry` | 本体には入れない。本体で未対応形式を開くと `DataImporter.MigrateToolName` を案内 |
 | クリップボードの所有者の応答待ち | `ClipboardService.WaitOwnerReady` (`Open` の前) | 所有者 (他のスレッドのウィンドウ) に `WM_NULL` を `SendMessageTimeout` (最大 1 秒、応答なしのアプリは待たない) し、応答しなければ開かない (その回は記録しない)。開いたまま遅延レンダリングの `GetClipboardData` で所有者を待つと、WPF のアプリ (SourceTree など) のコピーとお互いを待ち合って固まるため。Charu3 の `WordBug` (150ms 待ってから読む) の代わり (決め打ちの待ち時間ではなく、所有者が応答できるまで待つ) |
+| 翻訳 | `PopupWindow.TryStartTranslate`, `TranslateView`, `AppController.GetTranslation/PlayTranslation`, `Core/Translation` | `claude -p` に JSON で渡し、番号で対応させて受け取る (`ClaudeTranslator`)。行の状態は `TranslationSession`、訳は `TranslationCache` (メモリに 100 件)。貼り付けはマクロを展開せず、`Snapshot/Restore` でクリップボードを戻す |
 | 履歴除外 (パスワードマネージャー) | `ClipboardService.TryGetText(out, out sensitive)` → `AppController.OnClipboardUpdate` | `ExcludeClipboardContentFromMonitorProcessing` 等があれば記録しない |
 | 取り込み時の確認 | `Macro/ActiveContentScanner`, `AppController.ConfirmActiveContent` | `<charuCS>` `$SHELL` `$RELATE` `$PLUG-IN` を数えて確認 |
 | プラグインのファイル制限 | `PluginContext.FindFile/IsSafeRelativePath`, `CSharpPluginResolver.FindScript` | 絶対パス・UNC・`..` を拒否。`.csx` は名前だけで探す |
