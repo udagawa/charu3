@@ -203,9 +203,15 @@ public class ClipboardTests
 
     private void OpenOrFail()
     {
-        if (!Native.OpenClipboard(_guard.Owner))
+        // 書き換えた直後は、クリップボード履歴 (svchost) や explorer が読みに来て開いていることが多いので、開けるまでやり直す
+        int err = 0;
+        if (!TestEdit.WaitUntil(() =>
         {
-            int err = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            bool ok = Native.OpenClipboard(_guard.Owner);
+            err = ok ? 0 : System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            return ok;
+        }))
+        {
             nint holder = GetOpenClipboardWindow();
             Native.GetWindowThreadProcessId(holder, out uint pid);
             Assert.Fail($"クリップボードを開けません err={err} owner={_guard.Owner} 開いているウィンドウ={holder} pid={pid} 自分={Environment.ProcessId}");
