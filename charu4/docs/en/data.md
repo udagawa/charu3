@@ -78,15 +78,15 @@ it is written as a relative path, so you can move or copy the whole folder. Sett
 
 | Icon | Meaning |
 |---|---|
-| Document | Locked item |
+| Document with a blue folded corner | Locked item |
 | Dashed document (blue) | One-time item |
-| Calendar | Date/time macro |
-| Command | `$SHELL` (run a file) |
-| Open file | `$RELATE` (open with associated app) |
-| Select all | `$SEL` (selected text) |
-| Paste | `$CLIP` (clipboard) |
-| Keyboard | Key macro |
-| Code | C# macro |
+| Red calendar | Date/time macro |
+| Green play button | `$SHELL` (run a file) |
+| Yellow folder with an arrow | `$RELATE` (open with associated app) |
+| Text selected in blue (ab) | `$SEL` (selected text) |
+| Clipboard | `$CLIP` (clipboard) |
+| Key cap (K) | Key macro |
+| Purple hexagon (C#) | C# macro |
 | Puzzle piece | Plug-in (`$PLUG-IN`) |
 | Photo | Image item |
 

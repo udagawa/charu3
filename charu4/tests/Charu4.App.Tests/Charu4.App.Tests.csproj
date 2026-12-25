@@ -39,5 +39,6 @@
     <Compile Include="..\..\src\Charu4.App\Interop\FocusInfo.cs" Link="Linked\FocusInfo.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\TreeScroll.cs" Link="Linked\TreeScroll.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\NodeViewModel.cs" Link="Linked\NodeViewModel.cs" />
+    <Compile Include="..\..\src\Charu4.App\Views\ItemIcons.cs" Link="Linked\ItemIcons.cs" />
   </ItemGroup>
 </Project>
