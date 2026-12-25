@@ -858,12 +858,18 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             if (Tree.GetOneTimeItem() is { } item)
             {
                 var data = item.Data;
-                Tree.Delete(item);
-                if (data.Length > 0 && _clip.SetText(data))
+                if (data.Length > 0)
                 {
+                    if (!_clip.SetText(data))
+                    {
+                        // 貼り付けキーを送ると前の内容が貼り付くので、送らずにストックも残す
+                        NotifyPasteAborted();
+                        return;
+                    }
                     _clipBackup = data;
                     _clip.WaitOthersDone();
                 }
+                Tree.Delete(item);
             }
             // ユーザーが押している修飾キーはそのまま、貼り付けキーを送る
             InputSender.KeyUpDown(_keySet.PasteMod, (int)_keySet.PasteVk, InputSender.Phase.Both);
@@ -970,18 +976,21 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 Log.Info($"OnPopupClosed: 前面が貼り付け先={Native.GetForegroundWindow() == _focus.ActiveWindow}");
                 var items = result.Checked.Count > 0 ? result.Checked : new[] { result.Selected! };
                 string sel = items.Any(NeedsSelection) ? GetSelection(_keySet) : "";
+                var played = new List<DataItem>();
                 foreach (var item in items)
                 {
                     if (!await PlayDataAsync(item, clip, saved, sel, isPaste, isChange: result.Checked.Count == 0))
                     {
-                        // マクロエラーで中止: $SEL の取得で書き換えたクリップボードを元に戻す
-                        _clip.Restore(saved);
+                        // マクロエラーなどで中止: $SEL の取得で書き換えたクリップボードを元に戻す
+                        RestoreClipboard(saved);
                         break;
                     }
+                    played.Add(item);
                 }
                 if (result.Checked.Count > 0 && isPaste)
                 {
-                    foreach (var it in result.Checked.Where(i => i.IsOneTime).ToList())
+                    // 中止したときは、貼り付けていないワンタイム項目を残す
+                    foreach (var it in played.Where(i => i.IsOneTime))
                     {
                         Tree.Delete(it);
                     }
@@ -1087,8 +1096,14 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         if (copyOnly)
         {
             _focus.Restore();
-            _clip.SetText(text);
-            _clipBackup = text;
+            if (_clip.SetText(text))
+            {
+                _clipBackup = text;
+            }
+            else
+            {
+                NotifyCopyFailed();
+            }
             return;
         }
         var clip = _clip.GetText();
@@ -1098,10 +1113,35 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         Thread.Sleep(30);
         foreach (var key in Settings.Keys.ResolveAll(_focus.ActiveTitle, _keySet))
         {
-            PasteText(text, key);
+            if (!PasteText(text, key))
+            {
+                break;
+            }
         }
         _clipBackup = clip;
-        _clip.Restore(saved);
+        RestoreClipboard(saved);
+    }
+
+    /// <summary>クリップボードを退避した内容に戻す。戻せなければ、貼り付けに使った内容などが残っていることを知らせる。</summary>
+    private void RestoreClipboard(ClipboardSnapshot saved)
+    {
+        if (!_clip.Restore(saved))
+        {
+            Log.Info($"RestoreClipboard: 戻せない (退避の失敗={saved.Failed})");
+            _tray.Notify(AppName, "クリップボードを元の内容に戻せませんでした。必要ならコピーし直してください。", error: true);
+        }
+    }
+
+    private void NotifyPasteAborted()
+    {
+        Log.Info("貼り付けを中止: クリップボードに書き込めない");
+        _tray.Notify(AppName, "他のアプリがクリップボードを使用中のため、貼り付けを中止しました。もう一度試してください。", error: true);
+    }
+
+    private void NotifyCopyFailed()
+    {
+        Log.Info("コピーできない: クリップボードに書き込めない");
+        _tray.Notify(AppName, "他のアプリがクリップボードを使用中のため、コピーできませんでした。もう一度試してください。", error: true);
     }
 
     private bool NeedsSelection(DataItem item)
@@ -1252,7 +1292,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
     }
 
-    /// <summary>項目を展開して貼り付ける (旧 playData)。マクロエラー時は false。</summary>
+    /// <summary>項目を展開して貼り付ける (旧 playData)。マクロエラーやクリップボードに書き込めないときは false。</summary>
     /// <param name="clip">貼り付け前のクリップボードのテキスト ($CLIP 用)。</param>
     /// <param name="saved">貼り付け前のクリップボード全形式 (ToClipboard=false のとき復元する)。</param>
     private async Task<bool> PlayDataAsync(DataItem item, string clip, ClipboardSnapshot saved, string sel, bool isPaste, bool isChange)
@@ -1308,29 +1348,22 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         if (!isPaste)
         {
-            if (dib is not null)
+            bool copied = dib is not null ? _clip.SetImage(dib, item.Image!) : _clip.SetText(MacroEngine.Unmark(text));
+            if (!copied)
             {
-                _clip.SetImage(dib, item.Image!);
+                NotifyCopyFailed();
             }
-            else
-            {
-                _clip.SetText(MacroEngine.Unmark(text));
-            }
-            return true;
+            return copied;
         }
-        if (dib is not null)
+        if (!(dib is not null ? ExecImage(dib, item) : ExecData(text, item)))
         {
-            ExecImage(dib, item);
-        }
-        else
-        {
-            ExecData(text, item);
+            return false;
         }
         if (!Settings.Etc.ToClipboard)
         {
             // 画像・ファイル等も含めて貼り付け前のクリップボードに戻す
             _clipBackup = clip;
-            _clip.Restore(saved);
+            RestoreClipboard(saved);
         }
         if (isChange)
         {
@@ -1347,8 +1380,8 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         return true;
     }
 
-    /// <summary>キーマクロを挟みながら貼り付ける (旧 execData)。</summary>
-    private void ExecData(string text, DataItem? item)
+    /// <summary>キーマクロを挟みながら貼り付ける (旧 execData)。クリップボードに書き込めなければ、残りのキーも送らずに false。</summary>
+    private bool ExecData(string text, DataItem? item)
     {
         if (DataTree.GetInheritedOption(item, DataOptions.BeforeKey) is { Length: > 0 } before)
         {
@@ -1361,7 +1394,10 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
             {
                 foreach (var key in Settings.Keys.ResolveAll(title, _keySet))
                 {
-                    PasteText(seg.Text, key);
+                    if (!PasteText(seg.Text, key))
+                    {
+                        return false;
+                    }
                 }
                 _clipBackup = seg.Text;
             }
@@ -1374,10 +1410,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             InputSender.ExecKeyMacro(after);
         }
+        return true;
     }
 
     /// <summary>画像をクリップボード経由で貼り付ける (I7)。前後のキー (BeforKey/AfterKey) にも対応。</summary>
-    private void ExecImage(byte[] dib, DataItem item)
+    private bool ExecImage(byte[] dib, DataItem item)
     {
         if (DataTree.GetInheritedOption(item, DataOptions.BeforeKey) is { Length: > 0 } before)
         {
@@ -1385,7 +1422,11 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         }
         foreach (var key in Settings.Keys.ResolveAll(_focus.ActiveTitle, _keySet))
         {
-            _clip.SetImage(dib, item.Image!);
+            if (!_clip.SetImage(dib, item.Image!))
+            {
+                NotifyPasteAborted();
+                return false;
+            }
             _clip.WaitOthersDone();
             SendPasteKey(key);
         }
@@ -1394,18 +1435,27 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         {
             InputSender.ExecKeyMacro(after);
         }
+        return true;
     }
 
-    /// <summary>クリップボード経由で貼り付け (旧 pasteData)。</summary>
-    private void PasteText(string text, CopyPasteKey key)
+    /// <summary>
+    /// クリップボード経由で貼り付け (旧 pasteData)。クリップボードに書き込めなければ、
+    /// 前の内容が貼り付かないよう、貼り付けキーを送らずに false。
+    /// </summary>
+    private bool PasteText(string text, CopyPasteKey key)
     {
+        if (!_clip.SetText(text))
+        {
+            NotifyPasteAborted();
+            return false;
+        }
         if (StockMode)
         {
             _clipBackup = text;
         }
-        _clip.SetText(text);
         _clip.WaitOthersDone();
         SendPasteKey(key);
+        return true;
     }
 
     /// <summary>貼り付けキー (またはメッセージ) を送る。</summary>
@@ -1442,7 +1492,12 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
 
     private string GetSelectionByCopy(CopyPasteKey key)
     {
-        _clip.SetText("");
+        if (!_clip.SetText(""))
+        {
+            // 退避もできていないことが多いので、コピーキーを送って元の内容を上書きしない
+            NotifyCopyFailed();
+            return "";
+        }
         _clip.WaitOthersDone();
         uint seqBefore = Native.GetClipboardSequenceNumber();
         foreach (var k in Settings.Keys.ResolveAll(_focus.ActiveTitle, key))
@@ -1513,7 +1568,7 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                         Tree.Add(new DataItem { Kind = DataKind.Lock, Data = sel, Title = DataTree.MakeTitle(sel) }, item, asChild: true);
                         ScheduleSave();
                     }
-                    _clip.Restore(saved);
+                    RestoreClipboard(saved);
                     MarkOwnClipboardChanges();
                 }
                 finally
@@ -1549,14 +1604,14 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 {
                     Tree.Edit(item, i => i.Data = sel);
                 }
-                _clip.Restore(saved);
+                RestoreClipboard(saved);
             }
             else
             {
                 var sel = NeedsSelection(item) ? GetSelection(_keySet) : "";
                 if (!await PlayDataAsync(item, clip, saved, sel, isPaste: true, isChange: true))
                 {
-                    _clip.Restore(saved);
+                    RestoreClipboard(saved);
                 }
             }
             MarkOwnClipboardChanges();

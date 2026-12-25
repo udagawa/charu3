@@ -20,12 +20,25 @@ internal sealed class ClipboardSnapshot
     /// <summary>上限超過などで全形式を退避できなかったときのテキスト (null なら全形式を退避済み)。</summary>
     public string? TextOnly { get; private set; }
 
-    public bool IsEmpty => _items.Count == 0 && string.IsNullOrEmpty(TextOnly);
+    /// <summary>何も退避できなかった (所有者が応答しない、他のプロセスが開いたままなど)。元の内容が分からないので、復元しない。</summary>
+    public bool Failed { get; private init; }
+
+    /// <summary>退避したときのクリップボードの番号。変わっていなければ、書き換えていないので復元しない。</summary>
+    internal uint Sequence { get; init; }
+
+    /// <summary>退避したときまでに <see cref="ClipboardService"/> が書き込んだ回数。</summary>
+    internal int Writes { get; init; }
 
     /// <summary>テキストだけの退避データ。</summary>
-    public static ClipboardSnapshot FromText(string text)
+    public static ClipboardSnapshot FromText(string text, uint sequence)
     {
-        return new ClipboardSnapshot { TextOnly = text };
+        return new ClipboardSnapshot { TextOnly = text, Sequence = sequence };
+    }
+
+    /// <summary>退避できなかったことを表す。</summary>
+    public static ClipboardSnapshot Failure(uint sequence, int writes)
+    {
+        return new ClipboardSnapshot { Failed = true, Sequence = sequence, Writes = writes };
     }
 
     /// <summary>
@@ -39,9 +52,10 @@ internal sealed class ClipboardSnapshot
             || (hasUnicode && f is CF_TEXT or CF_OEMTEXT);
     }
 
-    /// <summary>クリップボードを開いた状態で呼ぶ。上限を超えたら false。</summary>
-    internal bool Capture()
+    /// <summary>クリップボードを開いた状態で呼ぶ。上限を超えたときと、形式はあるのに 1 つも読めなかったときは false。</summary>
+    internal bool Capture(long maxBytes = MaxBytes)
     {
+        bool unread = false;
         bool hasUnicode = Native.IsClipboardFormatAvailable(Native.CF_UNICODETEXT);
         long total = 0;
         uint f = 0;
@@ -54,6 +68,7 @@ internal sealed class ClipboardSnapshot
             var h = Native.GetClipboardData(f);
             if (h == 0)
             {
+                unread = true;
                 continue; // 遅延レンダリングに失敗した形式などは諦める
             }
             byte[]? data;
@@ -61,7 +76,9 @@ internal sealed class ClipboardSnapshot
             if (f == CF_ENHMETAFILE)
             {
                 uint size = Native.GetEnhMetaFileBits(h, 0, null);
-                data = size == 0 ? null : new byte[size];
+                // 確保する前に上限を確かめる
+                tooLarge = size > maxBytes - total;
+                data = size == 0 || tooLarge ? null : new byte[size];
                 if (data is not null && Native.GetEnhMetaFileBits(h, size, data) != size)
                 {
                     data = null;
@@ -69,13 +86,13 @@ internal sealed class ClipboardSnapshot
             }
             else
             {
-                data = ReadGlobal(h, MaxBytes - total, out tooLarge);
+                data = ReadGlobal(h, maxBytes - total, out tooLarge);
             }
             if (data is not null)
             {
                 total += data.Length;
             }
-            if (tooLarge || total > MaxBytes)
+            if (tooLarge)
             {
                 _items.Clear();
                 return false;
@@ -85,7 +102,7 @@ internal sealed class ClipboardSnapshot
                 _items.Add((f, data));
             }
         }
-        return true;
+        return _items.Count > 0 || !unread;
     }
 
     /// <summary>HGLOBAL の中身をコピー。remaining を超える場合は tooLarge=true で null。</summary>
@@ -119,10 +136,14 @@ internal sealed class ClipboardSnapshot
         }
     }
 
-    /// <summary>クリップボードを開いた状態で呼ぶ。EmptyClipboard してから全形式を書き戻す。</summary>
-    internal void Restore()
+    /// <summary>クリップボードを開いた状態で呼ぶ。EmptyClipboard してから全形式を書き戻す。1 つも戻せなければ false。</summary>
+    internal bool Restore()
     {
-        Native.EmptyClipboard();
+        if (!Native.EmptyClipboard())
+        {
+            return false;
+        }
+        int restored = 0;
         foreach (var (f, data) in _items)
         {
             if (f == CF_ENHMETAFILE)
@@ -131,6 +152,10 @@ internal sealed class ClipboardSnapshot
                 if (hemf != 0 && Native.SetClipboardData(f, hemf) == 0)
                 {
                     Native.DeleteEnhMetaFile(hemf);
+                }
+                else if (hemf != 0)
+                {
+                    restored++;
                 }
                 continue;
             }
@@ -151,6 +176,11 @@ internal sealed class ClipboardSnapshot
             {
                 Native.GlobalFree(h);
             }
+            else
+            {
+                restored++;
+            }
         }
+        return restored > 0 || _items.Count == 0;
     }
 }

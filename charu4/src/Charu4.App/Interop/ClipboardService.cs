@@ -7,6 +7,7 @@ internal sealed class ClipboardService : IDisposable
 {
     private readonly nint _owner;
     private bool _listening;
+    private int _writes; // クリップボードを書き換えた回数
 
     public ClipboardService(nint ownerWindow)
     {
@@ -206,6 +207,7 @@ internal sealed class ClipboardService : IDisposable
         try
         {
             Native.EmptyClipboard();
+            _writes++;
             if (text.Length == 0)
             {
                 return true;
@@ -235,33 +237,48 @@ internal sealed class ClipboardService : IDisposable
 
     /// <summary>
     /// クリップボードの全形式を退避する。合計が <see cref="ClipboardSnapshot.MaxBytes"/> を超える場合や
-    /// 開けなかった場合はテキストだけ退避する。
+    /// 読めない形式しかない場合はテキストだけ退避する。それもできなければ <see cref="ClipboardSnapshot.Failed"/>。
     /// </summary>
-    public ClipboardSnapshot Snapshot()
+    public ClipboardSnapshot Snapshot(long maxBytes = ClipboardSnapshot.MaxBytes)
     {
-        var snap = new ClipboardSnapshot();
-        if (Open(_owner))
+        uint seq = Native.GetClipboardSequenceNumber();
+        if (!Open(_owner))
         {
-            bool ok;
-            try
-            {
-                ok = snap.Capture();
-            }
-            finally
-            {
-                Native.CloseClipboard();
-            }
-            if (ok)
+            Log.Info("Clipboard: 開けないので退避できない");
+            return ClipboardSnapshot.Failure(seq, _writes);
+        }
+        try
+        {
+            // 開いている間は他のプロセスが書き換えられないので、番号と内容が一致する
+            var snap = new ClipboardSnapshot { Sequence = Native.GetClipboardSequenceNumber() };
+            if (snap.Capture(maxBytes))
             {
                 return snap;
             }
         }
-        return ClipboardSnapshot.FromText(GetText());
+        finally
+        {
+            Native.CloseClipboard();
+        }
+        seq = Native.GetClipboardSequenceNumber();
+        return TryGetText(out var text) ? ClipboardSnapshot.FromText(text, seq) : ClipboardSnapshot.Failure(seq, _writes);
     }
 
-    /// <summary>退避した内容をクリップボードに戻す。</summary>
+    /// <summary>
+    /// 退避した内容をクリップボードに戻す。退避した後に書き換わっていなければ何もしない
+    /// (テキストだけ退避したときに、残っている画像などを消さないため)。戻せなければ false。
+    /// </summary>
     public bool Restore(ClipboardSnapshot snap)
     {
+        if (Native.GetClipboardSequenceNumber() == snap.Sequence)
+        {
+            return true;
+        }
+        if (snap.Failed)
+        {
+            // Charu4 が書き込んでいなければ、所有者の書き出しなどで番号が変わっただけなので、元の内容のまま
+            return snap.Writes == _writes;
+        }
         if (snap.TextOnly is { } text)
         {
             return SetText(text);
@@ -272,8 +289,7 @@ internal sealed class ClipboardService : IDisposable
         }
         try
         {
-            snap.Restore();
-            return true;
+            return snap.Restore();
         }
         finally
         {
@@ -362,6 +378,7 @@ internal sealed class ClipboardService : IDisposable
         try
         {
             Native.EmptyClipboard();
+            _writes++;
             bool ok = SetGlobal(CF_DIB, dib);
             SetGlobal(FmtPng, png);
             return ok;

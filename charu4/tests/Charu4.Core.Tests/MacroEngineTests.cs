@@ -114,6 +114,18 @@ public class MacroEngineTests
         Assert.Equal("<charuMACRO>$Y</charuMACRO>",
             new MacroEngine(new Host()).Expand("<charuMACRO>$Y</charuMACRO>", new MacroContext("", "", null, "", Now), "no"));
 
+    [Theory]
+    [InlineData("x\uE000y", null)]
+    [InlineData("x\uE000y", "no")]
+    [InlineData("<charuMACRO>$SEL</charuMACRO>", null)]
+    [InlineData("<charuMACRO>$CLIP</charuMACRO>", null)]
+    public void PrivateUseCharacters_AreKept(string data, string? macroName)
+    {
+        // U+E000 は外字の先頭
+        var raw = new MacroEngine(new Host()).ExpandMarked(data, new MacroContext("x\uE000y", "x\uE000y", null, "", Now), macroName);
+        Assert.Equal(new[] { new PasteSegment("x\uE000y", null) }, MacroEngine.SplitKeyMacros(raw));
+    }
+
     [Fact]
     public void SplitKeyMacros()
     {

@@ -63,9 +63,12 @@ internal sealed class BusyDelayedRenderOwner : IDisposable
         var hwnd = Native.CreateWindowEx(0, cls, "", 0x80000000 /* WS_POPUP */, 0, 0, 0, 0, 0, 0, hInst, 0);
         try
         {
-            if (hwnd != 0 && Native.OpenClipboard(hwnd))
+            // 直前のテストの内容を他のプロセスが読んでいることがあるので、開けるまでやり直す
+            if (hwnd != 0 && TestEdit.WaitUntil(() => Native.OpenClipboard(hwnd)))
             {
                 Native.EmptyClipboard();
+                // クリップボード履歴 (svchost) などが読みに来ると、テストの前に所有者とお互いを待ち合うので、読まないよう印を付ける
+                Exclude();
                 Native.SetClipboardData(Native.CF_UNICODETEXT, 0);
                 Native.CloseClipboard();
                 _placed.Set();
@@ -112,6 +115,12 @@ internal sealed class BusyDelayedRenderOwner : IDisposable
                 Native.DestroyWindow(hwnd);
             }
         }
+    }
+
+    private static void Exclude()
+    {
+        var h = Native.GlobalAlloc(Native.GMEM_MOVEABLE, 1);
+        Native.SetClipboardData(Native.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), h);
     }
 
     private void Render()

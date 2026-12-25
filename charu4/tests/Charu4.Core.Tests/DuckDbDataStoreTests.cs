@@ -149,6 +149,48 @@ public class DuckDbDataStoreTests : IDisposable
         Assert.Single(store.Load().All());
     }
 
+    [Theory]
+    [InlineData("ALTER TABLE items ADD COLUMN tag VARCHAR")]
+    [InlineData("ALTER TABLE items RENAME COLUMN data TO body")]
+    public void NewerSchema_IsRejectedWithoutWriting(string change)
+    {
+        var path = Path.Combine(_dir, "newer.duckdb");
+        var t = new DataTree();
+        t.Add(new DataItem { Kind = DataKind.Lock, Title = "a", Data = "a" });
+        new DuckDbDataStore(path).Save(t);
+        Execute(path, change + "; UPDATE meta SET value = '4' WHERE key = 'schema_version';");
+        var before = File.ReadAllBytes(path);
+
+        var store = new DuckDbDataStore(path);
+        Assert.Contains("新しい版", Assert.Throws<NotSupportedException>(() => store.Load()).Message);
+        Assert.Throws<NotSupportedException>(() => store.Save(t));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE sales (n INTEGER)")]
+    [InlineData("CREATE TABLE items (n INTEGER)")]
+    [InlineData("CREATE TABLE meta (n INTEGER); CREATE TABLE sales (n INTEGER)")]
+    public void OtherDatabase_IsRejectedWithoutWriting(string create)
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "other.duckdb");
+        Execute(path, create);
+        var before = File.ReadAllBytes(path);
+
+        Assert.Throws<NotSupportedException>(() => DataImporter.ReadRecords(path));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    private static void Execute(string path, string sql)
+    {
+        using var con = new DuckDB.NET.Data.DuckDBConnection($"Data Source={path}");
+        con.Open();
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
     [Fact]
     public void V2Schema_IsMigratedToReadableColumns()
     {

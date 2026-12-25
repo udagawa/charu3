@@ -53,9 +53,10 @@ public sealed class MacroEngine
 
     /// <summary>
     /// 選択文字列・クリップボード・プラグインや C# の結果に含まれるタグ ($SHELL&lt; &lt;charuCS&gt; &lt;charuMACRO_KEY&gt; など) を
-    /// 実行しないよう、"$" と "&lt;charu" の後ろに挟む印 (私用領域の文字)。貼り付け直前に取り除く。
+    /// 実行しないよう、"$" と "&lt;charu" の後ろに挟む印。貼り付け直前に取り除く。
+    /// 文字として使われないコード (Unicode の非文字) にする。私用領域は外字 (U+E000 から) やアイコンのフォントが使うので使わない。
     /// </summary>
-    const char Mark = '\uE000';
+    const char Mark = '\uFDD0';
 
     private readonly IMacroHost _host;
     public ICSharpMacroRunner? CSharpRunner { get; set; }
