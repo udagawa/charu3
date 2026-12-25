@@ -172,7 +172,10 @@ public sealed class NodeViewModel : INotifyPropertyChanged
     /// <summary>ワンタイム項目の印 (点線の書類) の表示。貼り付けると消える項目だけ見分けられるようにする。</summary>
     public Visibility OneTimeMarkVisibility => Item.IsOneTime ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>Segoe Fluent Icons のグリフ。</summary>
+    /// <summary>項目の種類の絵。フォルダと、点線の書類で表すワンタイム項目は null。</summary>
+    public ImageSource? IconImage => Item.IsData && !Item.IsOneTime ? ItemIcons.For(Item.Icon) : null;
+
+    /// <summary>フォルダの Segoe Fluent Icons のグリフ。</summary>
     public string Glyph
     {
         get
@@ -185,23 +188,7 @@ public sealed class NodeViewModel : INotifyPropertyChanged
             {
                 return IsExpanded ? "" : ""; // FolderOpen / Folder
             }
-            if (Item.IsOneTime)
-            {
-                return ""; // 点線の書類 (フォントに無いので PopupWindow.xaml で描く)
-            }
-            return Item.Icon switch
-            {
-                IconKind.Date => "",    // Calendar
-                IconKind.Exe => "",     // CommandPrompt
-                IconKind.Relate => "",  // OpenFile
-                IconKind.Select => "",  // SelectAll
-                IconKind.Clip => "",    // Paste
-                IconKind.Plugin => "",  // Puzzle
-                IconKind.Image => "",   // Photo
-                IconKind.Key => "",     // Keyboard
-                IconKind.CSharp => "",  // Code
-                _ => "",                // Page
-            };
+            return ""; // 項目は IconImage (多色の絵)、ワンタイム項目は PopupWindow.xaml の点線の書類
         }
     }
 
@@ -270,6 +257,7 @@ public sealed class NodeViewModel : INotifyPropertyChanged
         Notify(nameof(Glyph));
         Notify(nameof(IconBrush));
         Notify(nameof(OneTimeMarkVisibility));
+        Notify(nameof(IconImage));
         Notify(nameof(ToolTip));
     }
 }

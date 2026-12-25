@@ -111,6 +111,11 @@
                                         StrokeThickness="1.2"
                                         StrokeDashArray="1.7,1.3"
                                         Visibility="{Binding OneTimeMarkVisibility}" />
+                                    <!-- 項目: 種類ごとの多色の絵 -->
+                                    <Image
+                                        Width="14"
+                                        Height="14"
+                                        Source="{Binding IconImage}" />
                                 </Grid>
                                 <TextBlock
                                     Text="{Binding Title}"
