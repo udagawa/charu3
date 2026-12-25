@@ -53,6 +53,74 @@ public class ClipboardTests
     }
 
     [DesktopFact]
+    public void Snapshot_OwnerNotResponding_FailsAndKeepsClipboard()
+    {
+        // 所有者が応答しない間は退避できない。空の内容で元のデータを消さず、失敗を返す
+        const string text = "消えてはいけない";
+        using var owner = new BusyDelayedRenderOwner(text, busyMs: 2500, openForMs: 5000);
+        owner.Start();
+        var snap = _clip.Snapshot();
+        Assert.True(snap.Failed);
+        Assert.True(owner.Done.Wait(10000), "所有者が終わりません");
+        Assert.True(owner.Flushed);
+
+        // 書き込んでいないので、元の内容のまま
+        Assert.True(_clip.Restore(snap));
+        Assert.Equal(text, _clip.GetText());
+
+        // 書き込んだ後は戻せないので失敗を返し、空の内容で上書きしない
+        Assert.True(_clip.SetText("上書き"));
+        Assert.False(_clip.Restore(snap));
+        Assert.Equal("上書き", _clip.GetText());
+    }
+
+    [DesktopFact]
+    public void Restore_TooLargeButUnchanged_KeepsClipboard()
+    {
+        uint custom = Native.RegisterClipboardFormatW("Charu4.Test.Custom");
+        SetRaw(("custom", custom, new byte[1000]));
+        var snap = _clip.Snapshot(maxBytes: 100);
+        Assert.Equal("", snap.TextOnly);
+
+        // 書き換えていなければ、退避できなかった形式を消さない
+        Assert.True(_clip.Restore(snap));
+        Assert.NotNull(ReadRaw(custom));
+
+        // 書き換えた後は、テキストだけの退避に戻す
+        Assert.True(_clip.SetText("上書き"));
+        Assert.True(_clip.Restore(snap));
+        Assert.Equal("", _clip.GetText());
+    }
+
+    [DesktopFact]
+    public void Snapshot_EnhMetaFile_RespectsLimit()
+    {
+        const uint CF_ENHMETAFILE = 14;
+        var dc = CreateEnhMetaFileW(0, null, 0, null);
+        Assert.NotEqual(0, dc);
+        var emf = CloseEnhMetaFile(dc);
+        OpenOrFail();
+        try
+        {
+            Native.EmptyClipboard();
+            Assert.NotEqual(0, Native.SetClipboardData(CF_ENHMETAFILE, emf));
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+
+        Assert.Null(_clip.Snapshot().TextOnly);
+        Assert.Equal("", _clip.Snapshot(maxBytes: 10).TextOnly); // 上限を超えるのでテキストだけ
+    }
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern nint CreateEnhMetaFileW(nint hdc, string? file, nint rect, string? description);
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    private static extern nint CloseEnhMetaFile(nint hdc);
+
+    [DesktopFact]
     public async Task Image_SetAndGet()
     {
         var dib = TestImages.Dib(3, 2);

@@ -74,6 +74,8 @@ it is written as a relative path, so you can move or copy the whole folder. Sett
 - **Save data as** (tray) — Back up everything
 - **Switch data file** (tray) — Switch to another data file (`.duckdb` only)
 
+A `.duckdb` saved by a newer Charu4, or one that is not Charu4 data, is not opened (nothing is written to the file).
+
 ## Icons
 
 | Icon | Meaning |

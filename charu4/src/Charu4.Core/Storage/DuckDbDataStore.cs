@@ -37,9 +37,17 @@ public sealed class DuckDbDataStore
         csb["autoload_known_extensions"] = "false";
         csb["enable_external_access"] = "false";
         var con = new DuckDBConnection(csb.ConnectionString);
-        con.Open();
-        EnsureSchema(con);
-        return con;
+        try
+        {
+            con.Open();
+            EnsureSchema(con);
+            return con;
+        }
+        catch
+        {
+            con.Dispose(); // 開けないファイルをつかんだままにしない
+            throw;
+        }
     }
 
     // v3 (I14): Charu3 のビットフラグ・数値をやめ、DuckDB の CLI などで見ても分かる列にする
@@ -60,15 +68,52 @@ public sealed class DuckDbDataStore
         );
         """;
 
+    /// <summary>
+    /// テーブルを用意し、古い版なら移行する。新しい版の Charu4 のデータや Charu4 のものでない DuckDB のファイルは、
+    /// 何も書き込まずに例外にする。
+    /// </summary>
     private static void EnsureSchema(DuckDBConnection con)
     {
+        int? version = ReadSchemaVersion(con);
+        if (version > SchemaVersion)
+        {
+            throw new NotSupportedException(
+                $"新しい版の Charu4 のデータです (schema_version = {version}、この Charu4 は {SchemaVersion} まで)。新しい Charu4 で開いてください。");
+        }
+        if (!HasColumn(con, "items", "parent_id") && HasOtherTables(con))
+        {
+            throw new NotSupportedException("Charu4 のデータではありません。");
+        }
         Exec(con, "CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);");
         if (HasColumn(con, "items", "kind"))
         {
             MigrateFromV2(con);
         }
         Exec(con, string.Format(System.Globalization.CultureInfo.InvariantCulture, CreateItems, "items"));
-        Exec(con, $"INSERT OR REPLACE INTO meta VALUES ('schema_version', '{SchemaVersion}');");
+        if (version != SchemaVersion)
+        {
+            Exec(con, $"INSERT OR REPLACE INTO meta VALUES ('schema_version', '{SchemaVersion}');");
+        }
+    }
+
+    /// <summary>ファイルの schema_version。無ければ (新しいファイル・v1 など) null。</summary>
+    private static int? ReadSchemaVersion(DuckDBConnection con)
+    {
+        if (!HasColumn(con, "meta", "key") || !HasColumn(con, "meta", "value"))
+        {
+            return null;
+        }
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT CAST(value AS VARCHAR) FROM meta WHERE CAST(key AS VARCHAR) = 'schema_version'";
+        return int.TryParse(cmd.ExecuteScalar() as string, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : null;
+    }
+
+    /// <summary>meta 以外のテーブルがあるか。</summary>
+    private static bool HasOtherTables(DuckDBConnection con)
+    {
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT count(*) FROM duckdb_tables() WHERE NOT internal AND table_name <> 'meta'";
+        return Convert.ToInt64(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) > 0;
     }
 
     private static bool HasColumn(DuckDBConnection con, string table, string column)
