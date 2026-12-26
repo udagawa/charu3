@@ -52,6 +52,62 @@ public class ClipboardTests
         Assert.Equal(payload, ReadRaw(custom)?.Take(payload.Length).ToArray());
     }
 
+    /// <summary>
+    /// 「監視アプリに渡さない」印を中身なし (NULL) で置くアプリがある (PowerToys の Advanced Paste など)。
+    /// 印は中身を読めないが、戻したときに落とすと、パスワードなどが Windows のクリップボード履歴に残る (B15)。
+    /// </summary>
+    [DesktopTheory]
+    [InlineData("ExcludeClipboardContentFromMonitorProcessing", true)]
+    [InlineData("ExcludeClipboardContentFromMonitorProcessing", false)]
+    [InlineData("Clipboard Viewer Ignore", true)]
+    public void Snapshot_KeepsExcludeMark_WithoutData(string mark, bool withOwner)
+    {
+        uint format = Native.RegisterClipboardFormatW(mark);
+        SetTextWithEmptyMark("secret", format, withOwner ? _guard.Owner : 0);
+        Assert.True(_clip.TryGetText(out _, out bool sensitive));
+        Assert.True(sensitive, "置いた時点で印がありません");
+
+        var snap = _clip.Snapshot();
+        Assert.True(_clip.SetText("上書き"));
+        Assert.True(_clip.TryGetText(out _, out sensitive));
+        Assert.False(sensitive);
+        Assert.True(_clip.Restore(snap));
+
+        Assert.True(_clip.TryGetText(out var got, out sensitive));
+        Assert.Equal("secret", got);
+        Assert.True(sensitive, "戻したときに印が落ちました");
+    }
+
+    [DesktopFact]
+    public void Snapshot_TextOnly_KeepsExcludeMark()
+    {
+        // 上限を超えてテキストだけ退避したときも、印を落とさない (B15)
+        SetRaw(("CF_UNICODETEXT", Native.CF_UNICODETEXT, Utf16("secret")),
+            ("custom", Native.RegisterClipboardFormatW("Charu4.Test.Custom"), new byte[1000]),
+            ("Exclude", Native.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), new byte[] { 0 }));
+        var snap = _clip.Snapshot(maxBytes: 100);
+        Assert.Equal("secret", snap.TextOnly);
+        Assert.True(_clip.SetText("上書き"));
+        Assert.True(_clip.Restore(snap));
+
+        Assert.True(_clip.TryGetText(out var got, out bool sensitive));
+        Assert.Equal("secret", got);
+        Assert.True(sensitive, "戻したときに印が落ちました");
+    }
+
+    [DesktopFact]
+    public void Snapshot_DoesNotAddExcludeMark()
+    {
+        // 印の無い普通の内容には付けない
+        Assert.True(_clip.SetText("普通のテキスト"));
+        var snap = _clip.Snapshot();
+        Assert.True(_clip.SetText("上書き"));
+        Assert.True(_clip.Restore(snap));
+        Assert.True(_clip.TryGetText(out var got, out bool sensitive));
+        Assert.Equal("普通のテキスト", got);
+        Assert.False(sensitive);
+    }
+
     [DesktopFact]
     public void Snapshot_OwnerNotResponding_FailsAndKeepsClipboard()
     {
@@ -237,6 +293,27 @@ public class ClipboardTests
                 Native.GlobalUnlock(h);
                 Assert.True(Native.SetClipboardData(format, h) != 0, $"SetClipboardData 失敗: {name}");
             }
+        }
+        finally
+        {
+            Native.CloseClipboard();
+        }
+    }
+
+    /// <summary>テキストと、中身なし (NULL) の印を置く。owner が 0 なら所有者なしで開く (Advanced Paste と同じ)。</summary>
+    private void SetTextWithEmptyMark(string text, uint mark, nint owner)
+    {
+        Assert.True(TestEdit.WaitUntil(() => Native.OpenClipboard(owner)), "クリップボードを開けません");
+        try
+        {
+            Native.EmptyClipboard();
+            var data = Utf16(text);
+            var h = Native.GlobalAlloc(Native.GMEM_MOVEABLE, (nuint)data.Length);
+            var p = Native.GlobalLock(h);
+            Marshal.Copy(data, 0, p, data.Length);
+            Native.GlobalUnlock(h);
+            Assert.True(Native.SetClipboardData(Native.CF_UNICODETEXT, h) != 0, "SetClipboardData 失敗");
+            Native.SetClipboardData(mark, 0); // 中身なしのときは成功しても 0 が返る
         }
         finally
         {

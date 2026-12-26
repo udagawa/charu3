@@ -76,6 +76,18 @@ public sealed class DesktopFactAttribute : FactAttribute
     }
 }
 
+/// <summary><see cref="DesktopFactAttribute"/> の Theory 版。</summary>
+public sealed class DesktopTheoryAttribute : TheoryAttribute
+{
+    public DesktopTheoryAttribute()
+    {
+        if (!Env.UiTests && !Env.DesktopAvailable.Value)
+        {
+            Skip = "デスクトップ (クリップボード) が使えません。PC のロック中など";
+        }
+    }
+}
+
 /// <summary>キー送信・フォーカスを使うテスト。CHARU4_UI_TESTS=1 のときだけ実行 (手元のデスクトップを勝手に操作しないため)。</summary>
 public sealed class UiFactAttribute : FactAttribute
 {
