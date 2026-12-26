@@ -143,6 +143,15 @@ internal sealed class ClipboardService : IDisposable
         return false;
     }
 
+    /// <summary>「履歴・監視アプリに渡さない」印を付ける。クリップボードを開いて、内容を置いた後に呼ぶこと。</summary>
+    private static void MarkSensitive()
+    {
+        if (!IsSensitive() && !SetGlobal(FmtExcludeMonitor, [0]))
+        {
+            Log.Info("Clipboard: 履歴に残さない印を付けられない");
+        }
+    }
+
     /// <summary>テキストを取得。取得できなければ false (テキスト以外の形式なら空文字で true)。</summary>
     public bool TryGetText(out string text)
     {
@@ -197,8 +206,8 @@ internal sealed class ClipboardService : IDisposable
         return s;
     }
 
-    /// <summary>テキストを設定 (空文字ならクリップボードを空にする)。</summary>
-    public bool SetText(string text)
+    /// <summary>テキストを設定 (空文字ならクリップボードを空にする)。sensitive なら、履歴に残さない印も付ける。</summary>
+    public bool SetText(string text, bool sensitive = false)
     {
         if (!Open(_owner))
         {
@@ -227,6 +236,10 @@ internal sealed class ClipboardService : IDisposable
                 Native.GlobalFree(h);
                 return false;
             }
+            if (sensitive)
+            {
+                MarkSensitive();
+            }
             return true;
         }
         finally
@@ -250,7 +263,7 @@ internal sealed class ClipboardService : IDisposable
         try
         {
             // 開いている間は他のプロセスが書き換えられないので、番号と内容が一致する
-            var snap = new ClipboardSnapshot { Sequence = Native.GetClipboardSequenceNumber() };
+            var snap = new ClipboardSnapshot { Sequence = Native.GetClipboardSequenceNumber(), Sensitive = IsSensitive() };
             if (snap.Capture(maxBytes))
             {
                 return snap;
@@ -261,7 +274,7 @@ internal sealed class ClipboardService : IDisposable
             Native.CloseClipboard();
         }
         seq = Native.GetClipboardSequenceNumber();
-        return TryGetText(out var text) ? ClipboardSnapshot.FromText(text, seq) : ClipboardSnapshot.Failure(seq, _writes);
+        return TryGetText(out var text, out bool sensitive) ? ClipboardSnapshot.FromText(text, seq, sensitive) : ClipboardSnapshot.Failure(seq, _writes);
     }
 
     /// <summary>
@@ -281,7 +294,7 @@ internal sealed class ClipboardService : IDisposable
         }
         if (snap.TextOnly is { } text)
         {
-            return SetText(text);
+            return SetText(text, snap.Sensitive);
         }
         if (!Open(_owner))
         {
@@ -289,7 +302,12 @@ internal sealed class ClipboardService : IDisposable
         }
         try
         {
-            return snap.Restore();
+            bool ok = snap.Restore();
+            if (ok && snap.Sensitive)
+            {
+                MarkSensitive();
+            }
+            return ok;
         }
         finally
         {

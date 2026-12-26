@@ -47,7 +47,7 @@ Paths are relative to `charu4/src/`.
 | `Macro=no` | `AppController.PlayDataAsync` → `MacroEngine.Expand(macroName)` | |
 | Per-application key settings | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | Matched by the foreground window title. In stock mode, followed by timer 606 |
 | Send method (key/message) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` / `PostMessage(WM_PASTE etc.)` |
-| Restore the clipboard | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | Saves and restores all formats (HGLOBAL and EMF). GDI handle formats and synthesized CF_TEXT are skipped. Text only beyond 64 MB in total |
+| Restore the clipboard | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | Saves and restores all formats (HGLOBAL and EMF). GDI handle formats and synthesized CF_TEXT are skipped. Text only beyond 64 MB in total. The "keep out of history" mark is put back even when it has no data (NULL) and cannot be saved (`MarkSensitive`) |
 | Image history | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | Only when there is no text: reads PNG / CF_DIBV5 / CF_DIB and stores PNG. Pastes as CF_DIB + PNG |
 | Auto-save | `AppController.ScheduleSave` (timer 608), `SaveData` | Saves to DuckDB in one batch 3 seconds after a change |
 | Switch data, backup, import/export | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` only. Other files point to `DataImporter.MigrateToolName` |
