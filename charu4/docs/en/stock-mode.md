@@ -31,6 +31,8 @@ The rest of the behavior is fixed:
 ## About the paste key
 
 While stock mode is on, Charu4 intercepts the paste key (`Ctrl+V` by default).
+It cannot tell a paste key sent by another app from one you press. With apps that paste by sending `Ctrl+V`, such as PowerToys Advanced Paste,
+the collected text is pasted instead of that app's content. Turn stock mode off before using them.
 If an app uses a different paste key, register per-app keys in [Key settings](settings.md#key-settings).
 Stock mode paste always sends the paste key regardless of the send method setting, and uses only the first matching per-app setting.
 The foreground window is checked at a fixed interval (400ms by default), and key settings switch automatically.

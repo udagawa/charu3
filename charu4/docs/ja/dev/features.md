@@ -47,7 +47,7 @@
 | `Macro=no` | `AppController.PlayDataAsync` → `MacroEngine.Expand(macroName)` | |
 | アプリごとのキー設定 | `KeySettings.Resolve/ResolveAll`, `AppController.UpdateKeySet` | 前面ウィンドウのタイトルで一致判定。ストックモード中はタイマー 606 で追従 |
 | 送信方法 (キー/メッセージ) | `AppController.PasteText/GetSelection`, `InputSender` | `SendInput` / `PostMessage(WM_PASTE 等)` |
-| クリップボードを元に戻す | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | 全形式 (HGLOBAL と EMF) を退避して戻す。GDI ハンドル形式と自動生成の CF_TEXT は除外。合計 64 MB 超はテキストのみ |
+| クリップボードを元に戻す | `ClipboardService.Snapshot/Restore`, `Interop/ClipboardSnapshot`, `AppController.PlayDataAsync` (`ToClipboard=false`) | 全形式 (HGLOBAL と EMF) を退避して戻す。GDI ハンドル形式と自動生成の CF_TEXT は除外。合計 64 MB 超はテキストのみ。履歴に残さない印は、中身なし (NULL) で退避できないものも付け直す (`MarkSensitive`) |
 | 画像の履歴 | `AppController.RecordImageAsync/ExecImage`, `Interop/ImageCodec`, `ClipboardService.TryGetImage/SetImage`, `DataTree.AddImageToHistoryFolders` | テキストが無いときだけ PNG / CF_DIBV5 / CF_DIB を読み PNG で保存。貼り付けは CF_DIB + PNG |
 | 自動保存 | `AppController.ScheduleSave` (タイマー 608), `SaveData` | 変更の 3 秒後にまとめて DuckDB へ保存 |
 | データ切り替え・バックアップ・インポート/エクスポート | `AppController.SwitchDataFile/ExportAll/ExportItem/ImportFile`, `DataImporter`, `DataTree.Import` | `.duckdb` のみ。それ以外は `DataImporter.MigrateToolName` を案内 |

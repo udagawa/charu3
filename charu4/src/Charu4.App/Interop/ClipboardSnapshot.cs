@@ -20,6 +20,11 @@ internal sealed class ClipboardSnapshot
     /// <summary>上限超過などで全形式を退避できなかったときのテキスト (null なら全形式を退避済み)。</summary>
     public string? TextOnly { get; private set; }
 
+    /// <summary>
+    /// 履歴に残すべきでない内容だった。印は中身なし (NULL) で置かれることがあり、形式としては退避できないので、別に覚えておいて付け直す。
+    /// </summary>
+    public bool Sensitive { get; init; }
+
     /// <summary>何も退避できなかった (所有者が応答しない、他のプロセスが開いたままなど)。元の内容が分からないので、復元しない。</summary>
     public bool Failed { get; private init; }
 
@@ -30,9 +35,9 @@ internal sealed class ClipboardSnapshot
     internal int Writes { get; init; }
 
     /// <summary>テキストだけの退避データ。</summary>
-    public static ClipboardSnapshot FromText(string text, uint sequence)
+    public static ClipboardSnapshot FromText(string text, uint sequence, bool sensitive)
     {
-        return new ClipboardSnapshot { TextOnly = text, Sequence = sequence };
+        return new ClipboardSnapshot { TextOnly = text, Sequence = sequence, Sensitive = sensitive };
     }
 
     /// <summary>退避できなかったことを表す。</summary>
