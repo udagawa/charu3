@@ -87,16 +87,25 @@ internal sealed class SettingsWindow : Window
     {
         if (!_built.TryGetValue(name, out var el))
         {
-            el = new ScrollViewer
+            el = _pages[name]();
+            if (el is not TabControl) // タブのページは、タブごとにスクロールする
             {
-                Content = _pages[name](),
-                Padding = new Thickness(20, 8, 20, 20),
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            };
+                el = Scroll(el);
+            }
             _built[name] = el;
         }
         _page.Content = el;
+    }
+
+    private static ScrollViewer Scroll(UIElement content)
+    {
+        return new ScrollViewer
+        {
+            Content = content,
+            Padding = new Thickness(20, 8, 20, 20),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
     }
 
     private void Commit()
@@ -440,121 +449,65 @@ internal sealed class SettingsWindow : Window
     }
 
     private static readonly string[] MethodItems = { "キー送信 (標準)", "メッセージ送信" };
-    private static readonly string[] MatchItems = { "前方一致", "後方一致", "含む", "完全一致" };
 
     private UIElement BuildKeys()
     {
         var k = _s.Keys;
-        var p = Panel();
-        AddTo(p, Section("標準のコピー・貼り付けキー"));
-        AddTo(p, KeyEditor(k.Default));
-        AddTo(p, Number("履歴に記録する最大サイズ", () => k.HistoryLimit, x => k.HistoryLimit = x, -1, 1000000, "KB, -1 で無制限"));
 
-        AddTo(p, Section("アプリごとのキー設定"));
-        AddTo(p, Note("ウィンドウタイトルが一致したアプリでは、こちらのキー設定で貼り付けます。"));
-        var list = new ListBox { Height = 160, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
+        var standard = Panel();
+        AddTo(standard, Note("コピーと貼り付けで送るキーです。「アプリごとの設定」に一致するアプリでは、そちらを使います。"));
+        AddTo(standard, KeyEditor(k.Default, out _));
+        AddTo(standard, Number("履歴に記録する最大サイズ", () => k.HistoryLimit, x => k.HistoryLimit = x, -1, 1000000, "KB, -1 で無制限"));
+
+        var app = Panel();
+        AddTo(app, Note("ウィンドウタイトルが一致したアプリでは、こちらのキー設定で貼り付けます。追加・削除・変更は、OK を押すとまとめて保存されます。"));
         var items = k.AppKeys.Select(a => a.Clone()).ToList();
-        _apply.Add(() => k.AppKeys = items);
-        void Reload(int select)
+        var apps = new AppKeyList(items, BuildAppKeyEditor);
+        _apply.Add(() =>
         {
-            list.Items.Clear();
-            foreach (var a in items)
-            {
-                list.Items.Add($"{a.Title}  ({MatchItems[Math.Clamp((int)a.Match, 0, 3)]})  貼り付け {new HotKeySpec(a.Key.PasteMod, (int)a.Key.PasteVk)}");
-            }
-            list.SelectedIndex = Math.Min(select, items.Count - 1);
-        }
-        Reload(0);
+            apps.ApplyPending();
+            k.AppKeys = items;
+        });
+        AddTo(app, apps.View);
 
-        var editorHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var applyEditor = new List<Action>();
-        void Edit(int i)
+        var tabs = new TabControl();
+        tabs.Items.Add(new TabItem { Header = "標準の設定", Content = Scroll(standard) });
+        tabs.Items.Add(new TabItem { Header = "アプリごとの設定", Content = Scroll(app) });
+        tabs.SelectedIndex = 0;
+        return tabs;
+    }
+
+    /// <summary>アプリごとのキー設定 1 件の編集欄。</summary>
+    private AppKeyEditor BuildAppKeyEditor(AppKeySetting a)
+    {
+        var title = new TextBox { Text = a.Title, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
+        var match = new ComboBox { MinWidth = 140 };
+        foreach (var m in AppKeyList.MatchItems)
         {
-            applyEditor.Clear();
-            if (i < 0 || i >= items.Count)
-            {
-                editorHost.Content = null;
-                return;
-            }
-            var a = items[i];
-            var title = new TextBox { Text = a.Title, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-            var match = new ComboBox { MinWidth = 140 };
-            foreach (var m in MatchItems)
-            {
-                match.Items.Add(m);
-            }
-            match.SelectedIndex = Math.Clamp((int)a.Match, 0, 3);
-            var limit = NumberBox(a.HistoryLimit, -1, 1000000, 200);
-            var before = _apply.Count;
-            var keyEditor = KeyEditor(a.Key);
-            // KeyEditor が _apply に登録した処理はこの編集欄専用に移す
-            var added = _apply.Skip(before).ToList();
-            _apply.RemoveRange(before, _apply.Count - before);
-            applyEditor.Add(() =>
-            {
-                a.Title = title.Text;
-                a.Match = (TitleMatch)Math.Max(match.SelectedIndex, 0);
-                a.HistoryLimit = TryNumber(limit, -1, 1000000, out var lv) ? lv : -1;
-                foreach (var x in added)
-                {
-                    x();
-                }
-            });
-            var save = new Button { Content = "この内容で更新", HorizontalAlignment = HorizontalAlignment.Left };
-            save.Click += (_, _) =>
-            {
-                foreach (var x in applyEditor)
-                {
-                    x();
-                }
-                Reload(i);
-            };
-            var panel = new StackPanel();
-            AddTo(panel, Row(Labeled("ウィンドウタイトル", title), Labeled("一致方法", match)));
-            AddTo(panel, keyEditor);
-            AddTo(panel, Labeled("履歴に記録する最大サイズ (KB, -1 で無制限)", limit));
-            AddTo(panel, save);
-            editorHost.Content = new Border
-            {
-                Child = panel,
-                Padding = new Thickness(12),
-                BorderThickness = new Thickness(1),
-                BorderBrush = Brushes.Gray,
-                CornerRadius = new CornerRadius(4),
-            };
+            match.Items.Add(m);
         }
-        list.SelectionChanged += (_, _) => Edit(list.SelectedIndex);
-        Edit(list.SelectedIndex);
-        // OK 時に編集中の内容も反映
-        _apply.Insert(0, () =>
+        match.SelectedIndex = Math.Clamp((int)a.Match, 0, 3);
+        var limit = NumberBox(a.HistoryLimit, -1, 1000000, 200);
+        var before = _apply.Count;
+        var keyEditor = KeyEditor(a.Key, out var paste);
+        // KeyEditor が _apply に登録した処理はこの編集欄専用に移す
+        var added = _apply.Skip(before).ToList();
+        _apply.RemoveRange(before, _apply.Count - before);
+
+        var panel = new StackPanel();
+        AddTo(panel, Row(Labeled("ウィンドウタイトル", title), Labeled("一致方法", match)));
+        AddTo(panel, keyEditor);
+        AddTo(panel, Labeled("履歴に記録する最大サイズ (KB, -1 で無制限)", limit));
+        return new AppKeyEditor(panel, () =>
         {
-            foreach (var x in applyEditor)
+            a.Title = title.Text;
+            a.Match = (TitleMatch)Math.Max(match.SelectedIndex, 0);
+            a.HistoryLimit = TryNumber(limit, -1, 1000000, out var lv) ? lv : -1;
+            foreach (var x in added)
             {
                 x();
             }
-        });
-
-        var add = new Button { Content = "追加", MinWidth = 70 };
-        add.Click += (_, _) =>
-        {
-            items.Add(new AppKeySetting { Title = "新しいアプリ", Match = TitleMatch.Include });
-            Reload(items.Count - 1);
-        };
-        var del = new Button { Content = "削除", MinWidth = 70 };
-        del.Click += (_, _) =>
-        {
-            int i = list.SelectedIndex;
-            if (i >= 0)
-            {
-                applyEditor.Clear();
-                items.RemoveAt(i);
-                Reload(Math.Max(i - 1, 0));
-            }
-        };
-        AddTo(p, list);
-        AddTo(p, Row(add, del));
-        AddTo(p, editorHost);
-        return p;
+        }, () => AppKeyList.LabelOf(title.Text, match.SelectedIndex, paste.Text));
     }
 
     private UIElement BuildTranslate()
@@ -694,13 +647,16 @@ internal sealed class SettingsWindow : Window
         return p;
     }
 
-    private StackPanel KeyEditor(CopyPasteKey key)
+    /// <param name="paste">貼り付けキーの入力欄。</param>
+    private StackPanel KeyEditor(CopyPasteKey key, out TextBox paste)
     {
         var p = new StackPanel();
+        var pasteKey = HotKey("貼り付けキー", () => (key.PasteMod, key.PasteVk), (m, v) => { key.PasteMod = m; key.PasteVk = v; });
+        paste = BoxOf(pasteKey);
         AddTo(p, Combo("送信方法", MethodItems, () => key.Method == KeySendMethod.Message ? 1 : 0, v => key.Method = v == 1 ? KeySendMethod.Message : KeySendMethod.Event));
         AddTo(p, Row(
             HotKey("コピーキー", () => (key.CopyMod, key.CopyVk), (m, v) => { key.CopyMod = m; key.CopyVk = v; }),
-            HotKey("貼り付けキー", () => (key.PasteMod, key.PasteVk), (m, v) => { key.PasteMod = m; key.PasteVk = v; })));
+            pasteKey));
         AddTo(p, Row(
             Number("コピー待ち", () => key.CopyWait, v => key.CopyWait = v, 0, 10000, "ms"),
             Number("貼り付け待ち", () => key.PasteWait, v => key.PasteWait = v, 0, 10000, "ms")));
