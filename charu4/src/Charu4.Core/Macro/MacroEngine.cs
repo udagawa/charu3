@@ -281,6 +281,17 @@ public sealed class MacroEngine
         return SplitMarked(text).Select(g => new PasteSegment(Unmark(g.Text), g.KeyMacro is null ? null : Unmark(g.KeyMacro))).ToList();
     }
 
+    /// <summary>
+    /// 展開した結果に、貼り付ける文字か送るキー (キーマクロ・BeforKey・AfterKey) があるか。
+    /// $SHELL や $RELATE だけの項目は false。
+    /// </summary>
+    public static bool HasOutput(string text, DataItem? item)
+    {
+        return SplitKeyMacros(text).Count > 0
+            || DataTree.GetInheritedOption(item, DataOptions.BeforeKey) is { Length: > 0 }
+            || DataTree.GetInheritedOption(item, DataOptions.AfterKey) is { Length: > 0 };
+    }
+
     /// <summary>マクロとして解釈されないよう印を挟む。</summary>
     public static string Protect(string s)
     {

@@ -1331,7 +1331,9 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
                 return false;
             }
         }
-        if (isPaste && _focus.ActiveWindow != 0 && Native.GetForegroundWindow() != _focus.ActiveWindow)
+        // $SHELL や $RELATE だけの項目は、起動したアプリが前面に来るのが普通。貼り付けるものがないので、前面が変わっていても中止しない
+        bool hasOutput = dib is not null || MacroEngine.HasOutput(text, item);
+        if (isPaste && hasOutput && _focus.ActiveWindow != 0 && Native.GetForegroundWindow() != _focus.ActiveWindow)
         {
             if (_ownUiShown || IsOwnWindow(Native.GetForegroundWindow()))
             {
@@ -1655,8 +1657,13 @@ internal sealed class AppController : IMacroHost, IScriptActions, IPluginHost, I
         try
         {
             var (file, args) = SplitCommandLine(commandLine);
+            var before = Native.GetForegroundWindow();
             using var p = Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = true, WorkingDirectory = ExeDir });
-            p?.WaitForInputIdle(10000);
+            if (p is not null)
+            {
+                // 切り替わる途中は前面のウィンドウがない (0) ことがある
+                LaunchWait.Wait(p.WaitForInputIdle, () => Native.GetForegroundWindow() is var now && now != 0 && now != before, 10000);
+            }
         }
         catch (Exception ex)
         {
