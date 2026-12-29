@@ -203,6 +203,31 @@ public sealed class AppSession : IDisposable
             .FirstOrDefault(w => w.Title == "Charu4" && IsWindowVisible(w.Properties.NativeWindowHandle.Value));
     }
 
+    /// <summary>
+    /// ポップアップが開いたままか。違えば、閉じたのか UI Automation で見つからないだけかを分けられるよう、
+    /// 前面のウィンドウとログを付けて失敗させる。
+    /// </summary>
+    public void AssertPopupOpen(Window popup)
+    {
+        if (FindPopup() is not null)
+        {
+            return;
+        }
+        var fg = GetForegroundWindow();
+        bool visible = IsWindowVisible(popup.Properties.NativeWindowHandle.Value);
+        Assert.Fail($"ポップアップが見つかりません (ウィンドウの表示: {visible}、前面: {WindowName(fg)})\n{ReadLog()}");
+    }
+
+    /// <summary>ウィンドウのタイトルとクラス名。</summary>
+    private static string WindowName(nint hwnd)
+    {
+        var title = new StringBuilder(256);
+        var cls = new StringBuilder(256);
+        GetWindowTextW(hwnd, title, title.Capacity);
+        GetClassNameW(hwnd, cls, cls.Capacity);
+        return $"「{title}」 {cls}";
+    }
+
     /// <summary>キーを 1 つ押して、処理されるまで待つ。</summary>
     public static void Press(VirtualKeyShort key)
     {
@@ -483,4 +508,13 @@ public sealed class AppSession : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextW(nint hwnd, StringBuilder text, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassNameW(nint hwnd, StringBuilder name, int max);
 }

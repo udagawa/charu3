@@ -258,7 +258,7 @@ public class EditTests
         Assert.Empty(p.RootTitles());
         AppSession.Press(VirtualKeyShort.ENTER);
         Thread.Sleep(300);
-        Assert.NotNull(s.FindPopup());
+        s.AssertPopupOpen(p.Window);
         s.AssertNoErrorInLog();
     }
 }
