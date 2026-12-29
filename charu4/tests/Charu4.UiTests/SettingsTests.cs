@@ -167,6 +167,8 @@ public class SettingsTests
             s.WaitLog("RegisterHotKey 失敗"); // HK-05
 
             var dlg = OpenSettings(s, "キー設定");
+            dlg.FindFirstDescendant(cf => cf.ByControlType(ControlType.TabItem).And(cf.ByName("アプリごとの設定")))!.AsTabItem().Select();
+            Thread.Sleep(300);
             var list = dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).Select(e => e.Name).ToArray();
             Assert.Contains(list, n => n.StartsWith("UiTestApp  (含む)", StringComparison.Ordinal));
             AppSession.ClickButton(dlg, "キャンセル");

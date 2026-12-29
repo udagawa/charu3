@@ -56,6 +56,7 @@ For apps with different keys (terminals, editors with custom key bindings, etc.)
 
 For apps matched by window title, these settings are used instead of the standard ones.
 
+- Edit these on the **アプリごとの設定** ("Per-application settings") tab. Edits are kept when you move to another entry or tab. **OK** saves them all, and **キャンセル** (Cancel) discards them all
 - **Match method**: starts with / ends with / contains / exact match
 - If multiple settings match, pasting from the popup uses all of them. Stock mode paste uses only the first match
 - **履歴に記録する最大サイズ (KB, -1 で無制限)** ("Max size to record in history (KB, -1 for unlimited)") can also be set per app. When the app matches, its value is used instead of the global one (default -1 = unlimited)
