@@ -182,3 +182,10 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] B15 履歴に残さない印 (`ExcludeClipboardContentFromMonitorProcessing` など) が中身なし (NULL) で置かれていると、クリップボードを元に戻すときに印だけ落ち、パスワードなどが Windows のクリップボード履歴に残るおそれ (PowerToys の Advanced Paste は NULL で置く)。64 MB を超えてテキストだけ退避したときも同じ → 印の有無を覚えておき、戻すときに付け直すように修正
 - [x] B16 ストックモード中は、他のアプリが送った `Ctrl+V` も横取りする (Advanced Paste で貼り付けると、変換結果ではなく一番古いストックが貼り付く) → 仕様としてマニュアルに記載。`RegisterHotKey` では人が押したキーと区別できず、区別するには全キー入力を監視するフックが要る (R12 で削った)。キー割り当てソフトなどが送る `Ctrl+V` でストックを貼り付けられなくなる副作用もある
 
+## Word での確認 (Word のある環境が用意できたら行う)
+
+手元に Word がないため未確認。手順と期待する結果は MANUAL-TEST.md の各ケースを参照し、結果もそちらに記録する。
+
+- [ ] W1 Word でのコピー (HIS-20 の 2): 表・画像を含む範囲をコピーしても固まらず、履歴に入る。R9 で `WordBug` を廃止したので、問題が出ないかを見る
+- [ ] W2 Word への画像の貼り付け (HIS-11 の 2): 履歴の画像を Word に貼り付けられる
+- [ ] W3 ほかのケースのうち Word を使う部分: POS-01 (表示位置)、HIS-13 の 1 (テキスト+画像のコピー)、PST-02 の 2 (書式付きのクリップボードの復元)、PST-04 (項目の貼り付け)、MAC-04 (`$SEL`)、AP-02 の 2 (Advanced Paste でのプレーンテキストの貼り付け)
