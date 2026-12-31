@@ -126,6 +126,50 @@ public sealed class TranslateTests : IDisposable
         s.AssertNoErrorInLog();
     }
 
+    /// <summary>TR-10: F11 とボタンで最大化・元に戻す。開き直しても最大化のまま。ツリーの大きさは変わらない。</summary>
+    [UiFact]
+    public void Maximize_Toggle_KeepsStateAndTreeSize()
+    {
+        using var s = new AppSession(Seed(), FakeClaude());
+        using var target = new TargetWindow();
+        target.Activate();
+        var popup = s.OpenPopup();
+        var tree = popup.BoundingRectangle.Size;
+        PressLanguage(VirtualKeyShort.KEY_J);
+        WaitTextOf(popup, "TranslateResult", "日本語 1", s);
+        var normal = popup.BoundingRectangle;
+
+        AppSession.Press(VirtualKeyShort.F11);
+        WaitBounds(popup, r => r.Width > normal.Width && r.Height > normal.Height);
+        var max = popup.BoundingRectangle;
+        FlaUI.Core.Capturing.Capture.Element(popup).ToFile(Path.Combine(Path.GetTempPath(), "charu4-translate-max.png"));
+        popup.FindFirstDescendant(cf => cf.ByAutomationId("TranslateMaximize"))!.AsButton().Invoke();
+        WaitBounds(popup, r => r == normal);
+
+        // 最大化のまま Esc で戻ると、ツリーは元の大きさ
+        AppSession.Press(VirtualKeyShort.F11);
+        WaitBounds(popup, r => r == max);
+        AppSession.Press(VirtualKeyShort.ESCAPE);
+        WaitBounds(popup, r => r.Size == tree);
+
+        // 次も最大化で開き、そのまま貼り付けられる
+        PressLanguage(VirtualKeyShort.KEY_J);
+        WaitBounds(popup, r => r == max);
+        WaitTextOf(popup, "TranslateResult", "日本語 1", s);
+        AppSession.Press(VirtualKeyShort.ENTER);
+        s.AssertText(target, "日本語 1");
+        popup = s.OpenPopup();
+        Assert.InRange(popup.BoundingRectangle.Width, tree.Width - 1, tree.Width + 1);
+        AppSession.Press(VirtualKeyShort.ESCAPE);
+        s.AssertNoErrorInLog();
+    }
+
+    private static void WaitBounds(Window w, Func<System.Drawing.Rectangle, bool> ok)
+    {
+        Assert.True(Retry.WhileFalse(() => ok(w.BoundingRectangle), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50)).Result,
+            $"大きさが期待どおりになりません: {w.BoundingRectangle}");
+    }
+
     /// <summary>TR-01: ポップアップキーの修飾キーを離さずに、続けて言語のキーを押す (Alt+X → Alt を押したまま J と同じ)。</summary>
     [UiFact]
     public void HoldModifiers_ThenLanguageKey()

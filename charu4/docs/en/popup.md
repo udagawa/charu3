@@ -82,6 +82,7 @@ It is off by default. Turn on **Use translation** under Translation in [Settings
 | `Ctrl+Enter` | Paste the original |
 | `Shift+Enter` | Copy the translation to the clipboard without pasting |
 | `F5` | Translate the selected row again |
+| `F11` / top-right button | Maximize / restore (remembered until Charu4 exits) |
 | `Esc` | Cancel and return to the tree |
 
 After pasting from this list the clipboard is always restored, regardless of settings (except `Shift+Enter`). Macros in a translation are not run.

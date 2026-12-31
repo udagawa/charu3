@@ -56,6 +56,7 @@ public sealed partial class PopupWindow : Window
         Deactivated += PopupWindow_Deactivated;
         SizeChanged += PopupWindow_SizeChanged;
         TranslatePanel.BackRequested += TranslateBack;
+        TranslatePanel.MaximizeRequested += ToggleTranslateMaximized;
         TranslatePanel.Decided += (text, copyOnly) => ClosePopup(true, text: text, textCopyOnly: copyOnly);
 
         ApplyVisual();
@@ -927,6 +928,12 @@ public sealed partial class PopupWindow : Window
     private bool _translating;
     private RECT _treeBounds;
 
+    /// <summary>翻訳の一覧を最大化しているか。終了するまで覚えておき、次に開くときも同じにする。</summary>
+    private bool _translateMaximized;
+
+    /// <summary>最大化を解除したときの位置・大きさ。</summary>
+    private RECT _translateBounds;
+
     internal static ModifierKeys ToModifierKeys(HotKeyModifiers m)
     {
         return (m.HasFlag(HotKeyModifiers.Alt) ? ModifierKeys.Alt : 0) | (m.HasFlag(HotKeyModifiers.Control) ? ModifierKeys.Control : 0)
@@ -963,12 +970,44 @@ public sealed partial class PopupWindow : Window
         int w = Math.Max(_treeBounds.Right - _treeBounds.Left, (int)(TranslateWidth * scale));
         int h = Math.Max(_treeBounds.Bottom - _treeBounds.Top, (int)(TranslateHeight * scale));
         var (x, y) = ScreenHelper.Revise(_treeBounds.Left, _treeBounds.Top, w, h);
-        SetBounds(x, y, w, h);
+        _translateBounds = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
+        ApplyTranslateBounds();
 
         var session = _app.GetTranslation(out var message);
         TranslatePanel.Begin(session, message, t, mod, lang, _visual);
         _ = session?.StartAsync();
         return true;
+    }
+
+    /// <summary>翻訳の一覧の最大化と元の大きさを切り替える。</summary>
+    private void ToggleTranslateMaximized()
+    {
+        if (!_translating)
+        {
+            return;
+        }
+        if (!_translateMaximized)
+        {
+            GetWindowRect(Hwnd, out _translateBounds); // 枠のドラッグで変えた大きさに戻せるようにする
+        }
+        _translateMaximized = !_translateMaximized;
+        ApplyTranslateBounds();
+    }
+
+    /// <summary>WindowState.Maximized はタイトルバーのないウィンドウではタスクバーまで覆うので、作業領域の大きさにする。</summary>
+    private void ApplyTranslateBounds()
+    {
+        var b = _translateBounds;
+        if (_translateMaximized)
+        {
+            var area = ScreenHelper.WorkAreaAt(b.Left, b.Top);
+            SetBounds(area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top);
+        }
+        else
+        {
+            SetBounds(b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top);
+        }
+        TranslatePanel.ShowMaximized(_translateMaximized);
     }
 
     /// <summary>Esc: 翻訳中なら中止し、ツリー (絞り込み中ならその結果) に戻る。</summary>

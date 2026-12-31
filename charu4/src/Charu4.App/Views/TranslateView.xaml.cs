@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -67,6 +68,9 @@ public sealed class TranslateRowViewModel : INotifyPropertyChanged
 /// <summary>ポップアップの中に出す翻訳の一覧。原文と訳を並べ、選んだ行を貼り付ける。</summary>
 public sealed partial class TranslateView : UserControl
 {
+    /// <summary>最大化中の一覧の高さの上限。行がこれより多ければスクロールする。</summary>
+    private const double MaximizedListHeight = 300;
+
     private TranslationSession? _session;
     private TranslateSettings _settings = new();
     private HotKeyModifiers _modifiers;
@@ -80,6 +84,9 @@ public sealed partial class TranslateView : UserControl
 
     /// <summary>Esc でツリーに戻る。</summary>
     internal event Action? BackRequested;
+
+    /// <summary>最大化と元の大きさを切り替える (ウィンドウの大きさは PopupWindow が変える)。</summary>
+    internal event Action? MaximizeRequested;
 
     public TranslateView()
     {
@@ -133,6 +140,23 @@ public sealed partial class TranslateView : UserControl
         }
         _waiting = null;
         List.ItemsSource = null;
+    }
+
+    /// <summary>最大化の状態に表示を合わせる。最大化中は、一覧は行の分だけの高さにして全文を広く見せる。</summary>
+    internal void ShowMaximized(bool maximized)
+    {
+        ListRow.Height = maximized ? GridLength.Auto : new GridLength(3, GridUnitType.Star);
+        DetailRow.Height = new GridLength(maximized ? 1 : 2, GridUnitType.Star);
+        List.MaxHeight = maximized ? MaximizedListHeight : double.PositiveInfinity;
+        MaximizeButton.Content = maximized ? "\uE923" : "\uE922"; // ChromeRestore / ChromeMaximize
+        var name = maximized ? "元のサイズに戻す" : "最大化";
+        AutomationProperties.SetName(MaximizeButton, name);
+        MaximizeButton.ToolTip = $"{name} (F11)";
+    }
+
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        MaximizeRequested?.Invoke();
     }
 
     internal void FocusList()
@@ -286,6 +310,13 @@ public sealed partial class TranslateView : UserControl
                 {
                     _waiting = null;
                     _ = _session.TranslateRowAsync(r.Row);
+                }
+                return;
+            case Key.F11:
+                e.Handled = true;
+                if (!e.IsRepeat)
+                {
+                    MaximizeRequested?.Invoke();
                 }
                 return;
             case Key.Tab:
