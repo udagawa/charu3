@@ -13,11 +13,20 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="3*" />
-            <RowDefinition Height="2*" />
+            <RowDefinition x:Name="ListRow" Height="3*" />
+            <RowDefinition x:Name="DetailRow" Height="2*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="6,6,6,4">
+            <Button
+                x:Name="MaximizeButton"
+                AutomationProperties.AutomationId="TranslateMaximize"
+                DockPanel.Dock="Right"
+                VerticalAlignment="Top"
+                Focusable="False"
+                Padding="8,5,8,5"
+                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                Click="MaximizeButton_Click" />
             <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="TranslateStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,4,0" Opacity="0.8" />
             <WrapPanel x:Name="LanguagePanel" />
         </DockPanel>
@@ -94,6 +103,6 @@
             FontSize="11"
             Opacity="0.7"
             TextWrapping="Wrap"
-            Text="Enter 訳を貼り付け   Ctrl+Enter 原文を貼り付け   Shift+Enter コピーのみ   F5 訳し直す   Esc 戻る" />
+            Text="Enter 訳を貼り付け   Ctrl+Enter 原文を貼り付け   Shift+Enter コピーのみ   F5 訳し直す   F11 最大化/元に戻す   Esc 戻る" />
     </Grid>
 </UserControl>
