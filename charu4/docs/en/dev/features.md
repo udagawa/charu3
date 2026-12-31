@@ -23,6 +23,7 @@ Paths are relative to `charu4/src/`.
 | Right-click/Alt menu | `PopupWindow.ShowMenu` | Builds a `MenuFlyout` dynamically. Alt only when KeyDown→KeyUp happened in this window |
 | Rename (F2) | `PopupWindow.Rename` | `Flyout` + `TextBox` |
 | Add/edit data | `Views/DataEditWindow`, `DataTree.Add/Edit` | Templates come from `Charu4Settings.MacroTemplates/DataMacroTemplates` |
+| Delete/move lines in the edit dialog | `LineEditing` (Core), `Views/LineEditKeys` | Core computes the changed range and the resulting selection; applied as a single undo step |
 | Auto-detect icons | `DataTree.DecideIcon/DecideAllIcons` | Decided by the kind of macro in the text (compatible with Charu3 `decideIcon`, plus C#) |
 | One-time items | `DataKind.OneTime`, `AppController.PlayDataAsync` | `Tree.Delete` after pasting. Excluded by `ToRecords` when saving |
 | History folders | `AppController.OnClipboardUpdate` → `DataTree.AddToHistoryFolders` | See "Clipboard recording flow" below |

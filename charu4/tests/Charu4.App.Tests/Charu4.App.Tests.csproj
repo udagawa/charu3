@@ -38,6 +38,7 @@
     <Compile Include="..\..\src\Charu4.App\Interop\MessageWindow.cs" Link="Linked\MessageWindow.cs" />
     <Compile Include="..\..\src\Charu4.App\Interop\FocusInfo.cs" Link="Linked\FocusInfo.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\AppKeyList.cs" Link="Linked\AppKeyList.cs" />
+    <Compile Include="..\..\src\Charu4.App\Views\LineEditKeys.cs" Link="Linked\LineEditKeys.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\TreeScroll.cs" Link="Linked\TreeScroll.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\NodeViewModel.cs" Link="Linked\NodeViewModel.cs" />
     <Compile Include="..\..\src\Charu4.App\Views\ItemIcons.cs" Link="Linked\ItemIcons.cs" />
