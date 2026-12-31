@@ -85,6 +85,7 @@ CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR);  -- schema_version �
 - [x] I11 ツリーの削除を元に戻せない → Ctrl+Z
 - [ ] I12 UI が日本語のみ
 - [ ] I20 設定画面に「初期値に戻す」を付ける (OK・キャンセルと同じ行の一番左)
+- [ ] I21 編集画面の行操作キー (行を削除 `Ctrl+Shift+K`、行を移動 `Alt+↑/↓`) を設定で登録・変更できるようにする (今は固定。`Views/LineEditKeys`)
 
 ### データ・設定の構造
 - [x] I13 ★ 拡張マクロ (`Count=` `HotKey=` 等) がマクロ欄の自由記述でタイプミスに気づけない → 編集 UI 化 / 未知キーの警告

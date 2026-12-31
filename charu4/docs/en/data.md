@@ -16,7 +16,7 @@ To turn a one-time item into a locked item, click its icon or right-click → "L
 
 Right-click → **Add data** or **Properties** opens the edit dialog.
 
-- **Text** — What gets pasted. "Insert macro" inserts a macro template
+- **Text** — What gets pasted. "Insert macro" inserts a macro template. `Ctrl+Shift+K` deletes the line and `Alt+↑` / `Alt+↓` moves it up or down (with a selection, every line it touches; `Ctrl+Z` undoes it)
 - **Paste file name** — Choose a file and insert its path
 - **Validate C#** — Shown when the text contains `<charuCS>`. Checks C# macros for compile errors
 - **Extended macros** — Settings that change how an item or folder behaves ([Extended macros](macros.md#extended-macros))

@@ -34,6 +34,7 @@ public sealed partial class DataEditWindow : Window
         _asChild = asChild;
         _done = done;
         InitializeComponent();
+        LineEditKeys.Attach(DataBox);
         Closed += (_, _) => Finish(null);
 
         // 先頭の項目は説明 (選べない)。テンプレートが選ばれたら挿入して先頭に戻す

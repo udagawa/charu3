@@ -23,6 +23,7 @@
 | 右クリック/Alt メニュー | `PopupWindow.ShowMenu` | `MenuFlyout` を動的生成。Alt は自ウィンドウで KeyDown→KeyUp した場合のみ |
 | 名前の変更 (F2) | `PopupWindow.Rename` | `Flyout` + `TextBox` |
 | データ追加・編集 | `Views/DataEditWindow`, `DataTree.Add/Edit` | テンプレートは `Charu4Settings.MacroTemplates/DataMacroTemplates` |
+| 編集画面の行の削除・移動 | `LineEditing` (Core), `Views/LineEditKeys` | 変わる範囲と操作後の選択を Core で計算し、1 回の「元に戻す」で戻る形で反映する |
 | アイコン自動判定 | `DataTree.DecideIcon/DecideAllIcons` | 本文に含まれるマクロの種類で判定 (Charu3 `decideIcon` 互換 + C#) |
 | ワンタイム項目 | `DataKind.OneTime`, `AppController.PlayDataAsync` | 貼り付け後に `Tree.Delete`。保存時は `ToRecords` で除外 |
 | 履歴フォルダ | `AppController.OnClipboardUpdate` → `DataTree.AddToHistoryFolders` | 下の「クリップボード記録の流れ」 |
